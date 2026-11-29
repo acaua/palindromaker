@@ -32,8 +32,8 @@ the same six languages as the dictionaries, and an About page explains the idea.
 
 ## Getting started
 
-Requires a Node the Vite+ toolchain supports — 20.19+, 22.18+, or 24.11+ — and
-[pnpm](https://pnpm.io/) (CI runs Node 24).
+Requires a Node the Vite+ 1.8 toolchain supports — 22.18+ on the 22.x line,
+24.11+ on the 24.x line, or 26+ — and [pnpm](https://pnpm.io/) (CI runs Node 24).
 
 ```bash
 pnpm install

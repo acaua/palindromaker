@@ -2,16 +2,25 @@ allowBuilds:
   esbuild: true
   workerd: true
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@0.3.3
-  vitest: 4.1.11
-  vite-plus: 0.3.3
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vitest: 5.1.1
+  vite-plus: 1.8.0
+  "@vitest/coverage-v8": 5.1.1
+minimumReleaseAgeExclude:
+  - "@cloudflare/workers-utils@0.59.0"
+  - "@tanstack/react-virtual@3.14.29"
+  - "@tanstack/virtual-core@3.19.14"
+  - miniflare@5.20261127.1-beta
+  - wrangler@4.169.1
 overrides:
+  # @tiptap/pm 3.35 needs prosemirror-transform ^1.12.2 while
+  # prosemirror-state/history resolved 1.12.1; two copies break the
+  # ReplaceStep instanceof check in mirror-extension.ts.
+  prosemirror-transform: 1.12.7
   vite@*: "catalog:"
   vitest@*: "catalog:"
 peerDependencyRules:
   allowAny:
-    - vite
     - vitest
   allowedVersions:
-    vite: "*"
     vitest: "*"
