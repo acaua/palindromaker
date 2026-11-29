@@ -23,7 +23,10 @@ Toolchain lives in `vp` (installed automatically as a devDependency; scripts run
 - Pre-commit (`.vite-hooks/pre-commit` → `vp staged --fail-on-changes`, configured in the `staged` block of `vite.config.ts`) runs Oxfmt, Oxlint `--fix`, and `vitest related --run` on staged files. The `.vite-hooks/_` dispatcher is gitignored and recreated by `vp config` (the `prepare` script) / `vp hooks enable`. `VP_GIT_HOOKS=0` (or `HUSKY=0`) disables hooks per environment.
 - `prepare` is deliberately `vp config --no-agent`: a bare `vp config` also updates coding-agent instruction files (this one included), and the project opts out — don't run `vp config --agent` expecting to keep hand-written content here.
 - Version policy: `vite-plus`, and the `vite`/`vitest` pins in the `pnpm-workspace.yaml` catalog, stay in lockstep — `vite` is aliased to `@voidzero-dev/vite-plus-core` and `vitest` is pinned to the version `vp test` bundles (`vp toolchain` prints the pair). Don't bump them independently.
-- `pnpm test:coverage` uses the v8 provider (`@vitest/coverage-v8`, pinned to the same version as `vitest` so the pair stays in lockstep) configured in `vite.config.ts` report-only, with no threshold gate; keep the companion version equal to `vitest` if either moves.
+- `pnpm test:coverage` uses the v8 provider (`@vitest/coverage-v8`, a catalog entry at the same version as `vitest` so the pair stays in lockstep) configured in `vite.config.ts` report-only, with no threshold gate; keep the companion version equal to `vitest` if either moves.
+- TypeScript stays on 6.x for now: the 7.0 `typescript` package is the native build and exposes almost no JS compiler API, so `@eslint-react`'s `ts-api-utils` cannot load it. Type checking itself runs through Vite+'s bundled `tsrs`/tsgolint, not the `typescript` package.
+- pnpm 11 records freshly published pins in `minimumReleaseAgeExclude`; keep those entries with the lockfile or a frozen install fails the release-age gate.
+- `prosemirror-transform` is pinned by the pnpm override to one copy (`1.12.7`): `@tiptap/pm` 3.35 needs `^1.12.2` while `prosemirror-state`/`history` were resolving `1.12.1`, and two copies make `ReplaceStep instanceof` fail in `mirror-extension.ts`. Drop the override only once the graph resolves a single copy on its own.
 
 ## Conventions
 
