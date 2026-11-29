@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
+import type { Letter } from "@/lib/letter-space";
 import {
   countLettersBefore,
   letterAtDocPos,
@@ -7,12 +8,15 @@ import {
   mirrorInsertDocPos,
 } from "./mirror-edit";
 
-// letterPositions as produced by analyzeDoc: the doc position of every
-// letter, in order, with punctuation and block separators skipped
-// (doc-analysis.test.ts checks that these are the arrays it builds)
-const aba = [1, 2, 3]; // "aba"
-const punctuation = [1, 4]; // "a, a!"
-const twoBlocks = [1, 2, 5, 6]; // "ab\nba"
+// the letters analyzeDoc produces: their doc positions in order, with
+// punctuation and block separators skipped (doc-analysis.test.ts checks the
+// positions themselves)
+const letterList = (positions: Array<number | undefined>): Letter[] =>
+  positions.map((at, ordinal) => ({ ordinal, text: ordinal, at, mirror: undefined }));
+
+const aba = letterList([1, 2, 3]); // "aba"
+const punctuation = letterList([1, 4]); // "a, a!"
+const twoBlocks = letterList([1, 2, 5, 6]); // "ab\nba"
 
 describe("countLettersBefore", () => {
   test("counts only letters before the doc position", () => {
@@ -25,7 +29,7 @@ describe("countLettersBefore", () => {
 
   test("ignores letters without a doc position", () => {
     // a letter a normalization expanded into keeps no position of its own
-    expect(countLettersBefore([1, undefined, 3], 4)).toBe(2);
+    expect(countLettersBefore(letterList([1, undefined, 3]), 4)).toBe(2);
   });
 });
 
@@ -70,7 +74,7 @@ describe("mirrorInsertDocPos", () => {
   });
 
   test("empty text has no mirror position", () => {
-    expect(mirrorInsertDocPos([], 0)).toBeUndefined();
+    expect(mirrorInsertDocPos(letterList([]), 0)).toBeUndefined();
   });
 });
 

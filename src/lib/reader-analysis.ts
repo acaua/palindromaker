@@ -1,4 +1,5 @@
-import checkPalindrome, { isLetter, normalizedUnits } from "@/lib/check-palindrome";
+import { normalizedUnits } from "@/lib/check-palindrome";
+import { buildLetterSpace } from "@/lib/letter-space";
 
 // the reader's one analysis: the shared raw text seen the way the editor and
 // the checker see it, but rendered as stable grapheme clusters. Segmentation
@@ -59,11 +60,12 @@ export interface ActiveStep {
 }
 
 // Builds the model without touching ProseMirror: the shared text is a plain
-// string, so no document positions are needed. The verdict still comes from
-// the one checker, fed the shared per-code-unit normalization (`normalizedUnits`).
-// The reader joins its lines without block separators, where `doc-analysis.ts`
-// inserts "\n" between textblocks; a newline is not a letter, so the verdict,
-// center and gap are identical.
+// string, so no document positions are needed. The verdict, Center and Gap
+// still come from the one checker, through the same letter-space module the
+// editor uses — only the coordinate differs (a grapheme here, a document
+// position there). The reader joins its lines without block separators, where
+// `doc-analysis.ts` inserts "\n" between textblocks; a newline is not a
+// letter, so the reading is identical.
 export const analyzeReaderText = (raw: string): ReaderAnalysis => {
   const lines: ReaderLine[] = [];
   const graphemes: ReaderGrapheme[] = [];
@@ -97,72 +99,62 @@ export const analyzeReaderText = (raw: string): ReaderAnalysis => {
     graphemes.push(...lineGraphemes);
   }
 
-  // letter ordinal by normalized text index, and the reverse per grapheme
-  const ordinalAt: Array<number | undefined> = [];
-  let letterCount = 0;
-  for (let i = 0; i < normalized.length; i++) {
-    if (isLetter(normalized[i])) ordinalAt[i] = letterCount++;
-  }
-  const graphemeOf: number[] = [];
-  for (let i = 0; i < normalized.length; i++) {
-    const ordinal = ordinalAt[i];
-    if (ordinal === undefined) continue;
-    graphemeOf[ordinal] = textGrapheme[i];
-  }
+  const reading = buildLetterSpace(normalized, (textIndex) => textGrapheme[textIndex]);
+  const graphemeOf = (ordinal: number): number | undefined => reading.letters[ordinal]?.at;
 
-  const result = checkPalindrome(normalized);
-
-  // letter ordinal -> mirror letter ordinal
-  const mirror: Array<number | undefined> = [];
-  for (let i = 0; i < normalized.length; i++) {
-    const ordinal = ordinalAt[i];
-    if (ordinal === undefined) continue;
-    const mirrored = result.mirror[i];
-    mirror[ordinal] = mirrored === undefined ? undefined : ordinalAt[mirrored];
-  }
-
-  if (result.center) {
-    const [start, end] = result.center;
-    if (start === end) {
-      graphemes[textGrapheme[start]].role.center = "both";
-    } else {
-      graphemes[textGrapheme[start]].role.center = "left";
-      graphemes[textGrapheme[end]].role.center = "right";
+  if (reading.center) {
+    const start = graphemeOf(reading.center[0]);
+    const end = graphemeOf(reading.center[1]);
+    if (start !== undefined && end !== undefined) {
+      if (start === end) {
+        graphemes[start].role.center = "both";
+      } else {
+        graphemes[start].role.center = "left";
+        graphemes[end].role.center = "right";
+      }
     }
   }
   // the gap covers punctuation between the outermost disagreeing letters too,
-  // so every normalized unit in the range marks its grapheme
-  if (result.gap) {
-    const [gapStart, gapEnd] = result.gap;
+  // so every normalized unit in the checker's range marks its grapheme
+  if (reading.gapText) {
+    const [gapStart, gapEnd] = reading.gapText;
     for (let i = gapStart; i <= gapEnd; i++) {
-      graphemes[textGrapheme[i]].role.gap = true;
+      const grapheme = textGrapheme[i];
+      if (grapheme !== undefined) graphemes[grapheme].role.gap = true;
     }
   }
 
   // one step per pair, taken on the lower ordinal; a lone center is its own
   // mirror. Sorting by span puts the outermost pair first and the center last.
   const steps: ReaderStep[] = [];
-  if (result.isPalindrome && letterCount > 0) {
+  if (reading.isPalindrome && reading.letters.length > 0) {
     const entries: Array<{ ordinals: number[]; span: number }> = [];
-    for (let ordinal = 0; ordinal < letterCount; ordinal++) {
-      const mirrored = mirror[ordinal];
-      if (mirrored === undefined || mirrored < ordinal) continue;
+    for (const letter of reading.letters) {
+      if (letter.mirror === undefined || letter.mirror < letter.ordinal) continue;
       entries.push({
-        ordinals: mirrored === ordinal ? [ordinal] : [ordinal, mirrored],
-        span: mirrored - ordinal,
+        ordinals:
+          letter.mirror === letter.ordinal ? [letter.ordinal] : [letter.ordinal, letter.mirror],
+        span: letter.mirror - letter.ordinal,
       });
     }
     entries.sort((a, b) => b.span - a.span);
 
     for (const [stepIndex, entry] of entries.entries()) {
       steps.push({
-        graphemes: [...new Set(entry.ordinals.map((ordinal) => graphemeOf[ordinal]))],
+        graphemes: [
+          ...new Set(
+            entry.ordinals
+              .map((ordinal) => graphemeOf(ordinal))
+              .filter((index): index is number => index !== undefined),
+          ),
+        ],
         center: stepIndex === entries.length - 1,
         loneCenter: entry.ordinals.length === 1,
       });
       for (const ordinal of entry.ordinals) {
-        const grapheme = graphemes[graphemeOf[ordinal]];
-        if (grapheme.step === undefined) grapheme.step = stepIndex;
+        const index = graphemeOf(ordinal);
+        if (index === undefined) continue;
+        if (graphemes[index].step === undefined) graphemes[index].step = stepIndex;
       }
     }
   }
@@ -171,7 +163,7 @@ export const analyzeReaderText = (raw: string): ReaderAnalysis => {
     lines,
     steps,
     pairCount: steps.filter((step) => !step.loneCenter).length,
-    hasLetters: letterCount > 0,
-    isPalindrome: result.isPalindrome,
+    hasLetters: reading.letters.length > 0,
+    isPalindrome: reading.isPalindrome,
   };
 };

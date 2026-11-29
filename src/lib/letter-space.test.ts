@@ -1,0 +1,63 @@
+import { describe, expect, test } from "vite-plus/test";
+
+import { buildLetterSpace } from "@/lib/letter-space";
+
+// the coordinate map a caller supplies: document positions (with holes for
+// block separators and normalization expansions) or graphemes
+const positions = (map: Record<number, number>) => (index: number) => map[index];
+
+describe("buildLetterSpace", () => {
+  test("counts in letter space, skipping punctuation", () => {
+    // "a, a" -> letters at text 0 and 3
+    const space = buildLetterSpace("a, a", positions({ 0: 1, 3: 4 }));
+
+    expect(space.letters.map((letter) => letter.ordinal)).toEqual([0, 1]);
+    expect(space.letters.map((letter) => letter.text)).toEqual([0, 3]);
+    expect(space.letters.map((letter) => letter.at)).toEqual([1, 4]);
+    expect(space.letters.map((letter) => letter.mirror)).toEqual([1, 0]);
+    expect(space.isPalindrome).toBe(true);
+  });
+
+  test("Center and Gap are letter ordinals, and gapText keeps the checker's range", () => {
+    const center = buildLetterSpace("A b, b a", (index) => index + 1);
+    // the innermost matching pair is the middle "b"s: ordinals 1 and 2
+    expect(center.center).toEqual([1, 2]);
+    expect(center.gap).toBeUndefined();
+
+    const gap = buildLetterSpace("hello world", (index) => index + 1);
+    expect(gap.isPalindrome).toBe(false);
+    expect(gap.center).toBeUndefined();
+    // the gap letters are the outermost disagreeing pair ("h" ... "d"),
+    // while gapText covers the text range the reader paints
+    expect(gap.gap).toEqual([0, 9]);
+    expect(gap.gapText).toEqual([0, 10]);
+  });
+
+  test("a letter without a coordinate keeps its ordinal", () => {
+    // "Ǆ" is one source character normalized into two letters ("dž"); only
+    // the first keeps a document position, so the space receives "adža"
+    const space = buildLetterSpace("adža", positions({ 0: 1, 1: 2, 3: 3 }));
+
+    expect(space.letters.map((letter) => letter.at)).toEqual([1, 2, undefined, 3]);
+    expect(space.letters.map((letter) => letter.mirror)).toEqual([3, undefined, undefined, 0]);
+  });
+
+  test("an empty reading has nothing to pair", () => {
+    const space = buildLetterSpace("", () => undefined);
+
+    expect(space.letters).toEqual([]);
+    expect(space.center).toBeUndefined();
+    expect(space.gap).toBeUndefined();
+    expect(space.gapText).toBeUndefined();
+    expect(space.isPalindrome).toBe(true);
+  });
+
+  test("textAt and ordinalAt are inverse maps for letters", () => {
+    const space = buildLetterSpace("a, a", positions({ 0: 1, 3: 4 }));
+
+    for (const letter of space.letters) {
+      expect(space.ordinalAt[letter.text]).toBe(letter.ordinal);
+      expect(space.textAt[letter.ordinal]).toBe(letter.text);
+    }
+  });
+});

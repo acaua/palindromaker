@@ -1,4 +1,6 @@
 import type { BlueskyPost } from "@/lib/bluesky-api";
+import type { SurfaceName, SurfacePost } from "@/lib/bluesky-surface";
+import { surfaceView } from "@/lib/bluesky-surface";
 
 export const BSKY_DID = "did:plc:z72i7hdynmk6r22z27h6tvur";
 export const BSKY_RKEY = "3kq7aeuwbg42k";
@@ -25,3 +27,9 @@ export const makePost = (overrides: Partial<BlueskyPost> = {}): BlueskyPost => (
   replyCount: 0,
   ...overrides,
 });
+
+// a listed post as a surface hands it to the list: the post plus its view
+export const makeItem = (
+  overrides: Partial<BlueskyPost> = {},
+  surface: SurfaceName = "hashtagExplore",
+): SurfacePost => surfaceView(makePost(overrides), surface);

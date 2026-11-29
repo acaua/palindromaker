@@ -72,21 +72,29 @@ describe("posToIndex", () => {
   });
 });
 
-describe("letterPositions", () => {
+describe("reading", () => {
+  const letterPositions = (text: string) =>
+    analyzeDoc(buildDoc(text)).reading.letters.map((letter) => letter.at);
+
   test("skips punctuation and separators", () => {
-    expect(analyzeDoc(buildDoc("a, a!")).letterPositions).toEqual([1, 4]);
-    expect(analyzeDoc(buildDoc("ab\nba")).letterPositions).toEqual([1, 2, 5, 6]);
+    expect(letterPositions("a, a!")).toEqual([1, 4]);
+    expect(letterPositions("ab\nba")).toEqual([1, 2, 5, 6]);
   });
 
   test("an empty document has no letters", () => {
-    expect(analyzeDoc(buildDoc("")).letterPositions).toEqual([]);
+    expect(letterPositions("")).toEqual([]);
   });
-});
 
-describe("result", () => {
-  test("checks the normalized text", () => {
-    expect(analyzeDoc(buildDoc("A b, b a")).result.isPalindrome).toBe(true);
-    expect(analyzeDoc(buildDoc("hello world")).result.gap).toEqual([0, 10]);
+  test("carries the verdict and the checker's gap range", () => {
+    expect(analyzeDoc(buildDoc("A b, b a")).reading.isPalindrome).toBe(true);
+    expect(analyzeDoc(buildDoc("hello world")).reading.gapText).toEqual([0, 10]);
+  });
+
+  test("mirrors are letter ordinals, not text indexes", () => {
+    // "a, a": letters at text 0 and 3 pair; punctuation takes no ordinal
+    const { reading } = analyzeDoc(buildDoc("a, a"));
+    expect(reading.letters.map((letter) => letter.mirror)).toEqual([1, 0]);
+    expect(reading.letters.map((letter) => letter.text)).toEqual([0, 3]);
   });
 });
 

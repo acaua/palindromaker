@@ -57,7 +57,7 @@ export const wordInsertMode = (state: EditorState, enabled: boolean): WordInsert
   if (!enabled) {
     return "caret";
   }
-  return analyzeDoc(state.doc).result.isPalindrome ? "mirrored" : "paused";
+  return analyzeDoc(state.doc).reading.isPalindrome ? "mirrored" : "paused";
 };
 
 const planWordInsert = (
@@ -86,18 +86,18 @@ const planWordInsert = (
     return caretOnly(word);
   }
 
-  const { letterPositions } = analysis;
-  const before = countLettersBefore(letterPositions, caret);
+  const { letters } = analysis.reading;
+  const before = countLettersBefore(letters, caret);
 
   // the caret is the center in letter space: a word that already reads the
   // same both ways is its own mirror and goes in once, any other word
   // brings its mirror in beside it. An empty document is this case, and
   // the word becomes the whole palindrome.
-  if (2 * before === letterPositions.length) {
+  if (2 * before === letters.length) {
     return caretOnly(mirrorsItself(word) ? word : `${word} ${mirrorWord(word)}`);
   }
 
-  const mirrorPos = mirrorInsertDocPos(letterPositions, before);
+  const mirrorPos = mirrorInsertDocPos(letters, before);
   if (mirrorPos === undefined) {
     return caretOnly(word);
   }

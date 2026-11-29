@@ -119,7 +119,6 @@ export const en = {
   "post.checkHint": "Paste a post link to see the palindrome inside it.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",
   "post.checkButton": "Show palindrome",
-  "post.checkResolving": "Looking up…",
   "post.checkError": "That doesn’t look like a Bluesky post link.",
   "post.loading": "Loading the post…",
   "post.notFound": "That post isn’t available.",

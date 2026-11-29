@@ -28,7 +28,7 @@ const insert = (
 
   return {
     text: `${inserted.slice(0, caretIndex)}|${inserted.slice(caretIndex)}`,
-    isPalindrome: analyzeDoc(next.doc).result.isPalindrome,
+    isPalindrome: analyzeDoc(next.doc).reading.isPalindrome,
   };
 };
 

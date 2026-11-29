@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
 
+import { analyzeDoc } from "@/lib/doc-analysis";
 import { analyzeReaderText } from "@/lib/reader-analysis";
+import { buildDoc } from "@/test/schema";
 
 const values = (raw: string) =>
   analyzeReaderText(raw)
@@ -95,5 +97,42 @@ describe("analyzeReaderText", () => {
       expect(analysis.hasLetters).toBe(false);
       expect(analysis.steps).toEqual([]);
     }
+  });
+});
+
+describe("agreement with the editor's reading", () => {
+  const texts = [
+    "A man, a plan, a canal: Panama",
+    "roma é amor",
+    "abcba",
+    "abca",
+    "a, a!",
+    "hello world",
+    "",
+    "!!!",
+    "👨‍👩‍👧abba👨‍👩‍👧",
+    "e\u0301abae",
+  ];
+
+  test.each(texts)("the reader and the editor agree on %j", (text) => {
+    const doc = analyzeDoc(buildDoc(text));
+    const reader = analyzeReaderText(text);
+
+    // both surfaces now derive their reading from the same letter space, so
+    // only the coordinate differs (a grapheme vs a document position)
+    expect(reader.isPalindrome).toBe(doc.reading.isPalindrome);
+    expect(reader.hasLetters).toBe(doc.reading.letters.length > 0);
+
+    if (!reader.isPalindrome) {
+      expect(reader.steps).toEqual([]);
+      expect(reader.pairCount).toBe(0);
+      return;
+    }
+    const paired = doc.reading.letters.filter(
+      (letter) => letter.mirror !== undefined && letter.mirror >= letter.ordinal,
+    );
+    const pairs = paired.filter((letter) => letter.mirror !== letter.ordinal);
+    expect(reader.steps).toHaveLength(paired.length);
+    expect(reader.pairCount).toBe(pairs.length);
   });
 });

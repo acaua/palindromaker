@@ -70,27 +70,25 @@ const ExploreSearchMode = () => {
           />
         )}
 
-        {state.status === "ready" && state.posts.length === 0 && (
+        {state.status === "ready" && state.items.length === 0 && (
           <p role="status" className="text-sm text-gray-500">
             {t("explore.empty")}
           </p>
         )}
 
-        {state.status === "ready" && state.posts.length > 0 && (
-          <BlueskyPostList posts={state.posts} viewMode="hashtagExplore" />
+        {state.status === "ready" && state.items.length > 0 && (
+          <BlueskyPostList items={state.items} />
         )}
 
-        {state.status === "rateLimited" && (
-          <ThrottledRetry
-            key={state.cooldownKey}
-            throttle={{ cooldownSeconds: state.cooldownSeconds, retryAt: state.retryAt }}
-            onRetry={state.retry}
-          />
+        {state.failure?.reason === "rateLimited" && (
+          <ThrottledRetry throttle={state.failure} onRetry={state.retry} />
         )}
 
-        {(state.status === "error" || state.status === "badRequest") && (
+        {state.failure && state.failure.reason !== "rateLimited" && (
           <RetryLine
-            message={state.status === "badRequest" ? t("explore.badRequest") : t("explore.error")}
+            message={
+              state.failure.reason === "badRequest" ? t("explore.badRequest") : t("explore.error")
+            }
             tone="error"
             onRetry={state.retry}
             retryLabel={t("explore.retry")}

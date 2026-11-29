@@ -40,6 +40,23 @@ describe("useCountdown", () => {
     expect(second.result.current).toBe(20);
   });
 
+  test("a new deadline restarts the countdown in place", async () => {
+    const first = Date.now() + 30_000;
+    const { result, rerender } = renderHook(
+      ({ deadline }: { deadline: number }) => useCountdown(60, deadline),
+      { initialProps: { deadline: first } },
+    );
+    expect(result.current).toBe(30);
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(result.current).toBe(20);
+
+    // a second throttle episode begins: no remount, but a fresh count
+    rerender({ deadline: Date.now() + 45_000 });
+    expect(result.current).toBe(45);
+  });
+
   test("a fresh mount starts over", async () => {
     const first = renderHook(() => useCountdown(60));
     await act(async () => {

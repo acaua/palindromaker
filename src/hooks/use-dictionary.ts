@@ -3,12 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { loadDictionary } from "@/lib/dictionary";
 import type { Dictionary, Language } from "@/lib/dictionary";
 import { dictionaryKey } from "@/queries/query-keys";
+import { readState } from "@/lib/read-state";
+import type { ReadFailure, ReadStatus } from "@/lib/read-state";
 
-export type DictionaryState =
-  | { status: "idle" }
-  | { status: "loading" }
-  | { status: "ready"; dictionary: Dictionary }
-  | { status: "error"; retry: () => void };
+export interface DictionaryState {
+  status: ReadStatus;
+  dictionary: Dictionary | null;
+  failure: ReadFailure | null;
+  retry: () => void;
+}
 
 export const useDictionary = (language: Language, enabled: boolean): DictionaryState => {
   const query = useQuery<Dictionary>({
@@ -22,8 +25,19 @@ export const useDictionary = (language: Language, enabled: boolean): DictionaryS
     void query.refetch();
   };
 
-  if (!enabled) return { status: "idle" };
-  if (query.isPending || (query.isError && query.isFetching)) return { status: "loading" };
-  if (query.isError) return { status: "error", retry };
-  return { status: "ready", dictionary: query.data };
+  const read = readState({
+    enabled,
+    isPending: query.isPending,
+    isFetching: query.isFetching,
+    isError: query.isError,
+    hasData: query.data !== undefined,
+    error: query.error,
+    errorUpdatedAt: query.errorUpdatedAt,
+  });
+
+  return {
+    ...read,
+    dictionary: read.status === "ready" ? (query.data ?? null) : null,
+    retry,
+  };
 };

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 import { useBlueskySearch } from "@/hooks/use-bluesky-search";
 import { searchQueries } from "@/lib/bluesky-api";
-import { isRestrictedPost } from "@/lib/bluesky-moderation";
 import { BSKY_DID, makePost } from "@/test/bluesky-post";
 import { createTestQueryClient, queryWrapper } from "@/test/query-client";
 
@@ -12,19 +11,12 @@ vi.mock("@/lib/bluesky-api", async (importOriginal) => {
   return { ...actual, searchQueries: vi.fn() };
 });
 
-vi.mock("@/lib/bluesky-moderation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/bluesky-moderation")>()),
-  isRestrictedPost: vi.fn(),
-}));
-
 const mockedSearch = vi.mocked(searchQueries);
-const mockedRestricted = vi.mocked(isRestrictedPost);
 let client: ReturnType<typeof createTestQueryClient>;
 
 beforeEach(() => {
   client = createTestQueryClient();
   vi.clearAllMocks();
-  mockedRestricted.mockReturnValue(false);
 });
 
 describe("useBlueskySearch", () => {
@@ -41,8 +33,7 @@ describe("useBlueskySearch", () => {
     });
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(result.current.posts).toEqual([tagged]);
-    expect(mockedRestricted).toHaveBeenCalledWith(tagged, "hashtagExplore");
+    expect(result.current.items.map(({ post }) => post)).toEqual([tagged]);
     // one query per tag, no OR (Bluesky search has no boolean operator)
     expect(mockedSearch.mock.calls[0]?.slice(0, 2)).toEqual([
       ["#palíndromo", "#palindromo"],
@@ -50,19 +41,26 @@ describe("useBlueskySearch", () => {
     ]);
   });
 
-  test("a throttle and a malformed query get their own status", async () => {
+  test("a throttle and a malformed query get their own failure", async () => {
     mockedSearch.mockResolvedValue({ ok: false, reason: "rateLimited" });
     const limited = renderHook(() => useBlueskySearch("en", "latest"), {
       wrapper: queryWrapper(client),
     });
-    await waitFor(() => expect(limited.result.current.status).toBe("rateLimited"));
-    expect(limited.result.current).toMatchObject({ cooldownSeconds: 60 });
+    await waitFor(() =>
+      expect(limited.result.current.failure).toMatchObject({
+        reason: "rateLimited",
+        cooldownSeconds: 60,
+      }),
+    );
+    if (limited.result.current.failure?.reason === "rateLimited") {
+      expect(limited.result.current.failure.retryAt).toBeTypeOf("number");
+    }
 
     mockedSearch.mockResolvedValue({ ok: false, reason: "badRequest" });
     const bad = renderHook(() => useBlueskySearch("en", "top"), {
       wrapper: queryWrapper(client),
     });
-    await waitFor(() => expect(bad.result.current.status).toBe("badRequest"));
+    await waitFor(() => expect(bad.result.current.failure).toEqual({ reason: "badRequest" }));
   });
 
   test("a network failure is an error", async () => {
@@ -71,7 +69,7 @@ describe("useBlueskySearch", () => {
       wrapper: queryWrapper(client),
     });
 
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.failure).toEqual({ reason: "error" }));
   });
 
   test("retry re-runs the search", async () => {
@@ -79,7 +77,7 @@ describe("useBlueskySearch", () => {
     const { result } = renderHook(() => useBlueskySearch("en", "top"), {
       wrapper: queryWrapper(client),
     });
-    await waitFor(() => expect(result.current.status).toBe("rateLimited"));
+    await waitFor(() => expect(result.current.status).toBe("failed"));
 
     result.current.retry();
     await waitFor(() => expect(mockedSearch).toHaveBeenCalledTimes(2));

@@ -2,25 +2,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { atUriFor } from "@/lib/bluesky-post";
 import type { PostRef } from "@/lib/bluesky-post";
-import {
-  BlueskyRequestError,
-  failureReason,
-  failureStatus,
-  fetchPost,
-  unwrapApiResult,
-} from "@/lib/bluesky-api";
+import { fetchPost, unwrapApiResult } from "@/lib/bluesky-api";
 import type { BlueskyPost } from "@/lib/bluesky-api";
 import { useResolvedActor } from "@/hooks/use-resolved-actor";
 import { blueskyKeys } from "@/queries/query-keys";
+import { readState } from "@/lib/read-state";
+import type { ReadFailure, ReadStatus } from "@/lib/read-state";
 import { REMOTE_GC_TIME, REMOTE_STALE_TIME } from "@/queries/query-client";
 
 export interface BlueskyPostState {
-  status: "idle" | "loading" | "ready" | "notFound" | "badRequest" | "error";
+  status: ReadStatus;
   post: BlueskyPost | null;
+  failure: ReadFailure | null;
   retry: () => void;
 }
-
-const POST_FAILURES = { notFound: "notFound", badRequest: "badRequest" } as const;
 
 export const useBlueskyPost = (ref: PostRef | null): BlueskyPostState => {
   const queryClient = useQueryClient();
@@ -33,8 +28,8 @@ export const useBlueskyPost = (ref: PostRef | null): BlueskyPostState => {
       : resolvedActor && ref?.kind === "handle"
         ? atUriFor(resolvedActor, ref.rkey)
         : null;
-  const query = useQuery<BlueskyPost, BlueskyRequestError>({
-    queryKey: canonicalUri ? blueskyKeys.post(canonicalUri) : blueskyKeys.postIdle,
+  const query = useQuery({
+    queryKey: blueskyKeys.post(canonicalUri),
     enabled: canonicalUri !== null,
     queryFn: async ({ signal }) => {
       if (!canonicalUri) throw new Error("Post query ran without a canonical reference");
@@ -50,24 +45,23 @@ export const useBlueskyPost = (ref: PostRef | null): BlueskyPostState => {
     else void query.refetch();
   };
 
-  if (!ref) return { status: "idle", post: null, retry };
-  const postPending = query.isPending && canonicalUri !== null;
-  if ((handle !== null && identity.isPending) || postPending) {
-    return { status: "loading", post: null, retry };
-  }
-  if (identity.isError) {
-    return {
-      status: failureStatus(failureReason(identity.error), POST_FAILURES, "error"),
-      post: null,
-      retry,
-    };
-  }
-  if (query.isError) {
-    return {
-      status: failureStatus(failureReason(query.error), POST_FAILURES, "error"),
-      post: null,
-      retry,
-    };
-  }
-  return { status: "ready", post: query.data ?? null, retry };
+  // a handle reference needs its identity resolved first; the post query is
+  // disabled until it is, and a disabled query reports isPending forever
+  const read = readState({
+    enabled: ref !== null,
+    isPending:
+      (handle !== null && identity.isPending) || (canonicalUri !== null && query.isPending),
+    isFetching:
+      (handle !== null && identity.isFetching) || (canonicalUri !== null && query.isFetching),
+    isError: identity.isError || query.isError,
+    hasData: query.data !== undefined,
+    error: identity.isError ? identity.error : query.error,
+    errorUpdatedAt: identity.isError ? identity.errorUpdatedAt : query.errorUpdatedAt,
+  });
+
+  return {
+    ...read,
+    post: read.status === "ready" ? (query.data ?? null) : null,
+    retry,
+  };
 };

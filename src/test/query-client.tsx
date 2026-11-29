@@ -3,6 +3,8 @@ import { render } from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 
+import { AppEnvironmentProvider } from "@/components/app-environment-context";
+import { openAppEnvironment } from "@/lib/app-environment";
 import { createQueryClient } from "@/queries/query-client";
 
 export const createTestQueryClient = () => createQueryClient();
@@ -22,4 +24,8 @@ export const queryWrapper = (client: ReturnType<typeof createTestQueryClient>) =
 };
 
 export const renderWithQuery = (ui: ReactElement): RenderResult =>
-  render(<TestQueryClientProvider client={createTestQueryClient()}>{ui}</TestQueryClientProvider>);
+  render(
+    <AppEnvironmentProvider environment={openAppEnvironment()}>
+      <TestQueryClientProvider client={createTestQueryClient()}>{ui}</TestQueryClientProvider>
+    </AppEnvironmentProvider>,
+  );

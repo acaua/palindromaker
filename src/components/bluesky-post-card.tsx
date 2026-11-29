@@ -1,27 +1,21 @@
-import { useMemo } from "react";
-
 import { Link } from "@tanstack/react-router";
 
 import { useI18n } from "@/hooks/use-i18n";
-import type { BlueskyPost } from "@/lib/bluesky-api";
 import { postHash } from "@/lib/bluesky-post";
-import { describePost } from "@/lib/bluesky-post-view";
-import type { ModerationMode } from "@/lib/bluesky-moderation";
+import type { SurfacePost } from "@/lib/bluesky-surface";
 import { formatRelativeTime } from "@/lib/relative-time";
 
 export default function BlueskyPostCard({
-  post,
+  item,
   showPalindrome = false,
-  viewMode = "loggedOut",
   linkAuthor = true,
 }: {
-  post: BlueskyPost;
+  item: SurfacePost;
   showPalindrome?: boolean;
-  viewMode?: ModerationMode;
   linkAuthor?: boolean;
 }) {
+  const { post, view } = item;
   const { lang, t } = useI18n();
-  const view = useMemo(() => describePost(post, viewMode), [post, viewMode]);
   const relative = formatRelativeTime(post.createdAt, lang);
   const actionLabel = view.palindrome ? t("post.viewPalindromeCard") : t("post.viewCard");
 

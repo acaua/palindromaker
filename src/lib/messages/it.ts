@@ -124,7 +124,6 @@ export const it: Table = {
   "post.checkHint": "Incolla il link di un post per vedere il palindromo che contiene.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",
   "post.checkButton": "Mostra palindromo",
-  "post.checkResolving": "Ricerca…",
   "post.checkError": "Non sembra un link di un post di Bluesky.",
   "post.loading": "Caricamento del post…",
   "post.notFound": "Questo post non è disponibile.",

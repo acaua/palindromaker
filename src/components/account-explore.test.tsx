@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 
 import AccountExplore from "@/components/account-explore";
 import { useBlueskyAuthorFeed } from "@/hooks/use-bluesky-author-feed";
-import { makePost, BSKY_DID } from "@/test/bluesky-post";
+import { makeItem, BSKY_DID } from "@/test/bluesky-post";
 import { renderAtExplore } from "@/test/render-with-router";
 
 vi.mock("@/hooks/use-bluesky-author-feed", () => ({ useBlueskyAuthorFeed: vi.fn() }));
@@ -20,10 +20,10 @@ describe("AccountExplore", () => {
   test("shows the extracted palindrome and source preview", async () => {
     mockedFeed.mockReturnValue({
       status: "ready",
-      posts: [makePost({ text: "A man, a plan, a canal: Panama" })],
+      failure: null,
+      items: [makeItem({ text: "A man, a plan, a canal: Panama" }, "accountExplore")],
       hasMore: false,
       isLoadingMore: false,
-      failure: null,
       nextPageFailure: null,
       allLoadedPostsRestricted: false,
       loadMore: vi.fn(),
@@ -42,10 +42,10 @@ describe("AccountExplore", () => {
     const loadMore = vi.fn();
     mockedFeed.mockReturnValue({
       status: "ready",
-      posts: [makePost()],
+      failure: null,
+      items: [makeItem()],
       hasMore: true,
       isLoadingMore: false,
-      failure: null,
       nextPageFailure: null,
       allLoadedPostsRestricted: false,
       loadMore,
@@ -60,10 +60,10 @@ describe("AccountExplore", () => {
   test("shows a DID without an at-sign", async () => {
     mockedFeed.mockReturnValue({
       status: "ready",
-      posts: [],
+      failure: null,
+      items: [],
       hasMore: false,
       isLoadingMore: false,
-      failure: null,
       nextPageFailure: null,
       allLoadedPostsRestricted: false,
       loadMore: vi.fn(),
@@ -77,10 +77,10 @@ describe("AccountExplore", () => {
   test("shows a neutral state when all loaded posts are restricted", async () => {
     mockedFeed.mockReturnValue({
       status: "ready",
-      posts: [],
+      failure: null,
+      items: [],
       hasMore: false,
       isLoadingMore: false,
-      failure: null,
       nextPageFailure: null,
       allLoadedPostsRestricted: true,
       loadMore: vi.fn(),

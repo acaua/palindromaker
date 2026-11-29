@@ -6,6 +6,12 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import { analyzeDoc } from "@/lib/doc-analysis";
 import type { DocAnalysis } from "@/lib/doc-analysis";
+import {
+  CENTER_CLASSES,
+  GAP_BACKGROUND,
+  MIRROR_BACKGROUND,
+  PIVOT_BACKGROUND,
+} from "@/lib/letter-palette";
 
 interface PalindromePluginState {
   analysis: DocAnalysis;
@@ -16,8 +22,9 @@ interface PalindromePluginState {
 export const palindromePluginKey = new PluginKey<PalindromePluginState>("palindrome");
 
 // first and last document position mapped by the text range [from, to];
-// normalization leaves some characters (block separators, expansions)
-// without a position of their own, so the ends are scanned inwards
+// normalization can leave the ends of a gap without a position of their own
+// (a source character that decomposes into several letters), so the ends are
+// scanned inwards before giving up
 const firstMappedPos = (
   positions: Array<number | undefined>,
   from: number,
@@ -44,39 +51,38 @@ const lastMappedPos = (
 
 // center and gap decorations depend only on the document, not the selection
 const computeBaseDecorations = (doc: ProseMirrorNode, analysis: DocAnalysis): DecorationSet => {
-  const { result, positions } = analysis;
+  const { reading } = analysis;
   const decorations: Decoration[] = [];
 
-  if (result.center) {
-    const [centerStart, centerEnd] = result.center;
-    const startPos = positions[centerStart];
-    const endPos = positions[centerEnd];
+  if (reading.center) {
+    const [centerStart, centerEnd] = reading.center;
+    const startPos = reading.letters[centerStart]?.at;
+    const endPos = reading.letters[centerEnd]?.at;
 
-    if (startPos !== undefined) {
-      decorations.push(
-        Decoration.inline(startPos, startPos + 1, {
-          class: "pm-center1 bg-blue-200",
-        }),
-      );
-    }
-    if (endPos !== undefined) {
-      decorations.push(
-        Decoration.inline(endPos, endPos + 1, {
-          class: "pm-center2 bg-blue-200",
-        }),
-      );
+    // a lone center is its own mirror, so it reads as both halves at once
+    if (startPos !== undefined && startPos === endPos) {
+      decorations.push(Decoration.inline(startPos, startPos + 1, { class: CENTER_CLASSES.both }));
+    } else {
+      if (startPos !== undefined) {
+        decorations.push(Decoration.inline(startPos, startPos + 1, { class: CENTER_CLASSES.left }));
+      }
+      if (endPos !== undefined) {
+        decorations.push(Decoration.inline(endPos, endPos + 1, { class: CENTER_CLASSES.right }));
+      }
     }
   }
 
   // the gap exists on its own: text whose outermost letters already differ
   // ("hello world") breaks without ever producing a center
-  if (result.gap) {
-    const [gapStart, gapEnd] = result.gap;
-    const from = firstMappedPos(positions, gapStart, gapEnd);
-    const to = lastMappedPos(positions, gapStart, gapEnd);
+  if (reading.gapText) {
+    const [gapStart, gapEnd] = reading.gapText;
+    const startAt = reading.gap === undefined ? undefined : reading.letters[reading.gap[0]]?.at;
+    const endAt = reading.gap === undefined ? undefined : reading.letters[reading.gap[1]]?.at;
+    const from = startAt ?? firstMappedPos(analysis.positions, gapStart, gapEnd);
+    const to = endAt ?? lastMappedPos(analysis.positions, gapStart, gapEnd);
 
     if (from !== undefined && to !== undefined) {
-      decorations.push(Decoration.inline(from, to + 1, { class: "bg-red-300" }));
+      decorations.push(Decoration.inline(from, to + 1, { class: GAP_BACKGROUND }));
     }
   }
 
@@ -84,17 +90,21 @@ const computeBaseDecorations = (doc: ProseMirrorNode, analysis: DocAnalysis): De
 };
 
 const computeCaretDecorations = (state: EditorState, analysis: DocAnalysis): Decoration[] => {
-  const anchorIndex = analysis.posToIndex.get(state.selection.from);
-  if (anchorIndex === undefined) return [];
+  const anchorText = analysis.posToIndex.get(state.selection.from);
+  if (anchorText === undefined) return [];
 
-  const mirrorIndex = analysis.result.mirror[anchorIndex];
-  const mirrorPos = mirrorIndex === undefined ? undefined : analysis.positions[mirrorIndex];
+  const anchorOrdinal = analysis.reading.ordinalAt[anchorText];
+  if (anchorOrdinal === undefined) return [];
+
+  const mirrorOrdinal = analysis.reading.letters[anchorOrdinal]?.mirror;
+  const mirrorPos =
+    mirrorOrdinal === undefined ? undefined : analysis.reading.letters[mirrorOrdinal]?.at;
   if (mirrorPos === undefined) return [];
 
   return [
-    Decoration.inline(mirrorPos, mirrorPos + 1, { class: "bg-purple-400" }),
+    Decoration.inline(mirrorPos, mirrorPos + 1, { class: MIRROR_BACKGROUND }),
     Decoration.inline(state.selection.from, state.selection.from + 1, {
-      class: "bg-purple-200",
+      class: PIVOT_BACKGROUND,
     }),
   ];
 };
