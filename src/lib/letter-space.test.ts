@@ -34,9 +34,10 @@ describe("buildLetterSpace", () => {
   });
 
   test("a letter without a coordinate keeps its ordinal", () => {
-    // "Ǆ" is one source character normalized into two letters ("dž"); only
-    // the first keeps a document position, so the space receives "adža"
-    const space = buildLetterSpace("adža", positions({ 0: 1, 1: 2, 3: 3 }));
+    // one source character can normalize into two letters — a Hangul
+    // syllable does ("가" expands to "ᄀ" + "ᅡ") — and only the first keeps
+    // a document position; the map simulates that for the text "a가a"
+    const space = buildLetterSpace("a가a", positions({ 0: 1, 1: 2, 3: 3 }));
 
     expect(space.letters.map((letter) => letter.at)).toEqual([1, 2, undefined, 3]);
     expect(space.letters.map((letter) => letter.mirror)).toEqual([3, undefined, undefined, 0]);

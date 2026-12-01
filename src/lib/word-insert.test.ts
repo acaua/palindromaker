@@ -91,6 +91,25 @@ describe("inserting a word with mirroring", () => {
   test("works across paragraphs", () => {
     expect(insert("ab\nba", 3, "amor").text).toBe("ab amor| roma\nba");
   });
+
+  test("a word after a composed expansion mirrors around it", () => {
+    // "가" reads as two letters sharing one position: the caret past it
+    // has passed both, so the word mirrors between the center and the ᅡ
+    const afterHangul = insert("가bᅡᄀ", 3, "cd");
+
+    expect(afterHangul.text).toBe("가 dc b cd| ᅡᄀ");
+    expect(afterHangul.isPalindrome).toBe(true);
+  });
+
+  test("a word whose mirror point falls inside an expansion goes in alone", () => {
+    // the caret after the precomposed ᅡ mirrors into the middle of the
+    // leading "가": no whole-character insert lands there, so the word
+    // goes in unmirrored and what remains is not a palindrome
+    const unmirrored = insert("가bᅡᄀ", 4, "cd");
+
+    expect(unmirrored.text).toBe("가bᅡ cd| ᄀ");
+    expect(unmirrored.isPalindrome).toBe(false);
+  });
 });
 
 describe("spacing", () => {

@@ -2,8 +2,9 @@ import { facetExclusions } from "@/lib/annotated-text";
 import type { FacetRange } from "@/lib/annotated-text";
 import { isLetter, normalizeText } from "@/lib/check-palindrome";
 
-// longer than this is more likely an accidental word ("aha", "ovo") than
-// a crafted palindrome
+// a mirror shorter than this is more likely an accidental echo (the "oo"
+// in "spoon") than a crafted palindrome; three letters ("aha", "ovo")
+// already read as intended
 export const MIN_PALINDROME_LETTERS = 3;
 
 interface Letter {

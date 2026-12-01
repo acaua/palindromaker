@@ -5,6 +5,7 @@ import { Slice } from "@tiptap/pm/model";
 import { ReplaceStep } from "@tiptap/pm/transform";
 
 import { buildDoc } from "@/test/schema";
+import { analyzeDoc } from "@/lib/doc-analysis";
 import { createMirrorPlugin, mirrorPluginKey, wordInsertTransactionFor } from "./mirror-extension";
 
 const docText = (state: EditorState) =>
@@ -185,6 +186,83 @@ describe("inserting a word", () => {
     const state = insertWord(enabled("a,,a"), 3, "a");
 
     expect(docText(state)).toBe("a,a,a");
+  });
+
+  test("a word is mirrored around a composed expansion", () => {
+    // the caret after "가" has passed both its letters: the word goes in
+    // after the syllable, its mirror before the center b
+    const state = insertWord(enabled("가bᅡᄀ"), 3, "cd");
+
+    expect(docText(state)).toBe("가 dc b cd ᅡᄀ");
+  });
+
+  test("a word is inserted at the caret alone when the mirror point falls inside an expansion", () => {
+    // the caret after the precomposed ᅡ mirrors into the middle of the
+    // leading "가": no whole-character insert lands there, so the word
+    // goes in unmirrored and what remains is not a palindrome
+    const state = insertWord(enabled("가bᅡᄀ"), 4, "cd");
+
+    expect(docText(state)).toBe("가bᅡ cd ᄀ");
+    expect(analyzeDoc(state.doc).reading.isPalindrome).toBe(false);
+  });
+});
+
+describe("mirror editing around normalization expansions", () => {
+  // "가" reads as two letters (ᄀ ᅡ) sharing one document position, so it
+  // exercises every position-math path the plain cases never do
+  const enabled = (text: string) => enableMirror(createState(text));
+
+  test("typing a Hangul syllable inserts its reversed expansion opposite", () => {
+    // the mirror of a two-letter character is the expansion the other way
+    // around, so the text still reads the same both ways
+    const state = typeChar(enabled("aba"), 4, "가");
+
+    expect(docText(state)).toBe("ᅡᄀaba가");
+  });
+
+  test("typing next to a Hangul syllable mirrors around the expansion", () => {
+    // the caret after "가" has passed both its letters, so the mirror
+    // point sits between the center and the precomposed ᅡ
+    const state = typeChar(enabled("가bᅡᄀ"), 3, "c");
+
+    expect(docText(state)).toBe("가cbcᅡᄀ");
+  });
+
+  test("typing where the mirror point falls inside an expansion is left untouched", () => {
+    // the caret after the precomposed ᅡ mirrors into the middle of the
+    // leading "가": no whole-character insert lands there, so the edit
+    // passes through unmirrored and what remains no longer reads the
+    // same both ways — the gap highlight has something to paint
+    const state = typeChar(enabled("가bᅡᄀ"), 4, "c");
+
+    expect(docText(state)).toBe("가bᅡcᄀ");
+    expect(analyzeDoc(state.doc).reading.isPalindrome).toBe(false);
+  });
+
+  test("backspacing a composed syllable removes the whole mirror pair", () => {
+    const state = backspaceAt(enabled("가bᅡᄀ"), 2);
+
+    expect(docText(state)).toBe("b");
+  });
+
+  test("deleting a precomposed jamo cascades to its expansion mirror", () => {
+    // the trailing ᄀ pairs with the ᄀ inside the leading "가"; removing
+    // that character takes the ᅡ with it, whose mirror is the other ᅡ
+    const state = deleteForwardAt(enabled("가bᅡᄀ"), 4);
+
+    expect(docText(state)).toBe("b");
+  });
+
+  test("backspacing the precomposed ᅡ removes the composed mirror side", () => {
+    const state = backspaceAt(enabled("가bᅡᄀ"), 4);
+
+    expect(docText(state)).toBe("b");
+  });
+
+  test("backspacing the center of a Hangul palindrome removes only the center", () => {
+    const state = backspaceAt(enabled("가bᅡᄀ"), 3);
+
+    expect(docText(state)).toBe("가ᅡᄀ");
   });
 });
 

@@ -102,7 +102,10 @@ const planWordInsert = (
     return caretOnly(word);
   }
 
-  // the two points can only coincide at the center, handled above
+  // the two points can only coincide at the center, handled above:
+  // `before` counts every letter before the caret — expansion letters
+  // included — so equal points mean the caret is the center in letter
+  // space
   const own = at(caret, word);
   const other = at(mirrorPos, mirrorWord(word));
   return {

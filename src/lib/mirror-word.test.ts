@@ -12,6 +12,13 @@ describe("mirrorWord", () => {
   test("reverses a palindrome to itself", () => {
     expect(mirrorWord("arara")).toBe("arara");
   });
+
+  test("keeps astral and combining-mark graphemes whole", () => {
+    // the module's reason to exist: a plain code-unit split would cut
+    // these into unpaired surrogate and mark halves
+    expect(mirrorWord("a😀b")).toBe("b😀a");
+    expect(mirrorWord("cafe\u0301")).toBe("e\u0301fac");
+  });
 });
 
 describe("mirrorsItself", () => {

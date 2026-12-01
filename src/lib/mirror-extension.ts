@@ -8,7 +8,7 @@ import { analyzeDoc } from "@/lib/doc-analysis";
 import {
   countLettersBefore,
   letterAtDocPos,
-  mirrorDeleteDocPos,
+  mirrorDeleteDocPoses,
   mirrorInsertDocPos,
 } from "@/lib/mirror-edit";
 import { wordInsertTransaction, wordInsertMode } from "@/lib/word-insert";
@@ -80,7 +80,8 @@ const mirrorEdits = (
     if (!typed?.isText || !typed.text || typed.text.length !== 1) {
       return null;
     }
-    if (!isLetter(normalizeText(typed.text))) {
+    const expansion = normalizeText(typed.text);
+    if (!isLetter(expansion)) {
       // letters pair up; anything the checker skips needs no mirror edit
       return null;
     }
@@ -91,10 +92,20 @@ const mirrorEdits = (
       return null;
     }
 
+    // a character that normalizes into several letters (a Hangul
+    // syllable) mirrors as the expansion the other way around; a plain
+    // character is duplicated as typed, accents and case included. The
+    // expansion of a single source character is single UTF-16 units (a
+    // lone surrogate never normalizes into a pair), so unit-wise
+    // reversal is exact here
+    // oxlint-disable-next-line typescript/no-misused-spread
+    const units = [...expansion];
+    const mirrored = units.length > 1 ? units.reverse().join("") : typed.text;
+
     // the typed character is already part of newState: positions at or after
     // the insertion point shifted by one
     const adjusted = mirrorPos >= step.from ? mirrorPos + 1 : mirrorPos;
-    return newState.tr.insert(adjusted, typed).setMeta(mirrorPluginKey, { own: true });
+    return newState.tr.insertText(mirrored, adjusted).setMeta(mirrorPluginKey, { own: true });
   }
 
   // plain deletion: a single character removed from an empty slice
@@ -108,16 +119,22 @@ const mirrorEdits = (
     if (dL === undefined) {
       return null;
     }
-    const mirrorPos = mirrorDeleteDocPos(reading.letters, dL);
-    if (mirrorPos === undefined) {
-      // the center letter keeps the text a palindrome on its own
+    const mirrorPoses = mirrorDeleteDocPoses(reading.letters, dL);
+    if (mirrorPoses.length === 0) {
+      // the deleted letters are the center: what remains still reads the
+      // same both ways
       return null;
     }
 
-    // the deleted character is already gone in newState: positions after the
-    // deletion point shifted back by one
-    const adjusted = mirrorPos > step.from ? mirrorPos - 1 : mirrorPos;
-    return newState.tr.delete(adjusted, adjusted + 1).setMeta(mirrorPluginKey, { own: true });
+    // the deleted character is already gone in newState: positions after
+    // the deletion point shifted back by one
+    const adjusted = mirrorPoses.map((pos) => (pos > step.from ? pos - 1 : pos));
+    // deleting the later position first leaves the earlier ones valid
+    const tr = newState.tr;
+    for (const pos of adjusted.sort((a, b) => b - a)) {
+      tr.delete(pos, pos + 1);
+    }
+    return tr.setMeta(mirrorPluginKey, { own: true });
   }
 
   return null;
