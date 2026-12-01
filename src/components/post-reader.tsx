@@ -39,7 +39,15 @@ const NoticeBlock = ({ text, links }: { text: string; links: ReactNode }) => (
 // embed, and — only the palindrome the post contains — in the same
 // reader the #t= path uses. A post with no palindrome (or a restricted
 // one) still shows its embed, just without a reader.
-export default function PostReader({ input }: { input: PostRef }) {
+export default function PostReader({
+  input,
+  announce = false,
+}: {
+  input: PostRef;
+  // true when the post arrived in-app — the paste form navigating to this
+  // same route with a new hash — so the resolved post is announced
+  announce?: boolean;
+}) {
   const { t } = useI18n();
   const { status, post, failure, retry } = useBlueskyPost(input);
   // computed once per post: restricted, the palindrome, and the fallback
@@ -48,16 +56,20 @@ export default function PostReader({ input }: { input: PostRef }) {
   const restricted = view?.restricted ?? false;
   const extracted = view?.palindrome ?? null;
 
-  // The router only moves focus on a pathname change; the paste form
-  // navigates to this same route with a new hash, so the moment the post
-  // resolves (or fails) the heading takes focus and is announced. With a
-  // reader present that heading is the reader's own (the reader never
-  // autofocuses — ADR-0005), so the same effect announces it either way.
+  // A fresh load or a warm-cache navigation mounts without `announce`, so
+  // the heading keeps the browser's focus (the reader never autofocuses —
+  // ADR-0005, and the #t= reader follows the same rule). An in-app
+  // arrival is the exception: the paste form navigates to this same route
+  // with a new hash, so the moment the post resolves (or fails) the
+  // heading takes focus and is announced. With a reader present that
+  // heading is the reader's own, so the same effect announces it either
+  // way.
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (!announce) return;
     if (status === "loading" || status === "idle") return;
     rootRef.current?.querySelector<HTMLElement>("h1")?.focus();
-  }, [status]);
+  }, [announce, status]);
 
   if (status !== "ready" || !post) {
     const failed = status === "failed";
@@ -67,7 +79,9 @@ export default function PostReader({ input }: { input: PostRef }) {
         ? t("post.notFound")
         : failure?.reason === "badRequest"
           ? t("post.badRequest")
-          : t("post.error");
+          : failure?.reason === "offline"
+            ? t("post.offline")
+            : t("post.error");
     return (
       <div ref={rootRef} className={COLUMN}>
         <PageHeading>{t("post.title")}</PageHeading>
@@ -78,7 +92,7 @@ export default function PostReader({ input }: { input: PostRef }) {
           <button
             type="button"
             onClick={retry}
-            className="mt-4 cursor-pointer rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700"
+            className="mt-4 cursor-pointer rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700 max-md:min-h-11"
           >
             {t("post.retry")}
           </button>

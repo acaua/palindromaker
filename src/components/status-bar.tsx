@@ -221,7 +221,9 @@ const FindWordsTrigger = ({
       type="button"
       ref={ref}
       aria-expanded={expanded}
-      aria-controls="word-finder-panel"
+      // the closed panel is unmounted, not hidden — so the attribute must
+      // not point at a node that is not there
+      aria-controls={expanded ? "word-finder-panel" : undefined}
       title={t("findWords")}
       onClick={onToggle}
       className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 max-md:min-h-11"

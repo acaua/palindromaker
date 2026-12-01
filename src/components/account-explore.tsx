@@ -25,7 +25,13 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
       <ThrottledRetry throttle={failure} onRetry={state.retry} />
     ) : (
       <RetryLine
-        message={failure.reason === "notFound" ? t("account.notFound") : t("explore.error")}
+        message={
+          failure.reason === "notFound"
+            ? t("account.notFound")
+            : failure.reason === "offline"
+              ? t("explore.offline")
+              : t("explore.error")
+        }
         tone="error"
         onRetry={state.retry}
         retryLabel={t("explore.retry")}
@@ -88,7 +94,10 @@ export default function AccountExplore({ input }: { input: string }) {
         {t("account.hint")}
       </p>
       <div className="mt-5">
-        <Link to="/explore" className="text-sm font-medium text-violet-700 hover:text-violet-900">
+        <Link
+          to="/explore"
+          className="text-sm font-medium text-violet-700 hover:text-violet-900 max-md:inline-flex max-md:min-h-11 max-md:items-center"
+        >
           {t("account.back")}
         </Link>
       </div>

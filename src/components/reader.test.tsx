@@ -6,7 +6,14 @@ import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 
 import Reader from "@/components/reader";
 import ReaderPage from "@/components/reader-page";
+import { useBlueskyPost } from "@/hooks/use-bluesky-post";
+import { useOpenPost } from "@/hooks/use-open-post";
+import { BSKY_URI, makePost } from "@/test/bluesky-post";
 import { renderWithRouter } from "@/test/render-with-router";
+
+vi.mock("@/hooks/use-bluesky-post", () => ({ useBlueskyPost: vi.fn() }));
+// the real embed mounts an iframe, which happy-dom would try to load
+vi.mock("@/components/bluesky-embed", () => ({ default: () => <div data-testid="embed" /> }));
 
 afterEach(cleanup);
 
@@ -179,6 +186,15 @@ function ChangingReader() {
 }
 
 describe("ReaderPage", () => {
+  const readyPost = () => {
+    vi.mocked(useBlueskyPost).mockReturnValue({
+      status: "ready",
+      post: makePost(),
+      failure: null,
+      retry: () => {},
+    });
+  };
+
   test("renders the shared palindrome from the hash", async () => {
     await renderRouted(<ReaderPage />, "/p#t=A%20b%2C%20b%20a");
 
@@ -205,7 +221,49 @@ describe("ReaderPage", () => {
     fireEvent.click(await screen.findByText("Make your own palindrome"));
     await screen.findByText("home page");
   });
+
+  test("a fresh #b= load keeps the browser's focus", async () => {
+    readyPost();
+    const { container } = await renderRouted(
+      <ReaderPage />,
+      `/p#b=${encodeURIComponent(BSKY_URI)}`,
+    );
+
+    await screen.findByText("Copy text");
+    // a reload or an Explore navigation mounts with the fragment already
+    // present: no announcement
+    expect(document.activeElement).not.toBe(container.querySelector("h1"));
+  });
+
+  test("a post opened in-app from the empty card is announced", async () => {
+    readyPost();
+    const { container } = await renderRouted(<PastingReaderPage />);
+
+    // the empty card owns the page: nothing is announced yet
+    await screen.findByRole("heading", { name: "Nothing shared here" });
+    expect(document.activeElement).not.toBe(container.querySelector("h1"));
+
+    // the paste form's navigation: same route, new hash
+    fireEvent.click(screen.getByRole("button", { name: "open post" }));
+
+    expect(await screen.findByText("Copy text")).not.toBeNull();
+    expect(document.activeElement).toBe(container.querySelector("h1"));
+  });
 });
+
+// the paste form's navigation, minus the form: one click takes /p to the
+// same route with a new #b= hash, the way useOpenPost does
+function PastingReaderPage() {
+  const openPost = useOpenPost();
+  return (
+    <>
+      <button type="button" onClick={() => openPost(BSKY_URI)}>
+        open post
+      </button>
+      <ReaderPage />
+    </>
+  );
+}
 
 // Reader renders a TanStack Link, so it needs a router context like the
 // page does: a memory router with a stub home around the unit under test

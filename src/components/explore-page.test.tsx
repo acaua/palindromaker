@@ -123,6 +123,17 @@ describe("ExplorePage", () => {
     expect(await screen.findByText(/couldn’t process this search/i)).not.toBeNull();
   });
 
+  test("being offline reads differently from a server failure", async () => {
+    mockedSearch.mockReturnValue({
+      status: "failed",
+      items: [],
+      failure: { reason: "offline" },
+      retry: () => {},
+    });
+    renderExplorePage();
+    expect(await screen.findByText(/you’re offline/i)).not.toBeNull();
+  });
+
   test("account mode skips hashtag search and shows the account feed", async () => {
     mockedFeed.mockReturnValue(feedState({ items: [post] }));
     renderAtExplore(<ExplorePage />, "/explore?account=alice.bsky.social");

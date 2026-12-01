@@ -87,7 +87,11 @@ const ExploreSearchMode = () => {
         {state.failure && state.failure.reason !== "rateLimited" && (
           <RetryLine
             message={
-              state.failure.reason === "badRequest" ? t("explore.badRequest") : t("explore.error")
+              state.failure.reason === "badRequest"
+                ? t("explore.badRequest")
+                : state.failure.reason === "offline"
+                  ? t("explore.offline")
+                  : t("explore.error")
             }
             tone="error"
             onRetry={state.retry}

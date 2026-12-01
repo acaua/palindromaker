@@ -111,6 +111,17 @@ describe("fetchPost", () => {
     ).toEqual({ ok: false, reason: "error" });
   });
 
+  test("a network failure while the browser says it is offline reports offline", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+
+    const result = await fetchPost(URI, async () => {
+      throw new TypeError("Failed to fetch");
+    });
+
+    expect(result).toEqual({ ok: false, reason: "offline" });
+    vi.unstubAllGlobals();
+  });
+
   test("canonicalizes a handle-authority response to the requested DID", async () => {
     const result = await fetchPost(URI, async () =>
       jsonResponse({

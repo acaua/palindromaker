@@ -1,7 +1,19 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 import { useCountdown } from "@/hooks/use-countdown";
+
+// counts its own commits: a countdown that keeps ticking past zero keeps
+// bumping the count, one that stalls leaves it frozen
+const commits = { count: 0 };
+const CountdownProbe = ({ seconds }: { seconds: number }) => {
+  useEffect(() => {
+    commits.count += 1;
+  });
+  useCountdown(seconds);
+  return null;
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -68,5 +80,44 @@ describe("useCountdown", () => {
     const second = renderHook(() => useCountdown(60));
     expect(second.result.current).toBe(60);
     second.unmount();
+  });
+
+  test("commits stop once the countdown reaches zero", async () => {
+    const { unmount } = render(<CountdownProbe seconds={2} />);
+    await act(async () => {
+      vi.advanceTimersByTime(2_000);
+    });
+    // the countdown ticked its way down past the mount commit
+    expect(commits.count).toBeGreaterThan(1);
+
+    const settled = commits.count;
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+    });
+    // zero is a stall, not a pulse: no further re-renders
+    expect(commits.count).toBe(settled);
+    unmount();
+  });
+
+  test("a new deadline restarts a countdown that already reached zero", async () => {
+    const first = Date.now() + 2_000;
+    const { result, rerender } = renderHook(
+      ({ deadline }: { deadline: number }) => useCountdown(2, deadline),
+      { initialProps: { deadline: first } },
+    );
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+    });
+    expect(result.current).toBe(0);
+
+    // a second episode arrives after the stall: the render-time adoption
+    // hands the hook a fresh episode the interval's bail-out must not
+    // swallow, and the ticks resume from it
+    rerender({ deadline: Date.now() + 20_000 });
+    expect(result.current).toBe(20);
+    await act(async () => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(result.current).toBe(15);
   });
 });

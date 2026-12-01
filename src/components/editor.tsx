@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import type { RefObject } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 
@@ -37,14 +37,26 @@ export default function Editor({
   finder: FinderHandle;
 }) {
   const { prefs, storage } = useAppEnvironment();
-  const editor = useEditor({
-    extensions: extensions({
-      enabled: session.mirrorEnabled,
-      onChange: (enabled) => prefs.write({ mirrorEnabled: enabled }),
-    }),
-    content: session.content,
-    autofocus: "end",
-    editorProps: {
+
+  // TipTap compares these options on every render and rebuilds its state
+  // when the extension instances change identity, so inline literals would
+  // push the same options through editor.setOptions on every
+  // doc-changing keystroke. Both are mount-time values anyway — the
+  // session is resolved once by the page and the prefs store is created
+  // once per page load — so the extensions are rebuilt only when the
+  // mirror seed or the store does, and the editor attributes never (the
+  // UI language is mount-time too: App has run initUiLanguage by now and
+  // the editor is never recreated).
+  const editorExtensions = useMemo(
+    () =>
+      extensions({
+        enabled: session.mirrorEnabled,
+        onChange: (enabled) => prefs.write({ mirrorEnabled: enabled }),
+      }),
+    [session.mirrorEnabled, prefs],
+  );
+  const editorProps = useMemo(
+    () => ({
       attributes: {
         "aria-label": translate(getUiLanguage(), "editor.ariaLabel"),
         "aria-multiline": "true",
@@ -58,7 +70,15 @@ export default function Editor({
           "md:text-xl md:leading-10",
         ].join(" "),
       },
-    },
+    }),
+    [],
+  );
+
+  const editor = useEditor({
+    extensions: editorExtensions,
+    content: session.content,
+    autofocus: "end",
+    editorProps,
   });
 
   // what clicking a word in the finder will do. The selector reads only the

@@ -35,7 +35,7 @@ export interface BlueskyAuthorFeedPage {
 
 export type SearchSort = "top" | "latest";
 
-export type ApiFailureReason = "notFound" | "rateLimited" | "badRequest" | "error";
+export type ApiFailureReason = "notFound" | "rateLimited" | "badRequest" | "error" | "offline";
 
 export type ApiResult<T> = { ok: true; value: T } | ApiFailure;
 
@@ -172,6 +172,15 @@ export const clearBlueskyRateLimits = (): void => {
   rateLimitUntil.clear();
 };
 
+// what a network-level failure reads as: the transport cannot tell a
+// refused connection from a broken one, but the browser can say the
+// network is gone, and that failure gets its own wording on every
+// surface instead of reading like a server error
+const networkFailureReason = (): ApiFailureReason => {
+  if (typeof navigator === "undefined") return "error";
+  return navigator.onLine === false ? "offline" : "error";
+};
+
 export const fetchPost = async (
   uri: string,
   fetchImpl: typeof fetch = fetch,
@@ -192,7 +201,7 @@ export const fetchPost = async (
     return { ok: true, value: post };
   } catch (error) {
     if (signal?.aborted) throw error;
-    return { ok: false, reason: "error" };
+    return { ok: false, reason: networkFailureReason() };
   }
 };
 
@@ -214,7 +223,7 @@ const requestResolveHandle = async (
     return did && isDidAccount(did) ? { ok: true, value: did } : { ok: false, reason: "notFound" };
   } catch (error) {
     if (signal?.aborted) throw error;
-    return { ok: false, reason: "error" };
+    return { ok: false, reason: networkFailureReason() };
   }
 };
 
@@ -283,7 +292,7 @@ const requestAuthorFeed = async (
     return { ok: true, value: { posts, cursor: nextCursor ?? null } };
   } catch (error) {
     if (signal.aborted) throw error;
-    return { ok: false, reason: "error" };
+    return { ok: false, reason: networkFailureReason() };
   }
 };
 
@@ -327,7 +336,7 @@ export const searchTaggedPosts = async (
     };
   } catch (error) {
     if (signal?.aborted) throw error;
-    return { ok: false, reason: "error" };
+    return { ok: false, reason: networkFailureReason() };
   }
 };
 

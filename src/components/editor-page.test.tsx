@@ -56,4 +56,29 @@ describe("EditorPage", () => {
     expect(readPrefs(localStorage).finderOpen).toBe(false);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Find words" }));
   });
+
+  test("Escape closes the finder and hands focus back to the trigger", async () => {
+    renderWithQuery(<EditorPage />);
+    await screen.findByRole("button", { name: "Find words" });
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(readPrefs(localStorage).finderOpen).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Find words" }));
+  });
+
+  test("the trigger's aria-controls matches the mounted panel, and is dropped while closed", async () => {
+    renderWithQuery(<EditorPage />);
+    const trigger = await screen.findByRole("button", { name: "Find words" });
+
+    // open (the remembered default): the target exists
+    expect(trigger.getAttribute("aria-controls")).toBe("word-finder-panel");
+    expect(document.getElementById("word-finder-panel")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close word finder" }));
+
+    // closed: the panel unmounts, so the attribute must not dangle
+    expect(trigger.getAttribute("aria-controls")).toBeNull();
+    expect(document.getElementById("word-finder-panel")).toBeNull();
+  });
 });

@@ -1,5 +1,6 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { createRootRoute, createRoute, Outlet } from "@tanstack/react-router";
+import { useState } from "react";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
@@ -16,6 +17,7 @@ vi.mock("@/components/bluesky-embed", () => ({ default: () => <div data-testid="
 const mockedUseBlueskyPost = vi.mocked(useBlueskyPost);
 
 const ref: PostRef = { kind: "uri", uri: `at://${BSKY_DID}/app.bsky.feed.post/1` };
+const otherRef: PostRef = { kind: "uri", uri: `at://${BSKY_DID}/app.bsky.feed.post/2` };
 
 const retry = () => {};
 
@@ -38,6 +40,21 @@ async function renderRouted(ui: ReactElement) {
   });
   await Promise.resolve();
   return view;
+}
+
+// the post that arrives mid-mount: one click re-renders PostReader the way
+// the page's hash change delivers an arrival — a new input plus the
+// announce flag, with the hook answering the resolved post by then
+function ArrivingPost() {
+  const [arrived, setArrived] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setArrived(true)}>
+        arrive
+      </button>
+      <PostReader input={arrived ? otherRef : ref} announce={arrived} />
+    </>
+  );
 }
 
 describe("PostReader", () => {
@@ -123,5 +140,62 @@ describe("PostReader", () => {
     });
     await renderRouted(<PostReader input={ref} />);
     expect(await screen.findByText("Bluesky couldn’t load this post.")).not.toBeNull();
+    cleanup();
+
+    mockedUseBlueskyPost.mockReturnValue({
+      status: "failed",
+      post: null,
+      failure: { reason: "offline" },
+      retry,
+    });
+    await renderRouted(<PostReader input={ref} />);
+    expect(await screen.findByText("You’re offline. Reconnect to load the post.")).not.toBeNull();
+  });
+
+  test("a fresh mount with a ready post leaves the heading alone", async () => {
+    mockedUseBlueskyPost.mockReturnValue({
+      status: "ready",
+      post: makePost(),
+      failure: null,
+      retry,
+    });
+    const { container } = await renderRouted(<PostReader input={ref} />);
+
+    await screen.findByText("Copy text");
+    // a reload or a warm-cache navigation mounts ready: no announcement
+    expect(document.activeElement).not.toBe(container.querySelector("h1"));
+  });
+
+  test("a mount that already carries the arrival announces the resolved post", async () => {
+    mockedUseBlueskyPost.mockReturnValue({
+      status: "ready",
+      post: makePost(),
+      failure: null,
+      retry,
+    });
+    const { container } = await renderRouted(<PostReader input={ref} announce />);
+
+    await screen.findByText("Copy text");
+    expect(document.activeElement).toBe(container.querySelector("h1"));
+  });
+
+  test("a post that arrives mid-mount is announced; the fresh mount was not", async () => {
+    mockedUseBlueskyPost.mockReturnValue({
+      status: "ready",
+      post: makePost(),
+      failure: null,
+      retry,
+    });
+    const { container } = await renderRouted(<ArrivingPost />);
+
+    // mounted fresh with the input already present: no announcement
+    await screen.findByText("Copy text");
+    expect(document.activeElement).not.toBe(container.querySelector("h1"));
+
+    // the arrival: a new input and the announce flag, as the page's hash
+    // change delivers them
+    fireEvent.click(screen.getByRole("button", { name: "arrive" }));
+
+    expect(document.activeElement).toBe(container.querySelector("h1"));
   });
 });

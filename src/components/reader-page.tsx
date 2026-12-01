@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 
 import PageHeading from "@/components/page-heading";
@@ -23,10 +23,20 @@ export default function ReaderPage() {
   const shared = useMemo(() => readShareText(hash), [hash]);
   const openPost = useOpenPost();
 
+  // The fragment this page mounted with, held as a mount-time snapshot: a
+  // fragment that differs from it arrived in-app — the paste form
+  // navigating to this same route with a new hash — so the post reader
+  // announces it once the post resolves. A fresh load (or an Explore
+  // navigation, which remounts this page) mounts with the fragment
+  // already present, so focus is left alone — the same first-mount rule
+  // the #t= reader follows (ADR-0005).
+  const [mountedHash] = useState(hash);
+  const shareArrived = mountedHash !== hash;
+
   if (postRef) {
     return (
       <ReaderMain>
-        <PostReader input={postRef} />
+        <PostReader input={postRef} announce={shareArrived} />
       </ReaderMain>
     );
   }
@@ -45,7 +55,7 @@ export default function ReaderPage() {
           <p className="mt-6">
             <Link
               to="/"
-              className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700"
+              className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700 max-md:inline-flex max-md:min-h-11 max-md:items-center"
             >
               {t("reader.back")}
             </Link>

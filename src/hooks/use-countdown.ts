@@ -30,10 +30,13 @@ export const useCountdown = (seconds: number, deadline?: number): number => {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setEpisode((previous) => ({
-        ...previous,
-        remaining: previous.remaining <= 0 ? 0 : previous.remaining - 1,
-      }));
+      // zero is a stall, not a pulse: returning the same episode object
+      // bails out of the re-render. A new episode still restarts the
+      // countdown through the render-time adoption above, which this
+      // bail-out must never swallow.
+      setEpisode((previous) =>
+        previous.remaining <= 0 ? previous : { ...previous, remaining: previous.remaining - 1 },
+      );
     }, 1000);
     return () => clearInterval(timer);
   }, []);

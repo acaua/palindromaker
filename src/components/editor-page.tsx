@@ -53,6 +53,19 @@ export default function EditorPage() {
     triggerRef.current?.focus();
   }, [setFinder]);
 
+  // Esc closes the panel and hands focus back to the trigger, the same
+  // close-and-refocus the site header's menu and the Share dropdown
+  // follow (use-disclosure); a click outside is left alone — the panel is
+  // a workspace beside the editor, not a transient menu
+  useEffect(() => {
+    if (!finderOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeFinder();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [finderOpen, closeFinder]);
+
   // one handle for the finder disclosure: the editor takes one prop instead
   // of four, and the layout below still reads `open` for its reservation
   const finder: FinderHandle = {
