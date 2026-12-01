@@ -10,6 +10,10 @@ minimumReleaseAgeExclude:
   - "@cloudflare/workers-utils@0.59.0"
   - "@tanstack/react-virtual@3.14.29"
   - "@tanstack/virtual-core@3.19.14"
+  # cross-spawn 7.1.x patches the Windows command-injection advisory
+  # (GHSA-c859-jr93-m5j4) in eslint's dev-only chain; the override below
+  # forces ^7.1.0 and the release-age gate needs the locked pin excluded.
+  - cross-spawn@7.1.2
   - miniflare@5.20261127.1-beta
   - wrangler@4.169.1
 overrides:
@@ -17,6 +21,11 @@ overrides:
   # prosemirror-state/history resolved 1.12.1; two copies break the
   # ReplaceStep instanceof check in mirror-extension.ts.
   prosemirror-transform: 1.12.7
+  # eslint@10.10 (auto-installed peer for the @eslint-react chain) declares
+  # ^7.0.6 but pnpm update cannot reach a peer-resolved transitive, and
+  # 7.0.6 carries the Windows command-injection advisory GHSA-c859-jr93-m5j4.
+  # 7.1.x is a patch bump; drop the override once the chain moves past it.
+  cross-spawn: ^7.1.0
   vite@*: "catalog:"
   vitest@*: "catalog:"
 peerDependencyRules:
