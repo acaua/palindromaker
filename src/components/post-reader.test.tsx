@@ -42,7 +42,12 @@ async function renderRouted(ui: ReactElement) {
 
 describe("PostReader", () => {
   test("shows the embed and the extracted palindrome", async () => {
-    mockedUseBlueskyPost.mockReturnValue({ status: "ready", post: makePost(), retry });
+    mockedUseBlueskyPost.mockReturnValue({
+      status: "ready",
+      post: makePost(),
+      failure: null,
+      retry,
+    });
     const { container } = await renderRouted(<PostReader input={ref} />);
 
     expect(await screen.findByText("Copy text")).not.toBeNull();
@@ -60,6 +65,7 @@ describe("PostReader", () => {
     mockedUseBlueskyPost.mockReturnValue({
       status: "ready",
       post: makePost({ text: "spoon" }),
+      failure: null,
       retry,
     });
     const { container } = await renderRouted(<PostReader input={ref} />);
@@ -73,6 +79,7 @@ describe("PostReader", () => {
     mockedUseBlueskyPost.mockReturnValue({
       status: "ready",
       post: makePost({ labels: ["porn"] }),
+      failure: null,
       retry,
     });
     await renderRouted(<PostReader input={ref} />);
@@ -82,23 +89,38 @@ describe("PostReader", () => {
   });
 
   test("loading, notFound and error each read their own message", async () => {
-    mockedUseBlueskyPost.mockReturnValue({ status: "loading", post: null, retry });
+    mockedUseBlueskyPost.mockReturnValue({ status: "loading", post: null, failure: null, retry });
     await renderRouted(<PostReader input={ref} />);
     expect(await screen.findByText("Loading the post…")).not.toBeNull();
     cleanup();
 
-    mockedUseBlueskyPost.mockReturnValue({ status: "notFound", post: null, retry });
+    mockedUseBlueskyPost.mockReturnValue({
+      status: "failed",
+      post: null,
+      failure: { reason: "notFound" },
+      retry,
+    });
     await renderRouted(<PostReader input={ref} />);
     expect(await screen.findByText("That post isn’t available.")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).not.toBeNull();
     cleanup();
 
-    mockedUseBlueskyPost.mockReturnValue({ status: "error", post: null, retry });
+    mockedUseBlueskyPost.mockReturnValue({
+      status: "failed",
+      post: null,
+      failure: { reason: "error" },
+      retry,
+    });
     await renderRouted(<PostReader input={ref} />);
     expect(await screen.findByText("Couldn’t load the post.")).not.toBeNull();
     cleanup();
 
-    mockedUseBlueskyPost.mockReturnValue({ status: "badRequest", post: null, retry });
+    mockedUseBlueskyPost.mockReturnValue({
+      status: "failed",
+      post: null,
+      failure: { reason: "badRequest" },
+      retry,
+    });
     await renderRouted(<PostReader input={ref} />);
     expect(await screen.findByText("Bluesky couldn’t load this post.")).not.toBeNull();
   });

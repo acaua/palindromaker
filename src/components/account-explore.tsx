@@ -7,15 +7,6 @@ import { RetryLine, ThrottledRetry } from "@/components/retry-line";
 import { useBlueskyAuthorFeed } from "@/hooks/use-bluesky-author-feed";
 import { useI18n } from "@/hooks/use-i18n";
 import { isDidAccount, normalizeAccount } from "@/lib/bluesky-account";
-import type { ThrottleInfo } from "@/lib/throttle";
-
-const RateLimitedRetry = ({
-  throttle,
-  onRetry,
-}: {
-  throttle: ThrottleInfo;
-  onRetry: () => void;
-}) => <ThrottledRetry key={throttle.retryAt} throttle={throttle} onRetry={onRetry} />;
 
 const ValidAccountFeed = ({ account }: { account: string }) => {
   const { t } = useI18n();
@@ -24,14 +15,17 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
   if (state.status === "loading") {
     return <PostSkeletonGrid label={t("explore.loading")} itemClassName="h-48" />;
   }
+  if (state.status === "idle") {
+    return null;
+  }
   const failure = state.failure;
   const nextFailure = state.nextPageFailure;
-  if (state.status === "notFound" || state.status === "error" || state.status === "rateLimited") {
-    return failure?.reason === "rateLimited" ? (
-      <RateLimitedRetry throttle={failure} onRetry={state.retry} />
+  if (state.status === "failed" && failure) {
+    return failure.reason === "rateLimited" ? (
+      <ThrottledRetry throttle={failure} onRetry={state.retry} />
     ) : (
       <RetryLine
-        message={state.status === "notFound" ? t("account.notFound") : t("explore.error")}
+        message={failure.reason === "notFound" ? t("account.notFound") : t("explore.error")}
         tone="error"
         onRetry={state.retry}
         retryLabel={t("explore.retry")}
@@ -41,15 +35,10 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
 
   return (
     <>
-      {state.posts.length > 0 && (
-        <BlueskyPostList
-          posts={state.posts}
-          showPalindromes
-          viewMode="accountExplore"
-          linkAuthor={false}
-        />
+      {state.items.length > 0 && (
+        <BlueskyPostList items={state.items} showPalindromes linkAuthor={false} />
       )}
-      {state.posts.length === 0 && (
+      {state.items.length === 0 && (
         <p role="status" className="text-sm text-gray-500">
           {state.allLoadedPostsRestricted
             ? t("account.restricted")
@@ -59,7 +48,7 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
         </p>
       )}
       {nextFailure?.reason === "rateLimited" && (
-        <RateLimitedRetry throttle={nextFailure} onRetry={state.retry} />
+        <ThrottledRetry throttle={nextFailure} onRetry={state.retry} />
       )}
       {nextFailure && nextFailure.reason !== "rateLimited" && (
         <RetryLine

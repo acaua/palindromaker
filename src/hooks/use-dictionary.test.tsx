@@ -49,11 +49,11 @@ describe("useDictionary", () => {
       wrapper: queryWrapper(client),
     });
 
-    expect(result.current).toEqual({ status: "idle" });
+    expect(result.current).toMatchObject({ status: "idle" });
     expect(loadDictionary).not.toHaveBeenCalled();
 
     rerender({ enabled: true });
-    expect(result.current).toEqual({ status: "loading" });
+    expect(result.current).toMatchObject({ status: "loading" });
 
     await act(async () => loadOf("en").resolve(buildDictionary("hello")));
     await waitFor(() => expect(result.current.status).toBe("ready"));
@@ -69,7 +69,7 @@ describe("useDictionary", () => {
     await waitFor(() => expect(result.current.status).toBe("ready"));
 
     rerender({ enabled: false });
-    expect(result.current).toEqual({ status: "idle" });
+    expect(result.current).toMatchObject({ status: "idle" });
 
     // reopening shows the words again rather than reloading from scratch
     rerender({ enabled: true });
@@ -83,11 +83,11 @@ describe("useDictionary", () => {
     );
 
     rerender({ language: "en" });
-    expect(result.current).toEqual({ status: "loading" });
+    expect(result.current).toMatchObject({ status: "loading" });
 
     // pt-br finally answers, long after the user moved on
     await act(async () => loadOf("pt-br").resolve(buildDictionary("ovo")));
-    expect(result.current).toEqual({ status: "loading" });
+    expect(result.current).toMatchObject({ status: "loading" });
 
     await act(async () => loadOf("en").resolve(buildDictionary("hello")));
     await waitFor(() =>
@@ -106,7 +106,7 @@ describe("useDictionary", () => {
 
     await act(async () => loadOf("pt-br").resolve(buildDictionary("ovo")));
     rerender({ language: "en" });
-    expect(result.current).toEqual({ status: "loading" });
+    expect(result.current).toMatchObject({ status: "loading" });
 
     // the last outcome is still pt-br's, so going back needs no loading
     // flash — the Query cache keeps the built dictionary
@@ -123,13 +123,13 @@ describe("useDictionary", () => {
     });
 
     await act(async () => loadOf("en").reject(new Error("offline")));
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.status).toBe("failed"));
 
     act(() => {
-      if (result.current.status === "error") result.current.retry();
+      if (result.current.status === "failed") result.current.retry();
     });
     // the answer that already arrived belongs to the previous attempt
-    await waitFor(() => expect(result.current).toEqual({ status: "loading" }));
+    await waitFor(() => expect(result.current).toMatchObject({ status: "loading" }));
     expect(loadDictionary).toHaveBeenCalledTimes(2);
 
     await act(async () => loadOf("en").resolve(buildDictionary("hello")));
@@ -142,14 +142,14 @@ describe("useDictionary", () => {
     });
 
     await act(async () => loadOf("en").reject(new Error("offline")));
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.status).toBe("failed"));
     const first = result.current;
 
     act(() => {
-      if (first.status === "error") first.retry();
+      if (first.status === "failed") first.retry();
     });
     await waitFor(() => expect(loadDictionary).toHaveBeenCalledTimes(2));
     await act(async () => loadOf("en").reject(new Error("still offline")));
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.status).toBe("failed"));
   });
 });

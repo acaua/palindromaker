@@ -104,7 +104,7 @@ export const resolveUiLanguage = (
 };
 
 // the browser's language list, or null where there is none (node, tests)
-const navigatorLanguages = (): readonly string[] | null => {
+export const detectUiLanguage = (): readonly string[] | null => {
   if (typeof navigator === "undefined") return null;
   if (navigator.languages && navigator.languages.length > 0) return navigator.languages;
   if (navigator.language) return [navigator.language];
@@ -138,7 +138,7 @@ export const setUiLanguage = (lang: UiLanguage): void => {
 // first call it is a no-op, so re-renders never second-guess a switch.
 export const initUiLanguage = (
   stored: unknown,
-  detected: readonly string[] | null = navigatorLanguages(),
+  detected: readonly string[] | null = detectUiLanguage(),
 ): UiLanguage => {
   if (!initialized) {
     initialized = true;

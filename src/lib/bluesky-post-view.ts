@@ -5,26 +5,21 @@ import { splitAnnotations } from "@/lib/bluesky-text";
 import type { TextSegment } from "@/lib/bluesky-text";
 import { extractPalindrome } from "@/lib/palindrome-extract";
 
-export interface PostDigest {
+export interface PostView {
   restricted: boolean;
   palindrome: string | null;
-}
-
-export interface PostView extends PostDigest {
   segments: TextSegment[];
 }
 
-// The cheap half: what moderation and extraction say, without splitting the
-// text into segments. Callers that only filter on a post use this.
-export const postDigest = (post: BlueskyPost, mode: ModerationMode = "loggedOut"): PostDigest => {
+// The one derivation of what a post displays: restricted wins over extracted,
+// and the text is split for the card. A surface builds this once per listed
+// post (src/lib/bluesky-surface.ts) and hands the same view to the card; the
+// reader asks for its own single post the same way.
+export const describePost = (post: BlueskyPost, mode: ModerationMode = "loggedOut"): PostView => {
   const restricted = isRestrictedPost(post, mode);
   return {
     restricted,
     palindrome: restricted ? null : extractPalindrome(post.text, post.facetRanges),
+    segments: splitAnnotations(post.text, post.facetRanges),
   };
 };
-
-export const describePost = (post: BlueskyPost, mode: ModerationMode = "loggedOut"): PostView => ({
-  ...postDigest(post, mode),
-  segments: splitAnnotations(post.text, post.facetRanges),
-});

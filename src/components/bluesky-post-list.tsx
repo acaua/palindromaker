@@ -1,26 +1,22 @@
 import BlueskyPostCard from "@/components/bluesky-post-card";
-import type { BlueskyPost } from "@/lib/bluesky-api";
-import type { ModerationMode } from "@/lib/bluesky-moderation";
+import type { SurfacePost } from "@/lib/bluesky-surface";
 
 export default function BlueskyPostList({
-  posts,
+  items,
   showPalindromes = false,
-  viewMode = "loggedOut",
   linkAuthor = true,
 }: {
-  posts: readonly BlueskyPost[];
+  items: readonly SurfacePost[];
   showPalindromes?: boolean;
-  viewMode?: ModerationMode;
   linkAuthor?: boolean;
 }) {
   return (
     <ul className="grid list-none gap-3 p-0 sm:grid-cols-2">
-      {posts.map((post) => (
+      {items.map((item) => (
         <BlueskyPostCard
-          key={post.uri}
-          post={post}
+          key={item.post.uri}
+          item={item}
           showPalindrome={showPalindromes}
-          viewMode={viewMode}
           linkAuthor={linkAuthor}
         />
       ))}

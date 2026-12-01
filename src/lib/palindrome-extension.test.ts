@@ -29,32 +29,31 @@ const decorationSummaries = (set: DecorationSet) =>
 
 describe("palindrome plugin", () => {
   test("reports whether the document holds any letters", () => {
-    expect(palindromePluginKey.getState(createState("aba"))?.analysis.letterPositions).toHaveLength(
+    expect(palindromePluginKey.getState(createState("aba"))?.analysis.reading.letters).toHaveLength(
       3,
     );
     // the toolbar shows "Start typing" until a letter shows up
-    expect(palindromePluginKey.getState(createState(""))?.analysis.letterPositions).toHaveLength(0);
+    expect(palindromePluginKey.getState(createState(""))?.analysis.reading.letters).toHaveLength(0);
     expect(
-      palindromePluginKey.getState(createState("!?, 12"))?.analysis.letterPositions,
+      palindromePluginKey.getState(createState("!?, 12"))?.analysis.reading.letters,
     ).toHaveLength(0);
   });
 
   test("marks the center characters of a palindrome", () => {
     const pluginState = palindromePluginKey.getState(createState("aba"));
 
-    expect(pluginState?.analysis.result.isPalindrome).toBe(true);
+    expect(pluginState?.analysis.reading.isPalindrome).toBe(true);
     const centerClasses = decorationSummaries(pluginState!.decorations)
       .map((deco) => deco.class)
       .filter((cls) => cls.startsWith("pm-center"));
-    expect(centerClasses).toHaveLength(2);
-    expect(centerClasses).toContain("pm-center1 bg-blue-200");
-    expect(centerClasses).toContain("pm-center2 bg-blue-200");
+    // the lone center is its own mirror: one decoration carrying both halves
+    expect(centerClasses).toEqual(["pm-center1 pm-center2 bg-blue-200"]);
   });
 
   test("marks the gap that breaks the palindrome", () => {
     const pluginState = palindromePluginKey.getState(createState("abc a"));
 
-    expect(pluginState?.analysis.result.isPalindrome).toBe(false);
+    expect(pluginState?.analysis.reading.isPalindrome).toBe(false);
     const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
       deco.class.includes("bg-red-300"),
     );
@@ -67,7 +66,7 @@ describe("palindrome plugin", () => {
   test("marks the gap even when no letters pair up", () => {
     const pluginState = palindromePluginKey.getState(createState("hello world"));
 
-    expect(pluginState?.analysis.result.isPalindrome).toBe(false);
+    expect(pluginState?.analysis.reading.isPalindrome).toBe(false);
     const summaries = decorationSummaries(pluginState!.decorations);
     // nothing matched, so there is no center: the whole text is the gap
     expect(summaries.filter((deco) => deco.class.includes("pm-center"))).toEqual([]);
@@ -82,6 +81,17 @@ describe("palindrome plugin", () => {
     );
     // "a" and "d" disagree: the gap spans the block separator
     expect(gap).toEqual({ from: 1, to: 7, class: "bg-red-300" });
+  });
+
+  test("keeps the gap when a source character decomposes past the end", () => {
+    // "각" normalizes to three letters but only the first keeps a position;
+    // the gap end must be found by scanning the checker's range inward
+    const pluginState = palindromePluginKey.getState(createState("a각"));
+
+    const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
+      deco.class.includes("bg-red-300"),
+    );
+    expect(gap).toEqual({ from: 1, to: 3, class: "bg-red-300" });
   });
 
   test("highlights the mirrored character of the caret position", () => {
@@ -139,6 +149,6 @@ describe("analysis caching", () => {
     const after = palindromePluginKey.getState(typed);
 
     expect(after?.analysis).not.toBe(before?.analysis);
-    expect(after?.analysis.result.isPalindrome).toBe(false);
+    expect(after?.analysis.reading.isPalindrome).toBe(false);
   });
 });

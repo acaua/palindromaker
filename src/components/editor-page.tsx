@@ -2,24 +2,26 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import Editor from "@/components/editor";
 import type { FinderHandle } from "@/components/editor";
+import { useAppEnvironment } from "@/components/app-environment-context";
 import { useI18n } from "@/hooks/use-i18n";
 import { clearShareFragment, openEditorSession } from "@/lib/editor-session";
 import { schema } from "@/lib/editor-schema";
-import { prefsStore } from "@/lib/prefs-store";
-import { localStorageOrNull } from "@/lib/storage";
 
 // the home route: today's page minus the header row, which the site header
 // (brand, links, language select) now owns. The tagline stays here because
 // it is page content, and the sr-only h1 keeps the document outline — the
 // visible brand lives in the header's link.
 export default function EditorPage() {
-  // the editor's mount-time decisions are resolved once, from the one owner
-  // (content precedence, the remembered toggles, the write path back)
+  const { storage, prefs, uiLanguage } = useAppEnvironment();
+  // the editor's mount-time decisions are resolved once, reading the current
+  // Preferences from the environment's store
   const [session] = useState(() =>
     openEditorSession({
       fragment: window.location.hash,
-      storage: localStorageOrNull(),
+      storage,
       schema,
+      prefs,
+      uiLanguage,
     }),
   );
   // the share fragment is consumed once it has been read, so a reload after
@@ -36,10 +38,13 @@ export default function EditorPage() {
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   // shown and remembered together: the panel's state and its pref
-  const setFinder = useCallback((open: boolean) => {
-    setFinderOpen(open);
-    prefsStore().write({ finderOpen: open });
-  }, []);
+  const setFinder = useCallback(
+    (open: boolean) => {
+      setFinderOpen(open);
+      prefs.write({ finderOpen: open });
+    },
+    [prefs],
+  );
 
   const toggleFinder = useCallback(() => setFinder(!finderOpen), [setFinder, finderOpen]);
 

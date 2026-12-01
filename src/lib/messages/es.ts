@@ -124,7 +124,6 @@ export const es: Table = {
   "post.checkHint": "Pega el enlace de una publicación para ver el palíndromo que contiene.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",
   "post.checkButton": "Mostrar palíndromo",
-  "post.checkResolving": "Buscando…",
   "post.checkError": "Eso no parece un enlace de publicación de Bluesky.",
   "post.loading": "Cargando la publicación…",
   "post.notFound": "Esa publicación no está disponible.",

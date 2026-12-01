@@ -59,7 +59,7 @@ describe("useBlueskyAuthorFeed", () => {
     });
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(result.current.posts).toEqual([hit]);
+    expect(result.current.items.map(({ post }) => post)).toEqual([hit]);
     expect(result.current.hasMore).toBe(true);
     expect(mockedFetchAuthorFeed.mock.calls[0]?.[0]).toBe(BSKY_DID);
     expect(mockedFetchAuthorFeed.mock.calls[0]?.[1]).toBeNull();
@@ -95,8 +95,9 @@ describe("useBlueskyAuthorFeed", () => {
       await client.invalidateQueries({ queryKey: blueskyKeys.handle("alice.bsky.social") });
     });
 
-    await waitFor(() => expect(result.current.status).toBe("error"));
-    expect(result.current.posts).toEqual([]);
+    await waitFor(() => expect(result.current.status).toBe("failed"));
+    expect(result.current.failure).toEqual({ reason: "error" });
+    expect(result.current.items.map(({ post }) => post)).toEqual([]);
     expect(mockedFetchAuthorFeed).toHaveBeenCalledTimes(1);
   });
 
@@ -149,7 +150,7 @@ describe("useBlueskyAuthorFeed", () => {
     });
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(result.current.posts).toEqual([]);
+    expect(result.current.items.map(({ post }) => post)).toEqual([]);
     expect(result.current.allLoadedPostsRestricted).toBe(true);
   });
 
@@ -164,7 +165,7 @@ describe("useBlueskyAuthorFeed", () => {
     });
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(result.current.posts).toEqual([hit]);
+    expect(result.current.items.map(({ post }) => post)).toEqual([hit]);
     expect(result.current.allLoadedPostsRestricted).toBe(false);
   });
 
@@ -180,7 +181,7 @@ describe("useBlueskyAuthorFeed", () => {
     });
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(result.current.posts).toEqual([]);
+    expect(result.current.items.map(({ post }) => post)).toEqual([]);
     expect(result.current.allLoadedPostsRestricted).toBe(true);
   });
 
@@ -197,7 +198,9 @@ describe("useBlueskyAuthorFeed", () => {
     await waitFor(() => expect(result.current.status).toBe("ready"));
 
     await act(async () => result.current.loadMore());
-    await waitFor(() => expect(result.current.posts).toEqual([first, older]));
+    await waitFor(() =>
+      expect(result.current.items.map(({ post }) => post)).toEqual([first, older]),
+    );
     expect(result.current.hasMore).toBe(false);
     expect(mockedFetchAuthorFeed.mock.calls[1]?.[1]).toBe("next");
   });
@@ -223,7 +226,7 @@ describe("useBlueskyAuthorFeed", () => {
     if (result.current.nextPageFailure?.reason === "rateLimited") {
       expect(result.current.nextPageFailure.cooldownSeconds).toBeGreaterThanOrEqual(0);
     }
-    expect(result.current.posts).toEqual([first]);
+    expect(result.current.items.map(({ post }) => post)).toEqual([first]);
   });
 
   test("keeps existing posts when an older page fails and retries that page", async () => {
@@ -242,10 +245,12 @@ describe("useBlueskyAuthorFeed", () => {
     await act(async () => result.current.loadMore());
     await waitFor(() => expect(result.current.nextPageFailure).toEqual({ reason: "error" }));
 
-    expect(result.current.posts).toEqual([first]);
+    expect(result.current.items.map(({ post }) => post)).toEqual([first]);
 
     await act(async () => result.current.retry());
-    await waitFor(() => expect(result.current.posts).toEqual([first, older]));
+    await waitFor(() =>
+      expect(result.current.items.map(({ post }) => post)).toEqual([first, older]),
+    );
     expect(result.current.nextPageFailure).toBeNull();
   });
 
@@ -263,7 +268,9 @@ describe("useBlueskyAuthorFeed", () => {
     expect(result.current.hasMore).toBe(true);
 
     await act(async () => result.current.loadMore());
-    await waitFor(() => expect(result.current.posts).toEqual([first, older]));
+    await waitFor(() =>
+      expect(result.current.items.map(({ post }) => post)).toEqual([first, older]),
+    );
     expect(mockedFetchAuthorFeed.mock.calls[1]?.[1]).toBe("");
     expect(result.current.hasMore).toBe(false);
   });

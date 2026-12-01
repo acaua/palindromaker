@@ -11,6 +11,8 @@ import { useI18n } from "@/hooks/use-i18n";
 import { useSwipeStep } from "@/hooks/use-swipe-step";
 import { analyzeReaderText } from "@/lib/reader-analysis";
 import type { ActiveStep, ReaderGrapheme } from "@/lib/reader-analysis";
+import { letterClasses } from "@/lib/letter-palette";
+import type { MirrorSide } from "@/lib/letter-palette";
 import { textHash } from "@/lib/share-link";
 // The reader: the same card, typography, center brackets and gap highlight
 // as the editor, rendered as static semantic text instead of a locked
@@ -105,22 +107,21 @@ export default function Reader({
   };
 
   const highlightClasses = (grapheme: ReaderGrapheme): string => {
-    const classes: string[] = [];
-    if (grapheme.role.center === "left" || grapheme.role.center === "both")
-      classes.push("pm-center1");
-    if (grapheme.role.center === "right" || grapheme.role.center === "both")
-      classes.push("pm-center2");
-    if (grapheme.role.center) classes.push("bg-blue-200");
-    if (grapheme.role.gap) classes.push("bg-red-300");
+    const mirror: MirrorSide | undefined =
+      active && grapheme.step === active.step
+        ? // a lone center is its own mirror, so it reads as both halves at
+          // once (the editor paints its center letter the same way)
+          analysis.steps[active.step].loneCenter
+          ? "both"
+          : grapheme.index === active.pivot
+            ? "pivot"
+            : "mirror"
+        : undefined;
+    const classes = [
+      letterClasses({ center: grapheme.role.center, gap: grapheme.role.gap, mirror }),
+    ];
     if (grapheme.step !== undefined) classes.push("cursor-pointer");
-    if (active && grapheme.step === active.step) {
-      // a lone center is its own mirror, so it reads as both halves at once
-      // (the editor paints its center letter with both purple classes too)
-      const loneCenter = analysis.steps[active.step].loneCenter;
-      if (grapheme.index === active.pivot || loneCenter) classes.push("bg-purple-200");
-      if (grapheme.index !== active.pivot || loneCenter) classes.push("bg-purple-400");
-    }
-    return classes.join(" ");
+    return classes.filter(Boolean).join(" ");
   };
 
   return (

@@ -60,15 +60,6 @@ export const unwrapApiResult = <T>(result: ApiResult<T>): T => {
   return result.value;
 };
 
-export const failureReason = (error: unknown): ApiFailureReason =>
-  error instanceof BlueskyRequestError ? error.reason : "error";
-
-export const failureStatus = <S extends string>(
-  reason: ApiFailureReason,
-  overrides: Partial<Record<ApiFailureReason, S>>,
-  fallback: S,
-): S => overrides[reason] ?? fallback;
-
 const malformedOrError = (response: Response): ApiFailure =>
   response.status === 400 ? { ok: false, reason: "badRequest" } : { ok: false, reason: "error" };
 

@@ -5,13 +5,13 @@ import { XMarkIcon } from "@heroicons/react/24/solid";
 import { FinderLegend } from "@/components/legend";
 import WordFinderControls from "@/components/word-finder-controls";
 import WordFinderResults from "@/components/word-finder-results";
+import { useAppEnvironment } from "@/components/app-environment-context";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDictionary } from "@/hooks/use-dictionary";
 import { useI18n } from "@/hooks/use-i18n";
 import type { Language, SearchMode } from "@/lib/dictionary";
 import { searchWords } from "@/lib/dictionary";
 import type { MessageKey } from "@/lib/i18n";
-import { prefsStore } from "@/lib/prefs-store";
 import type { WordInsertMode } from "@/lib/word-insert";
 
 const SEARCH_DELAY = 150;
@@ -48,7 +48,7 @@ export default function WordFinder({
   onInsertWord: (word: string) => void;
   insertMode: WordInsertMode;
 }) {
-  const [prefs] = useState(() => prefsStore());
+  const { prefs } = useAppEnvironment();
   const { t } = useI18n();
   const [language, setLanguage] = useState<Language>(() => prefs.read().lang);
   const [query, setQuery] = useState("");
@@ -115,7 +115,7 @@ export default function WordFinder({
 
         {state.status === "loading" && <FinderNote>{t("finder.loading")}</FinderNote>}
 
-        {state.status === "error" && (
+        {state.status === "failed" && (
           <p className="px-4 pb-4 text-sm text-red-700">
             {t("finder.error")}{" "}
             <button

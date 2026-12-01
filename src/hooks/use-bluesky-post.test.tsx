@@ -68,7 +68,8 @@ describe("useBlueskyPost", () => {
       { wrapper: queryWrapper(client) },
     );
 
-    await waitFor(() => expect(result.current.status).toBe("notFound"));
+    await waitFor(() => expect(result.current.status).toBe("failed"));
+    expect(result.current.failure).toEqual({ reason: "notFound" });
     expect(mockedFetchPost).not.toHaveBeenCalled();
   });
 
@@ -77,13 +78,14 @@ describe("useBlueskyPost", () => {
     const missing = renderHook(() => useBlueskyPost({ kind: "uri", uri: URI }), {
       wrapper: queryWrapper(client),
     });
-    await waitFor(() => expect(missing.result.current.status).toBe("notFound"));
+    await waitFor(() => expect(missing.result.current.failure).toEqual({ reason: "notFound" }));
 
     mockedFetchPost.mockResolvedValueOnce({ ok: false, reason: "error" });
     const failed = renderHook(() => useBlueskyPost({ kind: "uri", uri: URI }), {
       wrapper: queryWrapper(client),
     });
-    await waitFor(() => expect(failed.result.current.status).toBe("error"));
+    await waitFor(() => expect(failed.result.current.status).toBe("failed"));
+    expect(failed.result.current.failure).toEqual({ reason: "error" });
   });
 
   test("a handle resolution failure is an error", async () => {
@@ -93,7 +95,8 @@ describe("useBlueskyPost", () => {
       { wrapper: queryWrapper(client) },
     );
 
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.status).toBe("failed"));
+    expect(result.current.failure).toEqual({ reason: "error" });
   });
 
   test("a failed identity revalidation hides the old DID", async () => {
@@ -109,7 +112,7 @@ describe("useBlueskyPost", () => {
       await client.invalidateQueries({ queryKey: blueskyKeys.handle("bsky.app") });
     });
 
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.status).toBe("failed"));
     expect(result.current.post).toBeNull();
     expect(mockedFetchPost).toHaveBeenCalledTimes(1);
   });
@@ -122,7 +125,7 @@ describe("useBlueskyPost", () => {
       wrapper: queryWrapper(client),
     });
 
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.status).toBe("failed"));
     result.current.retry();
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(mockedFetchPost).toHaveBeenCalledTimes(2);

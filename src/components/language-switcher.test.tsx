@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vite-plus/test";
 
 import LanguageSwitcher from "@/components/language-switcher";
 import { getUiLanguage, setUiLanguage, UI_LANGUAGES, UI_LANGUAGE_LABELS } from "@/lib/i18n";
 import { readPrefs } from "@/lib/prefs";
+import { renderWithQuery } from "@/test/query-client";
 
 describe("LanguageSwitcher", () => {
   afterEach(() => {
@@ -12,7 +13,7 @@ describe("LanguageSwitcher", () => {
   });
 
   test("lists every UI language, native names, current one selected", () => {
-    render(<LanguageSwitcher />);
+    renderWithQuery(<LanguageSwitcher />);
 
     const select = screen.getByRole("combobox", {
       name: "Language",
@@ -25,7 +26,7 @@ describe("LanguageSwitcher", () => {
   });
 
   test("choosing a language switches the UI and is remembered", () => {
-    render(<LanguageSwitcher />);
+    renderWithQuery(<LanguageSwitcher />);
     // hold the element: switching the language changes its accessible
     // name ("Language" becomes "Idioma"), so re-querying would miss it
     const select = screen.getByRole("combobox", {

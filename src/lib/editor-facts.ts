@@ -35,8 +35,9 @@ export const EMPTY_FACTS: EditorFacts = {
 
 export const editorFacts = (state: EditorState): EditorFacts => {
   const analysis = analyzeDoc(state.doc);
-  const hasLetters = analysis.letterPositions.length > 0;
-  const isPalindrome = analysis.result.isPalindrome;
+  const { reading } = analysis;
+  const hasLetters = reading.letters.length > 0;
+  const isPalindrome = reading.isPalindrome;
   // hasLetters, because an empty document is vacuously a palindrome; the cap
   // matches readShareText, which rejects a decoded raw string over the limit
   const overLimit = analysis.raw.length > MAX_SHARE_TEXT;

@@ -8,7 +8,7 @@ import PageHeading from "@/components/page-heading";
 import Reader from "@/components/reader";
 import { useI18n } from "@/hooks/use-i18n";
 import { useBlueskyPost } from "@/hooks/use-bluesky-post";
-import { describePost } from "@/lib/bluesky-post-view";
+import { surfaceView } from "@/lib/bluesky-surface";
 import { postPageUrl } from "@/lib/bluesky-post";
 import type { PostRef } from "@/lib/bluesky-post";
 
@@ -41,10 +41,10 @@ const NoticeBlock = ({ text, links }: { text: string; links: ReactNode }) => (
 // one) still shows its embed, just without a reader.
 export default function PostReader({ input }: { input: PostRef }) {
   const { t } = useI18n();
-  const { status, post, retry } = useBlueskyPost(input);
+  const { status, post, failure, retry } = useBlueskyPost(input);
   // computed once per post: restricted, the palindrome, and the fallback
   // notice all come from the one post view (the card asks the same)
-  const view = useMemo(() => (post ? describePost(post) : null), [post]);
+  const view = useMemo(() => (post ? surfaceView(post, "reader").view : null), [post]);
   const restricted = view?.restricted ?? false;
   const extracted = view?.palindrome ?? null;
 
@@ -60,15 +60,14 @@ export default function PostReader({ input }: { input: PostRef }) {
   }, [status]);
 
   if (status !== "ready" || !post) {
-    const failed = status === "notFound" || status === "badRequest" || status === "error";
-    const message =
-      status === "notFound"
+    const failed = status === "failed";
+    const message = !failed
+      ? t("post.loading")
+      : failure?.reason === "notFound"
         ? t("post.notFound")
-        : status === "badRequest"
+        : failure?.reason === "badRequest"
           ? t("post.badRequest")
-          : status === "error"
-            ? t("post.error")
-            : t("post.loading");
+          : t("post.error");
     return (
       <div ref={rootRef} className={COLUMN}>
         <PageHeading>{t("post.title")}</PageHeading>

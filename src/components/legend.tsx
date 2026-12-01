@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { MIRROR_MATCH_MARKERS, MIRROR_MATCH_ORDER } from "@/components/mirror-match-markers";
 import { useI18n } from "@/hooks/use-i18n";
+import { CENTER_BACKGROUND, GAP_BACKGROUND, MIRROR_BACKGROUND } from "@/lib/letter-palette";
 
 const item = "flex items-center gap-1.5";
 const swatch = "inline-block h-3 w-3 shrink-0 rounded-sm";
@@ -47,9 +48,9 @@ function ColorLegend({ ariaLabel, mirrorLabel }: { ariaLabel: string; mirrorLabe
       aria-label={ariaLabel}
       className="mt-5 flex flex-wrap items-center justify-start gap-x-4 gap-y-1 text-xs text-gray-500"
     >
-      <LegendRow swatchClass="bg-blue-200">{t("legend.center")}</LegendRow>
-      <LegendRow swatchClass="bg-red-300">{t("legend.breaks")}</LegendRow>
-      <LegendRow swatchClass="bg-purple-400">{mirrorLabel}</LegendRow>
+      <LegendRow swatchClass={CENTER_BACKGROUND}>{t("legend.center")}</LegendRow>
+      <LegendRow swatchClass={GAP_BACKGROUND}>{t("legend.breaks")}</LegendRow>
+      <LegendRow swatchClass={MIRROR_BACKGROUND}>{mirrorLabel}</LegendRow>
     </footer>
   );
 }

@@ -2,14 +2,13 @@ import { useCallback } from "react";
 import type { RefObject } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 
+import { useAppEnvironment } from "@/components/app-environment-context";
 import { EMPTY_FACTS, editorFacts } from "@/lib/editor-facts";
 import { extensions, schema } from "@/lib/editor-schema";
 import type { EditorSession } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
-import { prefsStore } from "@/lib/prefs-store";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
-import { localStorageOrNull } from "@/lib/storage";
 import { useEditorPersistence } from "@/hooks/use-editor-persistence";
 import ConflictNotice from "@/components/conflict-notice";
 import { EditorLegend } from "@/components/legend";
@@ -29,7 +28,7 @@ export interface FinderHandle {
 // The TipTap view. It is seeded from the one EditorSession the page
 // resolved, so it never parses storage or prefs itself; the UI language is
 // mount-time too, since App has run initUiLanguage by now and the editor is
-// never recreated. Toggle writes go through the shared prefs store.
+// never recreated. Toggle writes go through the app session's store.
 export default function Editor({
   session,
   finder,
@@ -37,10 +36,11 @@ export default function Editor({
   session: EditorSession;
   finder: FinderHandle;
 }) {
+  const { prefs, storage } = useAppEnvironment();
   const editor = useEditor({
     extensions: extensions({
       enabled: session.mirrorEnabled,
-      onChange: (enabled) => prefsStore().write({ mirrorEnabled: enabled }),
+      onChange: (enabled) => prefs.write({ mirrorEnabled: enabled }),
     }),
     content: session.content,
     autofocus: "end",
@@ -90,7 +90,6 @@ export default function Editor({
 
   // another tab saved a different palindrome while this one had edits of
   // its own; until the user answers, this tab holds off on saving
-  const storage = localStorageOrNull();
   const { conflict, resolveConflict } = useEditorPersistence(editor, { storage, schema });
 
   if (!editor) return null;

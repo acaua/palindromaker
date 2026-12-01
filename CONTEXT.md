@@ -115,6 +115,10 @@ A hashtag the Explore page searches in the current UI language, each expanded to
 **Post view**:
 How the app presents one post: whether it is restricted, the palindrome it contains (absent when restricted or when there is none), and its text split into plain and annotated spans. The card and the reader share it.
 
+**Surface**:
+One of the places a Bluesky post is shown — hashtag Explore, account Explore, or the reader. A Surface owns its moderation mode and the posts it lists (tagged and unrestricted; unrestricted and containing a palindrome; every post the Reader opens, with restriction withholding the palindrome), and hands each listed post its Post view, so filtering and presentation cannot disagree.
+_Avoid_: feed, list, "view mode"
+
 **Account-owned post**:
 An original post or reply whose author DID and AT-URI repository DID both match the requested account's resolved DID. Reposts, pins, and entries with any feed reason are not account-owned.
 

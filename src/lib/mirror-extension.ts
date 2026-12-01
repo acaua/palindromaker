@@ -64,8 +64,8 @@ const mirrorEdits = (
 
   // mirroring is only meaningful while the pre-edit text is a palindrome;
   // letter positions are read from the pre-edit document
-  const { result, letterPositions } = analyzeDoc(oldState.doc);
-  if (!result.isPalindrome) {
+  const { reading } = analyzeDoc(oldState.doc);
+  if (!reading.isPalindrome) {
     return null;
   }
 
@@ -85,8 +85,8 @@ const mirrorEdits = (
       return null;
     }
 
-    const pL = countLettersBefore(letterPositions, step.from);
-    const mirrorPos = mirrorInsertDocPos(letterPositions, pL);
+    const pL = countLettersBefore(reading.letters, step.from);
+    const mirrorPos = mirrorInsertDocPos(reading.letters, pL);
     if (mirrorPos === undefined) {
       return null;
     }
@@ -104,11 +104,11 @@ const mirrorEdits = (
       return null;
     }
 
-    const dL = letterAtDocPos(letterPositions, step.from);
+    const dL = letterAtDocPos(reading.letters, step.from);
     if (dL === undefined) {
       return null;
     }
-    const mirrorPos = mirrorDeleteDocPos(letterPositions, dL);
+    const mirrorPos = mirrorDeleteDocPos(reading.letters, dL);
     if (mirrorPos === undefined) {
       // the center letter keeps the text a palindrome on its own
       return null;

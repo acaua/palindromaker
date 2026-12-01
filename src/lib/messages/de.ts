@@ -125,7 +125,6 @@ export const de: Table = {
   "post.checkHint": "Füge einen Beitragslink ein, um das Palindrom darin zu sehen.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",
   "post.checkButton": "Palindrom zeigen",
-  "post.checkResolving": "Wird gesucht…",
   "post.checkError": "Das sieht nicht nach einem Bluesky-Beitragslink aus.",
   "post.loading": "Beitrag wird geladen…",
   "post.notFound": "Dieser Beitrag ist nicht verfügbar.",

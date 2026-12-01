@@ -4,8 +4,7 @@ import { testSchema } from "@/test/schema";
 import { MemoryStorage } from "@/test/storages";
 import { clearShareFragment, openEditorSession, resolveInitialContent } from "./editor-session";
 import { DOC_STORAGE_KEY } from "./persistence";
-import { PREFS_STORAGE_KEY } from "./prefs";
-import { prefsStore } from "./prefs-store";
+import { PREFS_STORAGE_KEY, prefsFor } from "./prefs";
 import { sampleContent } from "./sample";
 
 const doc = (text: string) => ({
@@ -67,6 +66,7 @@ describe("openEditorSession", () => {
       fragment: "",
       storage,
       schema: testSchema,
+      prefs: prefsFor(storage),
       uiLanguage: "en",
     });
 
@@ -76,10 +76,12 @@ describe("openEditorSession", () => {
   });
 
   test("falls back to the defaults when nothing is stored", () => {
+    const storage = new MemoryStorage();
     const session = openEditorSession({
       fragment: "",
-      storage: new MemoryStorage(),
+      storage,
       schema: testSchema,
+      prefs: prefsFor(storage),
       uiLanguage: "en",
     });
 
@@ -96,6 +98,7 @@ describe("openEditorSession", () => {
       fragment: `#t=${encodeURIComponent("A b, b a")}`,
       storage,
       schema: testSchema,
+      prefs: prefsFor(storage),
       uiLanguage: "en",
     });
 
@@ -113,6 +116,7 @@ describe("openEditorSession", () => {
       fragment: "",
       storage,
       schema: testSchema,
+      prefs: prefsFor(storage),
       uiLanguage: "en",
     });
 
@@ -120,19 +124,33 @@ describe("openEditorSession", () => {
     expect(session.mirrorEnabled).toBe(true);
   });
 
-  test("binds the shared prefs store to the session's storage", () => {
+  test("reads the current Preferences at each open", () => {
     const storage = new MemoryStorage();
-    openEditorSession({
+    storage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ mirrorEnabled: true, finderOpen: false }));
+    const prefs = prefsFor(storage);
+
+    const first = openEditorSession({
       fragment: "",
       storage,
       schema: testSchema,
+      prefs,
       uiLanguage: "en",
     });
+    expect(first.mirrorEnabled).toBe(true);
+    expect(first.finderOpen).toBe(false);
 
-    // the store the session bound is the one every write goes through
-    prefsStore().write({ finderOpen: false });
-
-    expect(storage.getItem(PREFS_STORAGE_KEY)).toBe('{"finderOpen":false}');
+    // navigating away and back opens a new session: it must see the toggle
+    // the user just changed, not the value from page load
+    prefs.write({ mirrorEnabled: false, finderOpen: true });
+    const second = openEditorSession({
+      fragment: "",
+      storage,
+      schema: testSchema,
+      prefs,
+      uiLanguage: "en",
+    });
+    expect(second.mirrorEnabled).toBe(false);
+    expect(second.finderOpen).toBe(true);
   });
 });
 

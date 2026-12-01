@@ -1,10 +1,13 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 
-import checkPalindrome, { isLetter, normalizedUnits } from "@/lib/check-palindrome";
-import type { PalindromeResult } from "@/lib/check-palindrome";
+import { normalizedUnits } from "@/lib/check-palindrome";
+import { buildLetterSpace } from "@/lib/letter-space";
+import type { LetterSpace } from "@/lib/letter-space";
 
 // A document seen the way the palindrome checker sees it: one normalized
-// text, with every index mapped back to the document position it came from.
+// text, with every index mapped back to the document position it came from,
+// and the reading in letter space (each letter's coordinate is its document
+// position).
 //
 // Normalization happens per character so text indexes always line up with
 // `positions`, even for decomposed input ("e" + combining mark). Some
@@ -20,10 +23,8 @@ export interface DocAnalysis {
   positions: Array<number | undefined>;
   // document position -> text index
   posToIndex: Map<number, number>;
-  // letter ordinal ("letter space", as counted by the checker when pairing)
-  // -> document position
-  letterPositions: Array<number | undefined>;
-  result: PalindromeResult;
+  // the reading in letter space; each letter's `at` is a document position
+  reading: LetterSpace;
 }
 
 const analyze = (doc: ProseMirrorNode): DocAnalysis => {
@@ -31,14 +32,12 @@ const analyze = (doc: ProseMirrorNode): DocAnalysis => {
   let raw = "";
   const positions: Array<number | undefined> = [];
   const posToIndex = new Map<number, number>();
-  const letterPositions: Array<number | undefined> = [];
   let isFirstBlock = true;
 
   const push = (char: string, pos: number | undefined) => {
     if (pos !== undefined) posToIndex.set(pos, text.length);
     text += char;
     positions.push(pos);
-    if (isLetter(char)) letterPositions.push(pos);
   };
 
   doc.descendants((node, pos) => {
@@ -69,8 +68,7 @@ const analyze = (doc: ProseMirrorNode): DocAnalysis => {
     raw,
     positions,
     posToIndex,
-    letterPositions,
-    result: checkPalindrome(text),
+    reading: buildLetterSpace(text, (index) => positions[index]),
   };
 };
 

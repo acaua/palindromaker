@@ -4,7 +4,7 @@ import { getUiLanguage } from "@/lib/i18n";
 import type { UiLanguage } from "@/lib/i18n";
 import { readStoredDoc } from "@/lib/persistence";
 import type { StoreContext } from "@/lib/persistence";
-import { initPrefs } from "@/lib/prefs-store";
+import type { PrefsStore } from "@/lib/prefs";
 import { sampleContent } from "@/lib/sample";
 import { readShareText, textToDoc } from "@/lib/share-link";
 
@@ -28,9 +28,10 @@ export const resolveInitialContent = ({
 
 // Everything the editor is seeded with at mount, resolved once: the initial
 // content (the same precedence as resolveInitialContent) and the two
-// remembered toggles. The write path back is the shared prefs store
-// (src/lib/prefs-store.ts); opening the session binds that store to the
-// same storage, so reads and writes cannot disagree.
+// remembered toggles. It is pure: the Preferences store comes from the app
+// environment, and the toggles are read from it at this mount, so navigating
+// back to the editor picks up what was last chosen without any page-global
+// store to rebind.
 export interface EditorSession {
   content: JSONContent | string;
   mirrorEnabled: boolean;
@@ -41,16 +42,18 @@ export const openEditorSession = ({
   fragment,
   storage,
   schema,
+  prefs,
   uiLanguage = getUiLanguage(),
 }: {
   fragment: string;
+  prefs: PrefsStore;
   uiLanguage?: UiLanguage;
 } & StoreContext): EditorSession => {
-  const prefs = initPrefs(storage).read();
+  const preferences = prefs.read();
   return {
     content: resolveInitialContent({ fragment, storage, schema, uiLanguage }),
-    mirrorEnabled: prefs.mirrorEnabled,
-    finderOpen: prefs.finderOpen,
+    mirrorEnabled: preferences.mirrorEnabled,
+    finderOpen: preferences.finderOpen,
   };
 };
 

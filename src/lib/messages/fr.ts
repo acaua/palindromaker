@@ -125,7 +125,6 @@ export const fr: Table = {
   "post.checkHint": "Collez le lien d’une publication pour voir le palindrome qu’elle contient.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",
   "post.checkButton": "Afficher le palindrome",
-  "post.checkResolving": "Recherche…",
   "post.checkError": "Cela ne ressemble pas à un lien de publication Bluesky.",
   "post.loading": "Chargement de la publication…",
   "post.notFound": "Cette publication n’est pas disponible.",
