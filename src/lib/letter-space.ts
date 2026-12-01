@@ -35,6 +35,20 @@ export interface LetterSpace {
   textAt: number[];
 }
 
+// which half of the Center a letter plays; a lone center is both halves at
+// once. The palette paints these roles, it does not decide them.
+export type CenterHalf = "left" | "right" | "both";
+
+export interface CenterHalves {
+  start: CenterHalf;
+  end: CenterHalf;
+}
+
+export const centerHalves = (center: [number, number] | undefined): CenterHalves | undefined => {
+  if (center === undefined) return undefined;
+  return center[0] === center[1] ? { start: "both", end: "both" } : { start: "left", end: "right" };
+};
+
 export const buildLetterSpace = (
   normalized: string,
   coordinateAt: (textIndex: number) => number | undefined,

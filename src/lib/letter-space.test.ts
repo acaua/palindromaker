@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { buildLetterSpace } from "@/lib/letter-space";
+import { buildLetterSpace, centerHalves } from "@/lib/letter-space";
 
 // the coordinate map a caller supplies: document positions (with holes for
 // block separators and normalization expansions) or graphemes
@@ -59,5 +59,19 @@ describe("buildLetterSpace", () => {
       expect(space.ordinalAt[letter.text]).toBe(letter.ordinal);
       expect(space.textAt[letter.ordinal]).toBe(letter.text);
     }
+  });
+});
+
+describe("centerHalves", () => {
+  test("a lone center is both halves at once", () => {
+    expect(centerHalves([2, 2])).toEqual({ start: "both", end: "both" });
+  });
+
+  test("a center pair is a left and a right", () => {
+    expect(centerHalves([1, 4])).toEqual({ start: "left", end: "right" });
+  });
+
+  test("no center has no halves", () => {
+    expect(centerHalves(undefined)).toBeUndefined();
   });
 });

@@ -20,7 +20,7 @@ describe("surfaceListing", () => {
   });
 
   test("hashtag explore keeps the legacy post-label filter", () => {
-    const adult = makePost({ labels: ["porn"] });
+    const adult = makePost({ tags: ["palindromo"], labels: ["porn"] });
     const accountHidden = makePost({
       tags: ["palindromo"],
       author: { ...makePost().author, accountLabels: ["!hide"] },
@@ -77,13 +77,6 @@ describe("surfaceView", () => {
     expect(item.view.restricted).toBe(true);
     expect(item.view.palindrome).toBeNull();
     expect(item.post.labels).toEqual(["porn"]);
-  });
-
-  test("the reader still lists a restricted post, unlike the Explore surfaces", () => {
-    const listing = surfaceListing([makePost({ labels: ["porn"] })], "reader");
-
-    expect(listing.items).toHaveLength(1);
-    expect(listing.items[0].view.palindrome).toBeNull();
   });
 
   test("the reader extracts the palindrome of an unrestricted post", () => {

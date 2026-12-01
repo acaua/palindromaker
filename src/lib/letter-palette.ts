@@ -1,13 +1,11 @@
+import type { CenterHalf } from "@/lib/letter-space";
+
 // The one palette every letter surface paints with. The editor's decorations,
 // the reader's spans and both legends used to carry their own copies of these
 // class names, so a colour change (or the lone-center rule) had to be made in
 // several places by hand. The names stay here; src/styles/globals.css and the
 // e2e assertions consume them downstream.
 
-export type CenterHalf = "left" | "right" | "both";
-
-// "pivot" is the selected letter (the caret in the editor, the tapped letter
-// in the reader); "mirror" is its partner. A lone center is both at once.
 export type MirrorSide = "pivot" | "mirror" | "both";
 
 export const CENTER_BACKGROUND = "bg-blue-200";

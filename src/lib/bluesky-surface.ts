@@ -11,6 +11,10 @@ import { isTaggedWith } from "@/lib/bluesky-tags";
 // moderation mode. CONTEXT.md: "moderation belongs to the surface".
 export type SurfaceName = "hashtagExplore" | "accountExplore" | "reader";
 
+// only these surfaces list posts; the reader opens one post at a time, so a
+// listing rule for it would have no caller
+export type ListingSurface = Exclude<SurfaceName, "reader">;
+
 // a post together with the view the surface presents it with: computed once
 // by whoever lists the post, so a card does not moderate and extract again
 export interface SurfacePost {
@@ -19,68 +23,71 @@ export interface SurfacePost {
 }
 
 export interface SurfaceContext {
-  // the palette of tags the hashtag search ran; a result is listed only when
-  // it actually carries one of them (Bluesky search matches substrings)
+  // the tags the hashtag search ran; a result is listed only when it actually
+  // carries one of them (Bluesky search matches substrings)
   tags?: readonly string[];
 }
 
 interface SurfaceRule {
-  mode: ModerationMode;
-  includes: (post: BlueskyPost, view: PostView, context: SurfaceContext) => boolean;
+  // the cheap check before the Post view, which extracts the palindrome and
+  // splits the text: a result the surface will not list should not pay that
+  candidate?: (post: BlueskyPost, context: SurfaceContext) => boolean;
+  includes: (post: BlueskyPost, view: PostView) => boolean;
 }
 
-const SURFACES: Record<SurfaceName, SurfaceRule> = {
+const MODES: Record<SurfaceName, ModerationMode> = {
+  hashtagExplore: "hashtagExplore",
+  accountExplore: "accountExplore",
+  reader: "loggedOut",
+};
+
+const LISTING_SURFACES: Record<ListingSurface, SurfaceRule> = {
   // the legacy filter: post labels only, and the result must really carry the
   // tag the search ran for
   hashtagExplore: {
-    mode: "hashtagExplore",
-    includes: (post, view, context) =>
-      !view.restricted && (context.tags ? isTaggedWith(post, context.tags) : true),
+    candidate: (post, context) => !context.tags || isTaggedWith(post, context.tags),
+    includes: (_post, view) => !view.restricted,
   },
   // account-owned posts with a palindrome; adult and profile-wide labels do
   // not suppress the account, but access labels still restrict a record
   accountExplore: {
-    mode: "accountExplore",
     includes: (_post, view) => !view.restricted && view.palindrome !== null,
-  },
-  // the logged-out reader lists every post it opens; a Restricted post still
-  // opens, and restriction only withholds its palindrome (see surfaceView)
-  reader: {
-    mode: "loggedOut",
-    includes: () => true,
   },
 };
 
-// the view of one post on one surface, restricted or not
+// the view of one post on one surface, restricted or not. The reader lists
+// every post it opens; restriction only withholds its palindrome.
 export const surfaceView = (post: BlueskyPost, surface: SurfaceName): SurfacePost => ({
   post,
-  view: describePost(post, SURFACES[surface].mode),
+  view: describePost(post, MODES[surface]),
 });
 
 export interface SurfaceListing {
   items: SurfacePost[];
-  // every post considered was restricted: what the account surface explains
-  // when the list comes out empty
+  // every post the surface considered was restricted: what account Explore
+  // explains when the list comes out empty
   allRestricted: boolean;
 }
 
 // the posts a surface lists, each with the view it shows. Extraction and
-// moderation run once per post, here, instead of once when filtering and
-// again when rendering.
+// moderation run once per considered post, after the cheap candidate check.
 export const surfaceListing = (
   posts: readonly BlueskyPost[],
-  surface: SurfaceName,
+  surface: ListingSurface,
   context: SurfaceContext = {},
 ): SurfaceListing => {
-  const rule = SURFACES[surface];
+  const rule = LISTING_SURFACES[surface];
   const items: SurfacePost[] = [];
-  let allRestricted = posts.length > 0;
+  let considered = 0;
+  let restricted = 0;
 
   for (const post of posts) {
-    const view = describePost(post, rule.mode);
-    if (!view.restricted) allRestricted = false;
-    if (rule.includes(post, view, context)) items.push({ post, view });
+    if (rule.candidate && !rule.candidate(post, context)) continue;
+    considered += 1;
+    const view = describePost(post, MODES[surface]);
+    if (view.restricted) restricted += 1;
+    if (rule.includes(post, view)) items.push({ post, view });
   }
 
-  return { items, allRestricted };
+  return { items, allRestricted: considered > 0 && restricted === considered };
 };

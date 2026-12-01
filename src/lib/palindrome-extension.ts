@@ -6,6 +6,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import { analyzeDoc } from "@/lib/doc-analysis";
 import type { DocAnalysis } from "@/lib/doc-analysis";
+import { centerHalves } from "@/lib/letter-space";
 import {
   CENTER_CLASSES,
   GAP_BACKGROUND,
@@ -54,20 +55,27 @@ const computeBaseDecorations = (doc: ProseMirrorNode, analysis: DocAnalysis): De
   const { reading } = analysis;
   const decorations: Decoration[] = [];
 
-  if (reading.center) {
-    const [centerStart, centerEnd] = reading.center;
-    const startPos = reading.letters[centerStart]?.at;
-    const endPos = reading.letters[centerEnd]?.at;
+  const center = reading.center;
+  const halves = centerHalves(center);
+  if (center && halves) {
+    const startPos = reading.letters[center[0]]?.at;
+    const endPos = reading.letters[center[1]]?.at;
 
-    // a lone center is its own mirror, so it reads as both halves at once
-    if (startPos !== undefined && startPos === endPos) {
-      decorations.push(Decoration.inline(startPos, startPos + 1, { class: CENTER_CLASSES.both }));
+    // the halves come from letter space: a lone center is both at once
+    if (halves.start === "both") {
+      if (startPos !== undefined) {
+        decorations.push(Decoration.inline(startPos, startPos + 1, { class: CENTER_CLASSES.both }));
+      }
     } else {
       if (startPos !== undefined) {
-        decorations.push(Decoration.inline(startPos, startPos + 1, { class: CENTER_CLASSES.left }));
+        decorations.push(
+          Decoration.inline(startPos, startPos + 1, { class: CENTER_CLASSES[halves.start] }),
+        );
       }
       if (endPos !== undefined) {
-        decorations.push(Decoration.inline(endPos, endPos + 1, { class: CENTER_CLASSES.right }));
+        decorations.push(
+          Decoration.inline(endPos, endPos + 1, { class: CENTER_CLASSES[halves.end] }),
+        );
       }
     }
   }

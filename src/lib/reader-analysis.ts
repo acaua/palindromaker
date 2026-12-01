@@ -1,5 +1,5 @@
 import { normalizedUnits } from "@/lib/check-palindrome";
-import { buildLetterSpace } from "@/lib/letter-space";
+import { buildLetterSpace, centerHalves } from "@/lib/letter-space";
 
 // the reader's one analysis: the shared raw text seen the way the editor and
 // the checker see it, but rendered as stable grapheme clusters. Segmentation
@@ -102,17 +102,13 @@ export const analyzeReaderText = (raw: string): ReaderAnalysis => {
   const reading = buildLetterSpace(normalized, (textIndex) => textGrapheme[textIndex]);
   const graphemeOf = (ordinal: number): number | undefined => reading.letters[ordinal]?.at;
 
-  if (reading.center) {
-    const start = graphemeOf(reading.center[0]);
-    const end = graphemeOf(reading.center[1]);
-    if (start !== undefined && end !== undefined) {
-      if (start === end) {
-        graphemes[start].role.center = "both";
-      } else {
-        graphemes[start].role.center = "left";
-        graphemes[end].role.center = "right";
-      }
-    }
+  const center = reading.center;
+  const halves = centerHalves(center);
+  if (center && halves) {
+    const start = graphemeOf(center[0]);
+    const end = graphemeOf(center[1]);
+    if (start !== undefined) graphemes[start].role.center = halves.start;
+    if (end !== undefined && end !== start) graphemes[end].role.center = halves.end;
   }
   // the gap covers punctuation between the outermost disagreeing letters too,
   // so every normalized unit in the checker's range marks its grapheme
