@@ -32,7 +32,7 @@ the same six languages as the dictionaries, and an About page explains the idea.
 
 ## Getting started
 
-Requires a Node the Vite+ 1.8 toolchain supports — 22.18+ on the 22.x line,
+Requires a Node the Vite+ 1.9 toolchain supports — 22.18+ on the 22.x line,
 24.11+ on the 24.x line, or 26+ — and [pnpm](https://pnpm.io/) (CI runs Node 24).
 
 ```bash
