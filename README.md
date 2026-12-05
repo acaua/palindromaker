@@ -85,6 +85,20 @@ Set your GoatCounter endpoint in a `.env.local` file (see
 VITE_GOATCOUNTER_URL=https://yourcode.goatcounter.com/count
 ```
 
+## Social previews
+
+`public/og.png` is the 1200×630 preview card. Regenerate it with:
+
+```bash
+node scripts/og-image.mjs
+```
+
+Set `VITE_SITE_URL` (also in `.env.local.example`) to the public origin so the
+build emits absolute `og:url` / `og:image` tags; without it those tags are
+omitted instead of shipping a broken URL. Per-link previews are not possible
+by design: a shared palindrome lives in the URL fragment, which is never sent
+to a server.
+
 ## Deploy
 
 The site deploys to [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/)

@@ -145,4 +145,17 @@ export const de: Table = {
   "post.viewCard": "Beitrag ansehen",
   "post.palindromeLabel": "Palindrom",
   "post.originalLabel": "Originaler Beitrag",
+  "app.loading": "Wird geladen…",
+  "meta.home": "Palindrom-Editor",
+  "meta.about": "Über",
+  "meta.explore": "Entdecken",
+  "meta.reader": "Ein Palindrom lesen",
+  "error.notFound.title": "Seite nicht gefunden",
+  "error.notFound.body":
+    "Diese Seite gibt es nicht. Der Link ist vielleicht alt oder falsch geschrieben.",
+  "error.generic.title": "Etwas ist schiefgelaufen",
+  "error.generic.body":
+    "Die Seite konnte nicht angezeigt werden. Versuche es erneut oder gehe zur Startseite.",
+  "error.retry": "Erneut versuchen",
+  "error.home": "Zur Startseite",
 };

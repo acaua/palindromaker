@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 
@@ -6,7 +6,7 @@ import { router } from "@/router";
 import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import { useI18n } from "@/hooks/use-i18n";
 import { openAppEnvironment } from "@/lib/app-environment";
-import { initUiLanguage, UI_LANGUAGE_TAGS } from "@/lib/i18n";
+import { applyDocumentLanguage, initUiLanguage } from "@/lib/i18n";
 import { queryClient } from "@/queries/query-client";
 
 // a thin shell: the one app environment (storage, Preferences, UI language),
@@ -20,9 +20,10 @@ export default function App() {
   // once per page load: the stored UI language, else the browser's
   initUiLanguage(environment.uiLanguage);
   const { lang } = useI18n();
-  // screen readers announce per the document language, not the UI's
-  useEffect(() => {
-    document.documentElement.lang = UI_LANGUAGE_TAGS[lang];
+  // screen readers announce per the document language, not the UI's; a
+  // layout effect updates it before the browser paints the first frame
+  useLayoutEffect(() => {
+    applyDocumentLanguage(lang);
   }, [lang]);
 
   return (

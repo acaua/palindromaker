@@ -139,6 +139,17 @@ export const en = {
   "post.viewCard": "View post",
   "post.palindromeLabel": "Palindrome",
   "post.originalLabel": "Original post",
+  "app.loading": "Loading…",
+  "meta.home": "Palindrome editor",
+  "meta.about": "About",
+  "meta.explore": "Explore",
+  "meta.reader": "Read a palindrome",
+  "error.notFound.title": "Page not found",
+  "error.notFound.body": "This page doesn’t exist. The link may be old or mistyped.",
+  "error.generic.title": "Something went wrong",
+  "error.generic.body": "The page couldn’t be shown. Try again, or go back home.",
+  "error.retry": "Try again",
+  "error.home": "Back home",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -144,4 +144,16 @@ export const es: Table = {
   "post.viewCard": "Ver publicación",
   "post.palindromeLabel": "Palíndromo",
   "post.originalLabel": "Publicación original",
+  "app.loading": "Cargando…",
+  "meta.home": "Editor de palíndromos",
+  "meta.about": "Acerca de",
+  "meta.explore": "Explorar",
+  "meta.reader": "Leer un palíndromo",
+  "error.notFound.title": "Página no encontrada",
+  "error.notFound.body":
+    "Esta página no existe. Puede que el enlace sea antiguo o esté mal escrito.",
+  "error.generic.title": "Algo salió mal",
+  "error.generic.body": "No se pudo mostrar la página. Inténtalo de nuevo o vuelve al inicio.",
+  "error.retry": "Reintentar",
+  "error.home": "Volver al inicio",
 };

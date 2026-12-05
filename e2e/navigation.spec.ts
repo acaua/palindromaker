@@ -21,6 +21,23 @@ test("opens /about directly", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "About Palindromaker" })).toBeVisible();
 });
 
+test("an unknown path renders the styled 404, not a blank app", async ({ page }) => {
+  await page.goto("/definitely-not-a-page");
+
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+  await expect(page).toHaveTitle("Page not found · Palindromaker");
+});
+
+test("the tab title follows the route and <html lang> follows the UI language", async ({
+  page,
+}) => {
+  await page.goto("/about");
+
+  await expect(page).toHaveTitle("About · Palindromaker");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
 test("the mobile menu navigates and closes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 720 });
   await page.goto("/");
