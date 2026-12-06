@@ -9,13 +9,15 @@ export const pt: Table = {
   "nav.menu": "Menu",
   "about.title": "Sobre o Palindromaker",
   "about.body1":
-    "O Palindromaker é um pequeno editor para criar palíndromos: frases que se leem da mesma forma de trás para frente, ignorando espaços, pontuação e acentos.",
+    "O Palindromaker é um editor de palíndromos, frases que se leem igual de trás para frente. Espaços, pontuação, acentos e maiúsculas não contam; só as letras.",
   "about.body2":
-    "Enquanto você digita, o editor pinta o espelho: as letras que se correspondem brilham em azul ao redor do centro, e o trecho que ainda quebra a simetria fica marcado em vermelho. Com a edição espelhada ligada, cada letra que você escreve é repetida na sua posição simétrica — a simetria fica a um toque de distância.",
+    "Enquanto você digita, o editor vai colorindo o espelho: o centro fica azul, a letra que espelha o cursor aparece em roxo, e o trecho que ainda quebra a simetria fica vermelho. Ligue a edição espelhada e cada letra digitada aparece também na posição simétrica — assim o palíndromo continua palíndromo enquanto você escreve.",
   "about.body3":
-    "O buscador de palavras consulta dicionários em seis idiomas e insere palavras direto no espelho. Tudo fica no seu navegador — nada é enviado a lugar algum.",
+    "O buscador de palavras pesquisa nos dicionários; com a edição espelhada ligada, a palavra que você clica entra na posição do cursor e no espelho também. Seu texto e suas preferências ficam no navegador — nada do que você escreve sai dele.",
   "about.body4":
-    "Novidade: abra o link de uma publicação do Bluesky para ver a publicação original e apenas o palíndromo dentro dela, navegue por publicações públicas marcadas com hashtags de palíndromo na página Explorar, ou poste seu próprio palíndromo no Bluesky. Essas ações só acessam o Bluesky quando você as usa; o editor em si não envia nada a lugar algum.",
+    "Quando terminar, use Compartilhar para copiar um link ou gerar uma imagem. Cole o link de uma publicação do Bluesky: você vê a publicação original e, dentro dela, só o palíndromo. A página Explorar lista publicações públicas com hashtags de palíndromo, e dá para levar seu palíndromo pronto para o Bluesky e publicar. Nada disso fala com o Bluesky sem você pedir.",
+  "about.sample": "Por exemplo, abra este no leitor:",
+  "about.source": "O código no GitHub",
   "editor.ariaLabel": "Editor de palíndromos",
   "status.startTyping": "Comece a digitar",
   "status.palindrome": "Palíndromo",
@@ -76,7 +78,7 @@ export const pt: Table = {
   "reader.copyText": "Copiar texto",
   "reader.edit": "Editar",
   "reader.normalizationHint": "Maiúsculas, acentos, pontuação e quebras de linha são ignorados.",
-  "reader.tapHint": "Toque numa letra para ver o seu espelho, ou use os controlos abaixo.",
+  "reader.tapHint": "Toque numa letra para ver o seu espelho, ou use os controles abaixo.",
   "reader.noLetters": "Não há letras para comparar",
   "reader.stepPrev": "Par anterior",
   "reader.stepNext": "Par seguinte",

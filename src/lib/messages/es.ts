@@ -4,18 +4,20 @@ export const es: Table = {
   "app.tagline":
     "Escribe una frase. Mostramos dónde coinciden las letras espejadas — y dónde se rompen.",
   "nav.home": "Inicio",
-  "nav.about": "Acerca de",
+  "nav.about": "Sobre",
   "nav.aria": "Navegación principal",
   "nav.menu": "Menú",
   "about.title": "Sobre Palindromaker",
   "about.body1":
-    "Palindromaker es un pequeño editor para crear palíndromos: frases que se leen igual al derecho y al revés, ignorando espacios, puntuación y acentos.",
+    "Palindromaker es un editor de palíndromos: frases que se leen igual al derecho y al revés. Los espacios, la puntuación, los acentos y las mayúsculas no cuentan; solo las letras.",
   "about.body2":
-    "Mientras escribes, el editor pinta el espejo: las letras que coinciden brillan en azul alrededor del centro, y el tramo que aún rompe la simetría queda marcado en rojo. Con la edición en espejo activada, cada letra que escribes se repite en su posición simétrica — la simetría queda a una tecla de distancia.",
+    "Mientras escribes, el editor va coloreando el espejo: el centro se pone azul, la letra que refleja tu cursor aparece en morado, y el tramo que todavía rompe la simetría se pone rojo. Activa la edición en espejo y cada letra que escribes aparece también en su posición simétrica — así el palíndromo sigue siendo palíndromo mientras escribes.",
   "about.body3":
-    "El buscador de palabras consulta diccionarios en seis idiomas e inserta palabras directamente en el espejo. Todo queda en tu navegador — nada se envía a ningún lado.",
+    "El buscador de palabras consulta sus diccionarios; con la edición en espejo activada, una palabra en la que haces clic entra en la posición del cursor y también en el espejo. Tu texto y tus preferencias se quedan en tu navegador — nada de lo que escribes sale de él.",
   "about.body4":
-    "Novedad: abre el enlace de una publicación de Bluesky para ver la publicación original y solo el palíndromo que contiene, explora publicaciones públicas etiquetadas con hashtags de palíndromo en la página Explorar, o publica tu propio palíndromo en Bluesky. Esas acciones solo contactan con Bluesky cuando las usas; el editor en sí no envía nada a ningún lado.",
+    "Cuando termines, usa Compartir para copiar un enlace o crear una imagen. Pega el enlace de una publicación de Bluesky: verás la publicación original y, dentro de ella, solo el palíndromo. La página Explorar lista publicaciones públicas con hashtags de palíndromo, y puedes llevar tu palíndromo terminado a Bluesky para publicarlo. Nada de eso se conecta con Bluesky a menos que uses esas funciones.",
+  "about.sample": "Por ejemplo, abre este en el lector:",
+  "about.source": "El código en GitHub",
   "editor.ariaLabel": "Editor de palíndromos",
   "status.startTyping": "Empieza a escribir",
   "status.palindrome": "Palíndromo",
@@ -161,7 +163,7 @@ export const es: Table = {
   "post.replies": "Respuestas",
   "app.loading": "Cargando…",
   "meta.home": "Editor de palíndromos",
-  "meta.about": "Acerca de",
+  "meta.about": "Sobre",
   "meta.explore": "Explorar",
   "meta.reader": "Leer un palíndromo",
   "error.notFound.title": "Página no encontrada",

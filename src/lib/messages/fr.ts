@@ -9,13 +9,15 @@ export const fr: Table = {
   "nav.menu": "Menu",
   "about.title": "À propos de Palindromaker",
   "about.body1":
-    "Palindromaker est un petit éditeur pour composer des palindromes : des phrases qui se lisent de la même façon dans les deux sens, en ignorant espaces, ponctuation et accents.",
+    "Palindromaker est un éditeur de palindromes : des phrases qui se lisent de la même façon dans les deux sens. Les espaces, la ponctuation, les accents et les majuscules ne comptent pas ; seules les lettres comptent.",
   "about.body2":
-    "Pendant que vous tapez, l’éditeur colorie le miroir : les lettres qui se répondent s’illuminent en bleu autour du centre, et le passage qui brise encore la symétrie est marqué en rouge. Avec l’édition en miroir activée, chaque lettre tapée se reflète à sa position symétrique — la symétrie n’est jamais à plus d’une touche.",
+    "Pendant que vous tapez, l’éditeur colore le miroir : le centre devient bleu, la lettre qui reflète votre curseur apparaît en violet, et le passage qui brise encore la symétrie devient rouge. Activez l’édition en miroir et chaque lettre tapée se place aussi à sa position symétrique — le palindrome reste un palindrome pendant que vous écrivez.",
   "about.body3":
-    "La recherche de mots interroge des dictionnaires en six langues et insère les mots directement dans le miroir. Tout reste dans votre navigateur — rien n’est envoyé nulle part.",
+    "La recherche de mots interroge ses dictionnaires ; avec l’édition en miroir activée, cliquer sur un mot le place à la position du curseur, et son reflet dans le miroir. Votre texte et vos préférences restent dans votre navigateur — rien de ce que vous écrivez n’en sort.",
   "about.body4":
-    "Nouveau : ouvrez le lien d’une publication Bluesky pour voir la publication d’origine et uniquement le palindrome qu’elle contient, parcourez les publications publiques taguées avec les hashtags de palindrome sur la page Explorer, ou publiez votre propre palindrome sur Bluesky. Ces actions ne contactent Bluesky que lorsque vous les utilisez ; l’éditeur lui-même n’envoie rien nulle part.",
+    "Quand vous avez fini, utilisez Partager pour copier un lien ou en faire une image. Collez le lien d’une publication Bluesky : vous verrez la publication d’origine et, dedans, uniquement le palindrome. La page Explorer liste les publications publiques avec les hashtags de palindrome, et vous pouvez emporter votre palindrome terminé sur Bluesky pour le publier. Rien de tout cela ne contacte Bluesky sauf si vous utilisez ces fonctions.",
+  "about.sample": "Par exemple, ouvrez-le dans le lecteur :",
+  "about.source": "Le code sur GitHub",
   "editor.ariaLabel": "Éditeur de palindromes",
   "status.startTyping": "Commencez à écrire",
   "status.palindrome": "Palindrome",

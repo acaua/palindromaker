@@ -243,7 +243,7 @@ describe("WordFinder", () => {
 
   test("the panel says what clicking a word will do", async () => {
     const { unmount } = renderPanel({ insertMode: "mirrored" });
-    expect(screen.getByText(/insert it at the caret, and its mirror opposite/)).toBeTruthy();
+    expect(screen.getByText(/insert it at the cursor, and its mirror opposite/)).toBeTruthy();
     unmount();
 
     renderPanel({ insertMode: "paused" });

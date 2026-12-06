@@ -9,13 +9,15 @@ export const de: Table = {
   "nav.menu": "Menü",
   "about.title": "Über Palindromaker",
   "about.body1":
-    "Palindromaker ist ein kleiner Editor für Palindrome: Sätze, die vorwärts wie rückwärts gleich lauten — Leerzeichen, Satzzeichen und Akzente bleiben dabei außer Acht.",
+    "Palindromaker ist ein Palindrom-Editor: Sätze, die vorwärts wie rückwärts gleich lauten. Leerzeichen, Satzzeichen, Akzente und Großbuchstaben zählen nicht — nur die Buchstaben.",
   "about.body2":
-    "Während du tippst, färbt der Editor den Spiegel: übereinstimmende Buchstaben leuchten um den Mittelpunkt blau auf, und der Abschnitt, der die Symmetrie noch bricht, ist rot markiert. Mit eingeschaltetem gespiegeltem Bearbeiten wiederholt sich jeder Buchstabe an seiner symmetrischen Stelle — die Symmetrie ist nie mehr als einen Tastenschlag entfernt.",
+    "Während du tippst, färbt der Editor den Spiegel: die Mitte leuchtet blau, der Buchstabe, der deine Einfügemarke spiegelt, erscheint violett, und der Abschnitt, der die Symmetrie noch bricht, wird rot. Schalte das gespiegelte Bearbeiten ein, und jeder Buchstabe, den du tippst, landet auch an seiner gespiegelten Stelle — so bleibt ein Palindrom ein Palindrom, während du schreibst.",
   "about.body3":
-    "Die Wortsuche durchsucht Wörterbücher in sechs Sprachen und fügt Wörter direkt in den Spiegel ein. Alles bleibt in deinem Browser — nichts wird irgendwohin gesendet.",
+    "Die Wortsuche durchsucht ihre eigenen Wörterbücher; mit gespiegeltem Bearbeiten landet ein Klick auf ein Wort an der Einfügemarke und im Spiegel. Dein Text und deine Einstellungen bleiben in deinem Browser — nichts, was du schreibst, verlässt ihn.",
   "about.body4":
-    "Neu: Öffne den Link eines Bluesky-Beitrags, um den Originalbeitrag und nur das darin enthaltene Palindrom zu sehen, stöbere auf der Entdecken-Seite in öffentlichen Beiträgen mit Palindrom-Hashtags, oder poste dein eigenes fertiges Palindrom auf Bluesky. Diese Aktionen kontaktieren Bluesky nur, wenn du sie benutzt; der Editor selbst sendet nichts irgendwohin.",
+    "Wenn du fertig bist, kannst du mit Teilen einen Link kopieren oder ein Bild daraus machen. Füge den Link eines Bluesky-Beitrags ein: Du siehst den Originalbeitrag und darin nur das Palindrom. Die Seite Entdecken listet öffentliche Beiträge mit Palindrom-Hashtags, und du kannst dein fertiges Palindrom zu Bluesky mitnehmen und dort posten. Nichts davon kontaktiert Bluesky, außer du nutzt diese Funktionen.",
+  "about.sample": "Zum Beispiel — in der Leseansicht öffnen:",
+  "about.source": "Der Code auf GitHub",
   "editor.ariaLabel": "Palindrom-Editor",
   "status.startTyping": "Fang an zu tippen",
   "status.palindrome": "Palindrom",

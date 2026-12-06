@@ -9,13 +9,15 @@ export const it: Table = {
   "nav.menu": "Menu",
   "about.title": "Informazioni su Palindromaker",
   "about.body1":
-    "Palindromaker è un piccolo editor per comporre palindromi: frasi che si leggono allo stesso modo in entrambe le direzioni, ignorando spazi, punteggiatura e accenti.",
+    "Palindromaker è un editor di palindromi: frasi che si leggono allo stesso modo in entrambe le direzioni. Spazi, punteggiatura, accenti e maiuscole non contano; solo le lettere.",
   "about.body2":
-    "Mentre scrivi, l’editor colora lo specchio: le lettere che si corrispondono brillano di blu attorno al centro, e il tratto che ancora rompe la simmetria è evidenziato in rosso. Con la modifica speculare attiva, ogni lettera scritta viene ripetuta nella sua posizione simmetrica — la simmetria è sempre a un tasto di distanza.",
+    "Mentre scrivi, l’editor colora lo specchio: il centro diventa blu, la lettera che rispecchia il cursore appare viola, e il tratto che rompe ancora la simmetria diventa rosso. Attiva la modifica speculare e ogni lettera scritta compare anche nella sua posizione simmetrica — così il palindromo resta un palindromo mentre scrivi.",
   "about.body3":
-    "Il cercatore di parole interroga dizionari in sei lingue e inserisce le parole direttamente nello specchio. Tutto resta nel tuo browser — nulla viene inviato altrove.",
+    "La ricerca di parole consulta i suoi dizionari; con la modifica speculare attiva, cliccare una parola la inserisce nella posizione del cursore e la ripete nello specchio. Il tuo testo e le tue preferenze restano nel browser — niente di quello che scrivi ne esce.",
   "about.body4":
-    "Novità: apri il link di un post di Bluesky per vedere il post originale e solo il palindromo che contiene, sfoglia i post pubblici con gli hashtag dei palindromi nella pagina Esplora, oppure pubblica il tuo palindromo su Bluesky. Queste azioni contattano Bluesky solo quando le usi; l’editor in sé non invia nulla da nessuna parte.",
+    "Quando hai finito, usa Condividi per copiare un link o crearne un’immagine. Incolla il link di un post di Bluesky: vedrai il post originale e, dentro, solo il palindromo. La pagina Esplora elenca i post pubblici con gli hashtag dei palindromi, e puoi portare il tuo palindromo finito su Bluesky per pubblicarlo. Niente di tutto questo contatta Bluesky a meno che tu non usi queste funzioni.",
+  "about.sample": "Per esempio, aprilo nel lettore:",
+  "about.source": "Il codice su GitHub",
   "editor.ariaLabel": "Editor di palindromi",
   "status.startTyping": "Inizia a scrivere",
   "status.palindrome": "Palindromo",
