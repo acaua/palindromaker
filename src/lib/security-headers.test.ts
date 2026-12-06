@@ -37,3 +37,30 @@ describe("deployed CSP", () => {
     expect(headersDirective("frame-src")).toContain(new URL(BSKY_EMBED).origin);
   });
 });
+
+describe("deployed asset caching", () => {
+  const cacheControlFor = (path: string): string => {
+    const lines = headers.split("\n");
+    const at = lines.findIndex((line) => line.trim() === path);
+    if (at === -1) throw new Error(`no _headers rule for ${path}`);
+    for (const line of lines.slice(at + 1)) {
+      if (line.trim() === "") break;
+      if (line.trimStart().startsWith("Cache-Control:")) {
+        return line.split(":", 2)[1].trim();
+      }
+    }
+    throw new Error(`no Cache-Control for ${path}`);
+  };
+
+  test("hashed assets are immutable for a year", () => {
+    const cacheControl = cacheControlFor("/assets/*");
+    expect(cacheControl).toContain("max-age=31536000");
+    expect(cacheControl).toContain("immutable");
+  });
+
+  test("dictionaries keep the week-long stale-while-revalidate window", () => {
+    const cacheControl = cacheControlFor("/dictionary/*");
+    expect(cacheControl).toContain("max-age=604800");
+    expect(cacheControl).toContain("stale-while-revalidate=86400");
+  });
+});

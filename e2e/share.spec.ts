@@ -134,6 +134,9 @@ test("multi-paragraph palindromes round-trip through the fragment", async ({ pag
 test("the reader passes the accessibility audit", async ({ page }) => {
   await page.goto(shareUrl(SAMPLE_CONTENT));
 
+  // the reader is a lazy route: audit it once the page, not the pending
+  // skeleton, is on screen
+  await expect(page.getByRole("heading", { name: "A shared palindrome" })).toBeVisible();
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
 });

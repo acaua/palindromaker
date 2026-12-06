@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 
 import BlueskyPostList from "@/components/bluesky-post-list";
@@ -7,10 +8,13 @@ import { RetryLine, ThrottledRetry } from "@/components/retry-line";
 import { useBlueskyAuthorFeed } from "@/hooks/use-bluesky-author-feed";
 import { useI18n } from "@/hooks/use-i18n";
 import { isDidAccount, normalizeAccount } from "@/lib/bluesky-account";
+import { palindromeStats } from "@/lib/bluesky-stats";
+import { formatCount, interpolate } from "@/lib/i18n";
 
 const ValidAccountFeed = ({ account }: { account: string }) => {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const state = useBlueskyAuthorFeed(account);
+  const stats = useMemo(() => palindromeStats(state.items), [state.items]);
 
   if (state.status === "loading") {
     return <PostSkeletonGrid label={t("explore.loading")} itemClassName="h-48" />;
@@ -41,6 +45,17 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
 
   return (
     <>
+      {stats.count > 0 && stats.longest !== null && (
+        <div className="mb-4 rounded-xl bg-white px-4 py-3 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+          <p className="text-xs font-medium tracking-wide text-gray-500 uppercase">
+            {interpolate(t("account.stats"), { count: formatCount(lang, stats.count) })}
+          </p>
+          <p className="mt-1 line-clamp-2 font-mono text-sm break-words text-gray-900">
+            <span className="font-sans text-xs text-gray-500">{t("account.longest")}</span>{" "}
+            {stats.longest}
+          </p>
+        </div>
+      )}
       {state.items.length > 0 && (
         <BlueskyPostList items={state.items} showPalindromes linkAuthor={false} />
       )}

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import AccountExplore from "@/components/account-explore";
 import AccountForm from "@/components/account-form";
 import BlueskyPostList from "@/components/bluesky-post-list";
+import DailyPalindrome from "@/components/daily-palindrome";
 import PageHeading from "@/components/page-heading";
 import PostLinkForm from "@/components/post-link-form";
 import PostSkeletonGrid from "@/components/post-skeleton-grid";
@@ -13,13 +14,29 @@ import { useI18n } from "@/hooks/use-i18n";
 import { useOpenPost } from "@/hooks/use-open-post";
 import { useBlueskySearch } from "@/hooks/use-bluesky-search";
 import type { SearchSort } from "@/lib/bluesky-api";
+import { formatCount, interpolate } from "@/lib/i18n";
 import { resetPageView } from "@/lib/page-focus";
 
 const ExploreSearchMode = () => {
   const { lang, t } = useI18n();
   const navigate = useNavigate();
   const [sort, setSort] = useState<SearchSort>("top");
+  const [palindromeOnly, setPalindromeOnly] = useState(true);
+  // the daily pick always reads the top results, whatever the list's sort
+  const dailyState = useBlueskySearch(lang, "top");
   const state = useBlueskySearch(lang, sort);
+  const palindromes = useMemo(
+    () => state.items.filter((item) => item.view.palindrome !== null),
+    [state.items],
+  );
+  const visible = palindromeOnly ? palindromes : state.items;
+  const allFilterRef = useRef<HTMLButtonElement>(null);
+  const showAll = () => {
+    setPalindromeOnly(false);
+    // the button that triggered this disappears; land focus on the
+    // equivalent filter toggle instead of dropping it to the body
+    allFilterRef.current?.focus();
+  };
   const openPost = useOpenPost();
 
   return (
@@ -40,7 +57,31 @@ const ExploreSearchMode = () => {
         />
       </div>
 
-      <div className="mt-6 flex items-center justify-between gap-3">
+      <DailyPalindrome state={dailyState} />
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label={t("explore.filter")}
+          className="inline-flex rounded-lg bg-white p-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
+        >
+          {([false, true] as const).map((option) => (
+            <button
+              key={String(option)}
+              ref={option ? undefined : allFilterRef}
+              type="button"
+              aria-pressed={palindromeOnly === option}
+              onClick={() => setPalindromeOnly(option)}
+              className={`cursor-pointer rounded-md px-3 py-2 text-sm font-medium transition max-md:min-h-11 ${
+                palindromeOnly === option
+                  ? "bg-violet-600 text-white"
+                  : "text-gray-700 hover:bg-gray-100"
+              }`}
+            >
+              {option ? t("explore.filterPalindrome") : t("explore.filterAll")}
+            </button>
+          ))}
+        </div>
         <div
           role="group"
           aria-label={t("explore.sort")}
@@ -62,6 +103,15 @@ const ExploreSearchMode = () => {
         </div>
       </div>
 
+      {state.status === "ready" && state.items.length > 0 && (
+        <p className="mt-2 text-sm text-gray-600">
+          {interpolate(t("explore.contents"), {
+            palindromes: formatCount(lang, palindromes.length),
+            total: formatCount(lang, state.items.length),
+          })}
+        </p>
+      )}
+
       <div className="mt-4">
         {state.status === "loading" && (
           <PostSkeletonGrid
@@ -76,9 +126,20 @@ const ExploreSearchMode = () => {
           </p>
         )}
 
-        {state.status === "ready" && state.items.length > 0 && (
-          <BlueskyPostList items={state.items} />
+        {state.status === "ready" && state.items.length > 0 && visible.length === 0 && (
+          <div className="text-sm text-gray-500">
+            <p role="status">{t("explore.noPalindromes")}</p>
+            <button
+              type="button"
+              onClick={showAll}
+              className="mt-1 inline-flex items-center cursor-pointer font-medium text-violet-700 hover:text-violet-900 max-md:min-h-11"
+            >
+              {t("explore.showAll")}
+            </button>
+          </div>
         )}
+
+        {state.status === "ready" && visible.length > 0 && <BlueskyPostList items={visible} />}
 
         {state.failure?.reason === "rateLimited" && (
           <ThrottledRetry throttle={state.failure} onRetry={state.retry} />

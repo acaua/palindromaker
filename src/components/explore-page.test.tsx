@@ -1,20 +1,23 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 import ExplorePage from "@/components/explore-page";
 import { useBlueskyAuthorFeed } from "@/hooks/use-bluesky-author-feed";
 import { useBlueskySearch } from "@/hooks/use-bluesky-search";
 import { useCountdown } from "@/hooks/use-countdown";
-import { makeItem } from "@/test/bluesky-post";
+import { useDailyPalindrome } from "@/hooks/use-daily-palindrome";
+import { BSKY_DID, makeItem } from "@/test/bluesky-post";
 import { renderAtExplore } from "@/test/render-with-router";
 
 vi.mock("@/hooks/use-bluesky-search", () => ({ useBlueskySearch: vi.fn() }));
 vi.mock("@/hooks/use-bluesky-author-feed", () => ({ useBlueskyAuthorFeed: vi.fn() }));
 vi.mock("@/hooks/use-countdown", () => ({ useCountdown: vi.fn() }));
+vi.mock("@/hooks/use-daily-palindrome", () => ({ useDailyPalindrome: vi.fn(() => null) }));
 
 const mockedSearch = vi.mocked(useBlueskySearch);
 const mockedFeed = vi.mocked(useBlueskyAuthorFeed);
 const mockedCountdown = vi.mocked(useCountdown);
+const mockedDaily = vi.mocked(useDailyPalindrome);
 
 const post = makeItem();
 
@@ -37,6 +40,7 @@ afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
   mockedCountdown.mockReturnValue(60);
+  mockedDaily.mockReturnValue(null);
 });
 
 const renderExplorePage = () => renderAtExplore(<ExplorePage />);
@@ -55,13 +59,122 @@ describe("ExplorePage", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 
+  test("lists only posts with a palindrome by default", async () => {
+    const plain = makeItem({
+      uri: `at://${BSKY_DID}/app.bsky.feed.post/plain`,
+      text: "spoon",
+    });
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [post, plain],
+      failure: null,
+      retry: () => {},
+    });
+    renderExplorePage();
+
+    expect(await screen.findAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("Posts with a palindrome: 1 of 2")).not.toBeNull();
+  });
+
+  test("shows every tagged post when the filter is cleared", async () => {
+    const plain = makeItem({
+      uri: `at://${BSKY_DID}/app.bsky.feed.post/plain`,
+      text: "spoon",
+    });
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [post, plain],
+      failure: null,
+      retry: () => {},
+    });
+    renderExplorePage();
+    expect(await screen.findAllByRole("listitem")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  test("explains a page with no palindromes and offers to show all", async () => {
+    const plain = makeItem({
+      uri: `at://${BSKY_DID}/app.bsky.feed.post/plain`,
+      text: "spoon",
+    });
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [plain],
+      failure: null,
+      retry: () => {},
+    });
+    renderExplorePage();
+
+    expect(await screen.findByText("No posts with a palindrome in this batch.")).not.toBeNull();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+
+    const allButton = screen.getByRole("button", { name: "All" });
+    fireEvent.click(screen.getByRole("button", { name: "Show all posts" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("Posts with a palindrome: 0 of 1")).not.toBeNull();
+    expect(document.activeElement).toBe(allButton);
+  });
+
+  test("the filter resets on a fresh visit", async () => {
+    const plain = makeItem({
+      uri: `at://${BSKY_DID}/app.bsky.feed.post/plain`,
+      text: "spoon",
+    });
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [post, plain],
+      failure: null,
+      retry: () => {},
+    });
+    const { unmount } = renderExplorePage();
+    expect(await screen.findAllByRole("listitem")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+
+    unmount();
+    renderExplorePage();
+    expect(await screen.findAllByRole("listitem")).toHaveLength(1);
+  });
+
   test("switching sort re-queries", async () => {
     mockedSearch.mockReturnValue({ status: "ready", items: [], failure: null, retry: () => {} });
     renderExplorePage();
     await screen.findByText(/No posts found right now/);
 
     fireEvent.click(screen.getByRole("button", { name: "Recent" }));
+    expect(mockedSearch).toHaveBeenCalledWith("en", "top");
     expect(mockedSearch).toHaveBeenLastCalledWith("en", "latest");
+  });
+
+  test("the daily card reads the top results, not the sorted list", async () => {
+    const top = makeItem({
+      uri: `at://${BSKY_DID}/app.bsky.feed.post/top`,
+      text: "Level",
+    });
+    const latest = makeItem({
+      uri: `at://${BSKY_DID}/app.bsky.feed.post/latest`,
+      text: "Radar",
+    });
+    mockedSearch.mockImplementation((_lang, sort) => ({
+      status: "ready",
+      items: sort === "top" ? [top] : [latest],
+      failure: null,
+      retry: () => {},
+    }));
+    mockedDaily.mockImplementation((_lang, items) => items[0] ?? null);
+    renderExplorePage();
+    await screen.findByText("Palindromes on Bluesky");
+
+    fireEvent.click(screen.getByRole("button", { name: "Recent" }));
+    await screen.findByText("Radar");
+
+    const daily = screen.getByRole("heading", { name: "Palindrome of the day" }).closest("section");
+    expect(daily).not.toBeNull();
+    expect(within(daily as HTMLElement).getByText("Level")).not.toBeNull();
+    expect(within(daily as HTMLElement).queryByText("Radar")).toBeNull();
   });
 
   test("a throttle gets its own message and a held retry", async () => {

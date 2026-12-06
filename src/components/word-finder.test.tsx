@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 import WordFinder from "@/components/word-finder";
 import { buildDictionary, loadDictionary } from "@/lib/dictionary";
@@ -61,6 +61,22 @@ const chooseLanguage = (language: Language) =>
 
 const rowText = () => screen.queryAllByRole("listitem").map((row) => row.textContent);
 
+// happy-dom's global stub reports every target as visible; this one is the
+// below-the-fold phone case the preload gate exists for
+class OffscreenIntersectionObserver implements IntersectionObserver {
+  readonly root: Element | Document | null = null;
+  readonly rootMargin: string = "0px";
+  readonly scrollMargin: string = "0px";
+  readonly thresholds: ReadonlyArray<number> = [];
+
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+}
+
 beforeEach(() => {
   localStorage.clear();
   failing = new Set();
@@ -75,12 +91,44 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => {
+  Object.defineProperty(navigator, "connection", { value: undefined, configurable: true });
+});
+
 describe("WordFinder", () => {
   test("renders nothing while closed, and loads nothing", () => {
     renderPanel({ open: false });
 
     expect(screen.queryByLabelText("search words")).toBeNull();
     expect(loadDictionary).not.toHaveBeenCalled();
+  });
+
+  test("an off-screen panel waits for the user before loading", async () => {
+    vi.stubGlobal("IntersectionObserver", OffscreenIntersectionObserver);
+    renderPanel();
+
+    expect(screen.getByLabelText("search words")).toBeTruthy();
+    expect(loadDictionary).not.toHaveBeenCalled();
+
+    type("ovo");
+    await waitFor(() =>
+      expect(loadDictionary).toHaveBeenCalledWith("pt-br", expect.any(AbortSignal)),
+    );
+  });
+
+  test("Save-Data skips the preload until the finder is used", async () => {
+    Object.defineProperty(navigator, "connection", {
+      value: { saveData: true },
+      configurable: true,
+    });
+    renderPanel();
+
+    expect(loadDictionary).not.toHaveBeenCalled();
+
+    type("ovo");
+    await waitFor(() =>
+      expect(loadDictionary).toHaveBeenCalledWith("pt-br", expect.any(AbortSignal)),
+    );
   });
 
   test("the ✕ in the header asks the editor to close the panel", () => {
@@ -164,6 +212,23 @@ describe("WordFinder", () => {
     unmount();
     renderPanel();
     expect(languageSelect().value).toBe("en");
+  });
+
+  test("switching language drops the previous dictionary instead of stacking it", async () => {
+    await openLoaded();
+
+    chooseLanguage("en");
+    await waitFor(() => expect(loadDictionary).toHaveBeenCalledWith("en", expect.any(AbortSignal)));
+    await waitFor(() => expect(screen.queryByText("loading dictionary…")).toBeNull());
+
+    // pt-br was evicted, so going back has to load it again
+    chooseLanguage("pt-br");
+    await waitFor(() =>
+      expect(loadDictionary).toHaveBeenCalledWith("pt-br", expect.any(AbortSignal)),
+    );
+    expect(vi.mocked(loadDictionary).mock.calls.filter(([code]) => code === "pt-br")).toHaveLength(
+      2,
+    );
   });
 
   test("unreadable stored prefs fall back to the default language", async () => {

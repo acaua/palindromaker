@@ -44,6 +44,13 @@ export const UI_LANGUAGE_TAGS: Record<UiLanguage, string> = {
   it: "it",
 };
 
+// The document language drives screen-reader voice selection. Called from a
+// layout effect so it lands before the first paint, not one frame after it.
+export const applyDocumentLanguage = (lang: UiLanguage): void => {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = UI_LANGUAGE_TAGS[lang];
+};
+
 import { de } from "@/lib/messages/de";
 import { en } from "@/lib/messages/en";
 import type { MessageKey, Table } from "@/lib/messages/en";

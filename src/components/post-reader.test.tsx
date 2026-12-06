@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import PostReader from "@/components/post-reader";
 import { useBlueskyPost } from "@/hooks/use-bluesky-post";
 import type { PostRef } from "@/lib/bluesky-post";
+import { validateExploreSearch } from "@/lib/explore-search";
 import { BSKY_DID, makePost } from "@/test/bluesky-post";
 import { renderWithRouter } from "@/test/render-with-router";
 
@@ -34,8 +35,14 @@ async function renderRouted(ui: ReactElement) {
     path: "/p",
     component: () => ui,
   });
+  const exploreRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/explore",
+    component: () => null,
+    validateSearch: validateExploreSearch,
+  });
   const view = renderWithRouter({
-    routeTree: rootRoute.addChildren([pRoute]),
+    routeTree: rootRoute.addChildren([pRoute, exploreRoute]),
     initialEntry: "/p",
   });
   await Promise.resolve();
@@ -72,9 +79,11 @@ describe("PostReader", () => {
     expect(container.querySelector('[role="region"]')?.textContent).toContain(
       "A man, a plan, a canal: Panama",
     );
-    // the reader footer carries all three share actions
+    // the reader footer carries all four share actions
     expect(screen.getByRole("link", { name: "Edit this" })).not.toBeNull();
     expect(screen.getByRole("button", { name: "Copy link" })).not.toBeNull();
+    const moreBy = screen.getByRole("link", { name: "More by @a.bsky.social" });
+    expect(moreBy.getAttribute("href")).toBe(`/explore?account=${encodeURIComponent(BSKY_DID)}`);
     expect(screen.getByRole("link", { name: "View on Bluesky" })).not.toBeNull();
   });
 
@@ -90,6 +99,7 @@ describe("PostReader", () => {
     expect(await screen.findByText("No palindrome found in this post.")).not.toBeNull();
     expect(screen.getByTestId("embed")).not.toBeNull();
     expect(container.querySelector('[role="region"]')).toBeNull();
+    expect(screen.getByRole("link", { name: "More by @a.bsky.social" })).not.toBeNull();
   });
 
   test("a restricted post is not extracted", async () => {
@@ -103,6 +113,7 @@ describe("PostReader", () => {
 
     expect(await screen.findByText(/logged-out viewers/)).not.toBeNull();
     expect(screen.queryByText("Copy text")).toBeNull();
+    expect(screen.getByRole("link", { name: "More by @a.bsky.social" })).not.toBeNull();
   });
 
   test("loading, notFound and error each read their own message", async () => {

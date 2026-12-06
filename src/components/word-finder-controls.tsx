@@ -15,6 +15,7 @@ const modeKeys: Array<{ value: SearchMode; key: MessageKey }> = [
 export default function WordFinderControls({
   query,
   onQueryChange,
+  onQueryFocus,
   language,
   onLanguageChange,
   mode,
@@ -22,6 +23,7 @@ export default function WordFinderControls({
 }: {
   query: string;
   onQueryChange: (query: string) => void;
+  onQueryFocus?: () => void;
   language: Language;
   onLanguageChange: (language: Language) => void;
   mode: SearchMode;
@@ -42,6 +44,7 @@ export default function WordFinderControls({
           placeholder={t("finder.searchPlaceholder")}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
+          onFocus={onQueryFocus}
           className="min-h-11 w-full min-w-0 rounded-lg border border-gray-200 bg-white py-2 pr-3 pl-10 font-mono text-base text-gray-900 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
         />
       </label>

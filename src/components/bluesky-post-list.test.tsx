@@ -49,4 +49,25 @@ describe("BlueskyPostList", () => {
     expect(postLink.getAttribute("aria-label")).toBe("View post — @b.bsky.social");
     expect(document.querySelectorAll("time").length).toBe(2);
   });
+
+  test("shows non-zero engagement counts with accessible labels", async () => {
+    renderAtExplore(
+      <BlueskyPostList items={[makeItem({ likeCount: 12, repostCount: 3, replyCount: 0 })]} />,
+    );
+    await screen.findAllByRole("listitem");
+
+    expect(screen.getByText("Likes:")).not.toBeNull();
+    expect(screen.getByText("12")).not.toBeNull();
+    expect(screen.getByText("Reposts:")).not.toBeNull();
+    expect(screen.getByText("3")).not.toBeNull();
+    expect(screen.queryByText("Replies:")).toBeNull();
+  });
+
+  test("shows replies when present", async () => {
+    renderAtExplore(<BlueskyPostList items={[makeItem({ replyCount: 4 })]} />);
+    await screen.findAllByRole("listitem");
+
+    expect(screen.getByText("Replies:")).not.toBeNull();
+    expect(screen.getByText("4")).not.toBeNull();
+  });
 });

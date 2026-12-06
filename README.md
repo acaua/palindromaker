@@ -32,7 +32,7 @@ the same six languages as the dictionaries, and an About page explains the idea.
 
 ## Getting started
 
-Requires a Node the Vite+ 1.8 toolchain supports — 22.18+ on the 22.x line,
+Requires a Node the Vite+ 1.9 toolchain supports — 22.18+ on the 22.x line,
 24.11+ on the 24.x line, or 26+ — and [pnpm](https://pnpm.io/) (CI runs Node 24).
 
 ```bash
@@ -57,24 +57,32 @@ Open http://localhost:5173.
 
 ## Word finder
 
-The "find words" panel — docked beside the editor, a bottom sheet on phones,
-open on first load, with the choice remembered as a pref (the status bar's
-"Find words" trigger toggles it) — searches a dictionary of words — by prefix,
-suffix, or substring, accent-insensitively — and shows each result's mirror
-(the reversed word). The language defaults to pt-BR and can be switched to
-english, español, deutsch, français, or italiano. Dictionaries are bundled as
-plain-text files in `public/dictionary/` and fetched the first time the panel
-loads a language (which is on page load, unless the panel was closed in a
-previous session):
+The "find words" panel — docked beside the editor from `md` up and an
+in-flow block below the editor on phones, open on first load with the choice
+remembered as a pref (the status bar's "Find words" trigger toggles it) —
+searches a dictionary of words — by prefix, suffix, or substring,
+accent-insensitively — and shows each result's mirror (the reversed word). The
+language defaults to pt-BR and can be switched to english, español, deutsch,
+français, or italiano. Dictionaries are bundled as plain-text files in
+`public/dictionary/` and fetched when the panel first becomes visible
+(immediately on desktop, when scrolled into view on phones), or on the first
+finder interaction when the browser asks sites to save data. Switching language
+drops the previous dictionary; only the active one stays in memory.
 
-| Language       | File        | Source                                                                               | Words | License         |
-| -------------- | ----------- | ------------------------------------------------------------------------------------ | ----- | --------------- |
-| português (BR) | `pt-br.txt` | [IME USP `br-utf8.txt`](https://www.ime.usp.br/~pf/dicios/)                          | ~262k | GPL (br.ispell) |
-| english        | `en.txt`    | [`an-array-of-english-words`](https://github.com/words/an-array-of-english-words)    | ~275k | MIT             |
-| español        | `es.txt`    | [`an-array-of-spanish-words`](https://github.com/words/an-array-of-spanish-words)    | ~637k | MIT             |
-| deutsch        | `de.txt`    | [`an-array-of-german-words`](https://github.com/hexapode/an-array-of-german-words)   | ~117k | MIT             |
-| français       | `fr.txt`    | [`an-array-of-french-words`](https://github.com/words/an-array-of-french-words)      | ~337k | MIT             |
-| italiano       | `it.txt`    | [`an-array-of-italian-words`](https://github.com/hexapode/an-array-of-italian-words) | ~124k | MIT             |
+| Language       | File        | Source                                                                               | Words | License             |
+| -------------- | ----------- | ------------------------------------------------------------------------------------ | ----- | ------------------- |
+| português (BR) | `pt-br.txt` | [IME USP `br-utf8.txt`](https://www.ime.usp.br/~pf/dicios/)                          | ~262k | GPL-2.0 (br.ispell) |
+| english        | `en.txt`    | [`an-array-of-english-words`](https://github.com/words/an-array-of-english-words)    | ~275k | MIT                 |
+| español        | `es.txt`    | [`an-array-of-spanish-words`](https://github.com/words/an-array-of-spanish-words)    | ~637k | MIT                 |
+| deutsch        | `de.txt`    | [`an-array-of-german-words`](https://github.com/hexapode/an-array-of-german-words)   | ~117k | MIT                 |
+| français       | `fr.txt`    | [`an-array-of-french-words`](https://github.com/words/an-array-of-french-words)      | ~337k | MIT                 |
+| italiano       | `it.txt`    | [`an-array-of-italian-words`](https://github.com/hexapode/an-array-of-italian-words) | ~124k | MIT                 |
+
+The word lists keep their own licenses; the app code does not have a license
+file yet, so all rights are reserved by default. The pt-BR list is GPL-2.0
+(br.ispell), which constrains the app license if the data ships with it — see
+[ADR-0007](docs/adr/0007-pt-br-dictionary-licensing.md) for the alternatives
+checked and the interim decision.
 
 ## Analytics
 
@@ -85,6 +93,20 @@ Set your GoatCounter endpoint in a `.env.local` file (see
 VITE_GOATCOUNTER_URL=https://yourcode.goatcounter.com/count
 ```
 
+## Social previews
+
+`public/og.png` is the 1200×630 preview card. Regenerate it with:
+
+```bash
+node scripts/og-image.mjs
+```
+
+Set `VITE_SITE_URL` (also in `.env.local.example`) to the public origin so the
+build emits absolute `og:url` / `og:image` tags; without it those tags are
+omitted instead of shipping a broken URL. Per-link previews are not possible
+by design: a shared palindrome lives in the URL fragment, which is never sent
+to a server.
+
 ## Deploy
 
 The site deploys to [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/)
@@ -94,7 +116,8 @@ as a static-asset Worker, with builds triggered by pushes to GitHub:
 - Any other branch gets a preview URL
 
 GitHub Actions CI (`.github/workflows/ci.yml`) runs on every pull request and
-on pushes to `main`: a check job (`vp check` + unit tests on Node 24, via
+on pushes to `main`: a check job (`vp check` + unit tests with coverage on
+Node 24, via
 `voidzero-dev/setup-vp`) followed by a Playwright e2e job. Other branches are
 built by Workers Builds as previews. CI only checks — deploys belong to Workers
 Builds, whose build command (`pnpm check && vp build` in `wrangler.jsonc`) runs
@@ -123,6 +146,7 @@ deploy.
    | Variable               | Value                                         |
    | ---------------------- | --------------------------------------------- |
    | `VITE_GOATCOUNTER_URL` | `https://palindromaker.goatcounter.com/count` |
+   | `VITE_SITE_URL`        | The public production origin, for OG tags     |
    | `NODE_VERSION`         | `24`                                          |
 
 Build and deploy commands are read from `wrangler.jsonc`, so no other

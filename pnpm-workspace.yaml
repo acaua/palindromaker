@@ -2,20 +2,20 @@ allowBuilds:
   esbuild: true
   workerd: true
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vitest: 5.1.1
-  vite-plus: 1.8.0
-  "@vitest/coverage-v8": 5.1.1
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vitest: 5.1.2
+  vite-plus: 1.9.0
+  "@vitest/coverage-v8": 5.1.2
 minimumReleaseAgeExclude:
-  - "@cloudflare/workers-utils@0.59.0"
-  - "@tanstack/react-virtual@3.14.29"
-  - "@tanstack/virtual-core@3.19.14"
+  - "@cloudflare/workers-utils@0.61.0"
+  - "@tanstack/react-virtual@3.14.32"
+  - "@tanstack/virtual-core@3.19.17"
   # cross-spawn 7.1.x patches the Windows command-injection advisory
   # (GHSA-c859-jr93-m5j4) in eslint's dev-only chain; the override below
   # forces ^7.1.0 and the release-age gate needs the locked pin excluded.
   - cross-spawn@7.1.2
-  - miniflare@5.20261127.1-beta
-  - wrangler@4.169.1
+  - miniflare@5.20261201.0-beta
+  - wrangler@4.171.0
 overrides:
   # @tiptap/pm 3.35 needs prosemirror-transform ^1.12.2 while
   # prosemirror-state/history resolved 1.12.1; two copies break the

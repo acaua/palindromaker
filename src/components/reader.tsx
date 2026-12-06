@@ -1,3 +1,9 @@
+/* oxlint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */
+// The reader's accessible path is the stepper; a tap on the text is a passive
+// accelerant and the surface must stay non-focusable so native selection and
+// scrolling are never intercepted (ADR-0005). Adding keyboard handlers or a
+// tab stop to the text would be worse than the warning these two rules raise.
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { ClipboardDocumentIcon } from "@heroicons/react/24/solid";
