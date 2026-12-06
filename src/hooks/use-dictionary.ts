@@ -13,13 +13,19 @@ export interface DictionaryState {
   retry: () => void;
 }
 
+// A built dictionary is tens of megabytes in the heap, so an unused one is
+// worth reclaiming. The finder keeps the active language while it is mounted;
+// switching languages removes the previous key explicitly, and this timeout
+// covers a panel that was navigated away from.
+export const DICTIONARY_GC_TIME = 5 * 60_000;
+
 export const useDictionary = (language: Language, enabled: boolean): DictionaryState => {
   const query = useQuery<Dictionary>({
     queryKey: dictionaryKey(language),
     enabled,
     queryFn: ({ signal }) => loadDictionary(language, signal),
     staleTime: Infinity,
-    gcTime: Infinity,
+    gcTime: DICTIONARY_GC_TIME,
   });
   const retry = () => {
     void query.refetch();

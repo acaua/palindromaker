@@ -57,15 +57,17 @@ Open http://localhost:5173.
 
 ## Word finder
 
-The "find words" panel — docked beside the editor, a bottom sheet on phones,
-open on first load, with the choice remembered as a pref (the status bar's
-"Find words" trigger toggles it) — searches a dictionary of words — by prefix,
-suffix, or substring, accent-insensitively — and shows each result's mirror
-(the reversed word). The language defaults to pt-BR and can be switched to
-english, español, deutsch, français, or italiano. Dictionaries are bundled as
-plain-text files in `public/dictionary/` and fetched the first time the panel
-loads a language (which is on page load, unless the panel was closed in a
-previous session):
+The "find words" panel — docked beside the editor from `md` up and an
+in-flow block below the editor on phones, open on first load with the choice
+remembered as a pref (the status bar's "Find words" trigger toggles it) —
+searches a dictionary of words — by prefix, suffix, or substring,
+accent-insensitively — and shows each result's mirror (the reversed word). The
+language defaults to pt-BR and can be switched to english, español, deutsch,
+français, or italiano. Dictionaries are bundled as plain-text files in
+`public/dictionary/` and fetched when the panel first becomes visible
+(immediately on desktop, when scrolled into view on phones), or on the first
+finder interaction when the browser asks sites to save data. Switching language
+drops the previous dictionary; only the active one stays in memory.
 
 | Language       | File        | Source                                                                               | Words | License         |
 | -------------- | ----------- | ------------------------------------------------------------------------------------ | ----- | --------------- |

@@ -52,3 +52,22 @@ test("the finder sits below the editor and shows its results on a phone", async 
   // the in-flow panel must not introduce horizontal overflow
   await expectNoHorizontalOverflow(page);
 });
+
+test("an off-screen finder fetches its dictionary only when reached", async ({ page }) => {
+  // short enough that the panel starts below the fold
+  await page.setViewportSize({ width: 375, height: 320 });
+  const dictionaryRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/dictionary/")) dictionaryRequests.push(request.url());
+  });
+
+  await page.goto("/");
+
+  const panelBox = await panel(page).boundingBox();
+  expect(panelBox).not.toBeNull();
+  expect(panelBox!.y).toBeGreaterThanOrEqual(320);
+  expect(dictionaryRequests).toEqual([]);
+
+  await page.evaluate(() => document.querySelector("#word-finder-panel")?.scrollIntoView());
+  await expect.poll(() => dictionaryRequests.length, { timeout: 5000 }).toBeGreaterThan(0);
+});

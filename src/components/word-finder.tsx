@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 
 import { FinderLegend } from "@/components/legend";
@@ -9,10 +10,13 @@ import { useAppEnvironment } from "@/components/app-environment-context";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDictionary } from "@/hooks/use-dictionary";
 import { useI18n } from "@/hooks/use-i18n";
+import { useInView } from "@/hooks/use-in-view";
 import type { Language, SearchMode } from "@/lib/dictionary";
 import { searchWords } from "@/lib/dictionary";
 import type { MessageKey } from "@/lib/i18n";
+import { prefersReducedData } from "@/lib/network-info";
 import type { WordInsertMode } from "@/lib/word-insert";
+import { dictionaryKey } from "@/queries/query-keys";
 
 const SEARCH_DELAY = 150;
 
@@ -50,16 +54,43 @@ export default function WordFinder({
 }) {
   const { prefs } = useAppEnvironment();
   const { t } = useI18n();
+  const queryClient = useQueryClient();
   const [language, setLanguage] = useState<Language>(() => prefs.read().lang);
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<SearchMode>("starts");
-
-  // the dictionaries are megabytes: nothing loads while the panel is closed,
-  // and a load overtaken by closing (or a language switch) is dropped
-  const state = useDictionary(language, open);
+  // The panel is visible immediately on desktop but sits below the editor on
+  // phones, so a first load should not pay for a dictionary the user has not
+  // reached. Save-Data skips the preload entirely and waits for an interaction.
+  const [interacted, setInteracted] = useState(false);
+  const [reducedData] = useState(prefersReducedData);
+  const panelRef = useRef<HTMLElement>(null);
+  const inView = useInView(panelRef, { enabled: open });
+  const enabled = open && (interacted || (inView && !reducedData));
+  const state = useDictionary(language, enabled);
   const dictionary = state.status === "ready" ? state.dictionary : null;
   // searching every keystroke would scan hundreds of thousands of words
   const search = useDebouncedValue(query, SEARCH_DELAY);
+
+  // A switch drops the previous language instead of letting 600k-word
+  // dictionaries stack up in the Query cache for the session.
+  const changeLanguage = (code: Language) => {
+    if (code !== language) {
+      queryClient.removeQueries({ queryKey: dictionaryKey(language) });
+    }
+    setLanguage(code);
+    setInteracted(true);
+    prefs.write({ lang: code });
+  };
+
+  const changeQuery = (next: string) => {
+    setInteracted(true);
+    setQuery(next);
+  };
+
+  const changeMode = (next: SearchMode) => {
+    setInteracted(true);
+    setMode(next);
+  };
 
   // derived, not stored: a dictionary that is still loading or failed to
   // load has no results, so another language's words can never linger
@@ -76,6 +107,7 @@ export default function WordFinder({
   // the results list caps its own height and scrolls internally instead.
   return (
     <aside
+      ref={panelRef}
       id="word-finder-panel"
       aria-label={t("finder.aria")}
       className="z-20 mt-5 flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200/60 md:fixed md:top-16 md:right-[4.5rem] md:bottom-12 md:mt-0 md:w-[23rem] xl:right-20 xl:w-[25rem]"
@@ -95,14 +127,12 @@ export default function WordFinder({
       <div className="flex min-h-0 flex-1 flex-col pt-3">
         <WordFinderControls
           query={query}
-          onQueryChange={setQuery}
+          onQueryChange={changeQuery}
+          onQueryFocus={() => setInteracted(true)}
           language={language}
-          onLanguageChange={(code) => {
-            setLanguage(code);
-            prefs.write({ lang: code });
-          }}
+          onLanguageChange={changeLanguage}
           mode={mode}
-          onModeChange={setMode}
+          onModeChange={changeMode}
         />
 
         <p
