@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { lazy, Suspense, useLayoutEffect, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import {
   CheckCircleIcon,
@@ -6,6 +6,7 @@ import {
   ClipboardDocumentIcon,
   LinkIcon,
   MagnifyingGlassIcon,
+  PhotoIcon,
   XCircleIcon,
 } from "@heroicons/react/24/solid";
 
@@ -16,6 +17,10 @@ import { buildShareUrl } from "@/lib/share-link";
 import { useI18n } from "@/hooks/use-i18n";
 import { useCopyFeedback } from "@/hooks/use-copy-feedback";
 import { useDisclosure } from "@/hooks/use-disclosure";
+
+// the card dialog is behind the Share menu; lazy-load it so the QR encoder
+// and the canvas painter stay out of the editor's first chunk
+const ShareCardDialog = lazy(() => import("@/components/share-card-dialog"));
 
 // the card's footer: what the text is now, and the three controls. It is
 // presentational — the editor state arrives as `facts` and the origin as a
@@ -98,6 +103,7 @@ const ShareMenu = ({ facts, origin }: { facts: EditorFacts; origin: string }) =>
   const { copied, copy } = useCopyFeedback();
   const { open, toggle, close, triggerRef, panelRef, panelId } = useDisclosure();
   const { raw, shareable, overLimit } = facts;
+  const [imageOpen, setImageOpen] = useState(false);
   // built here, not in the facts: it needs a grapheme count, and the post is
   // only worth planning once the text is shareable. The origin arrives as a
   // prop so the component stays free of the location global.
@@ -191,6 +197,16 @@ const ShareMenu = ({ facts, origin }: { facts: EditorFacts; origin: string }) =>
           {t("share.copyLink")}
         </MenuAction>
         <MenuAction
+          icon={<PhotoIcon className="h-4 w-4 text-gray-500" />}
+          onClick={() => {
+            close(true);
+            setImageOpen(true);
+          }}
+          title={t("share.image")}
+        >
+          {t("share.image")}
+        </MenuAction>
+        <MenuAction
           icon={<BlueskyIcon className={`h-4 w-4 ${blueskyUrl ? "text-[#0285FF]" : ""}`} />}
           onClick={() => {
             close(true);
@@ -202,6 +218,19 @@ const ShareMenu = ({ facts, origin }: { facts: EditorFacts; origin: string }) =>
           {t("bluesky.label")}
         </MenuAction>
       </div>
+
+      {imageOpen && (
+        <Suspense fallback={null}>
+          <ShareCardDialog
+            text={raw}
+            origin={origin}
+            onClose={() => {
+              setImageOpen(false);
+              triggerRef.current?.focus();
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 };

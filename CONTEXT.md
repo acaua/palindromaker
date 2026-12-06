@@ -73,6 +73,10 @@ The starter palindrome shown when storage holds nothing usable. One per UI langu
 **Share fragment**:
 The text a reader link carries in its fragment — the link itself is the payload.
 
+**Share card**:
+The finished palindrome rendered as a picture: the text with its center and outermost mirror pair highlighted, the brand mark, and — when the share link still fits a scannable code — a QR of that link. The text wins over the QR: a long palindrome drops the code rather than shrink into unreadable type or ship a code no camera can read.
+_Avoid_: poster, image share
+
 **Reader**:
 The view a shared link opens: the same card and highlights as the editor, but static text that cannot change and needs no keyboard. A tap or the on-screen controls step through the mirror; selection, copy and scroll stay native.
 _Avoid_: viewer.

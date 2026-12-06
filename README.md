@@ -84,6 +84,15 @@ file yet, so all rights are reserved by default. The pt-BR list is GPL-2.0
 [ADR-0007](docs/adr/0007-pt-br-dictionary-licensing.md) for the alternatives
 checked and the interim decision.
 
+## Share as image
+
+The Share menu can render a finished palindrome as a picture: a warm-paper
+card with the center and outermost mirror pair highlighted, a brand mark, and
+a QR of the `/p` link when the code stays scannable. The dialog offers a 4:5
+portrait or 16:9 landscape card, then Download PNG or Copy image (the copy
+action appears only where the clipboard accepts images). Everything is drawn
+locally on a canvas; no image leaves the browser.
+
 ## Analytics
 
 Set your GoatCounter endpoint in a `.env.local` file (see
@@ -102,18 +111,25 @@ node scripts/og-image.mjs
 ```
 
 Set `VITE_SITE_URL` (also in `.env.local.example`) to the public origin so the
-build emits absolute `og:url` / `og:image` tags; without it those tags are
-omitted instead of shipping a broken URL. Per-link previews are not possible
-by design: a shared palindrome lives in the URL fragment, which is never sent
-to a server.
+build emits an absolute `<link rel="canonical">` and `og:url` / `og:image`
+tags; without it those tags are omitted instead of shipping a broken URL. The
+canonical is the site root: the app is one static shell, and `/explore`,
+`/about` and `/p` are not separate server-rendered documents. Per-link
+previews are not possible by design: a shared palindrome lives in the URL
+fragment, which is never sent to a server.
 
 ## Deploy
 
 The site deploys to [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/)
 as a static-asset Worker, with builds triggered by pushes to GitHub:
 
-- **`main`** deploys to production at `palindromaker.<subdomain>.workers.dev`
+- **`main`** deploys to production at **https://palindromaker.acaua.dev**
 - Any other branch gets a preview URL
+
+`palindromaker.acaua.dev` is the canonical origin. It is configured as a
+Cloudflare Worker custom domain in the dashboard (not in `wrangler.jsonc`).
+Add an account-level Bulk Redirect from the `workers.dev` host to it, so old
+links and the social/canonical metadata point at the custom domain.
 
 GitHub Actions CI (`.github/workflows/ci.yml`) runs on every pull request and
 on pushes to `main`: a check job (`vp check` + unit tests with coverage on
@@ -130,12 +146,14 @@ stale-while-revalidate for a day) via a `_headers` file shipped from
 ### Manual deploy
 
 ```bash
-pnpm deploy
+VITE_SITE_URL=https://palindromaker.acaua.dev pnpm deploy
 ```
 
 Runs `pnpm check` (format, lint, type-check, unit tests), builds (`build.command`
 in `wrangler.jsonc`), and uploads `dist/` — a failing check or test blocks the
-deploy.
+deploy. The inline `VITE_SITE_URL` is what puts the canonical and absolute OG
+tags in the build; Workers Builds sets the same value as a build variable.
+(Drop it and the deploy still works, but the head ships without those tags.)
 
 ### CI setup (Workers Builds)
 
@@ -146,8 +164,12 @@ deploy.
    | Variable               | Value                                         |
    | ---------------------- | --------------------------------------------- |
    | `VITE_GOATCOUNTER_URL` | `https://palindromaker.goatcounter.com/count` |
-   | `VITE_SITE_URL`        | The public production origin, for OG tags     |
+   | `VITE_SITE_URL`        | `https://palindromaker.acaua.dev`             |
    | `NODE_VERSION`         | `24`                                          |
+
+`VITE_SITE_URL` feeds the canonical link and the absolute OG tags; it does not
+change share links, which stay relative to the host the editor is open on (a
+preview shares a preview URL).
 
 Build and deploy commands are read from `wrangler.jsonc`, so no other
 configuration is needed.

@@ -6,22 +6,25 @@ import { defineConfig, lazyPlugins, loadEnv } from "vite-plus";
 import { configDefaults } from "vite-plus";
 
 // The app is a static SPA whose canonical origin is only known at build
-// time, so the absolute og:url / og:image tags are injected when the site
-// URL is configured and removed entirely otherwise (a literal
-// %VITE_SITE_URL% in a deployed head would be worse than no tag).
-const socialImage = (siteUrl: string | undefined) => ({
-  name: "social-image",
+// time, so the absolute canonical link and og:url / og:image tags are
+// injected when the site URL is configured and removed entirely otherwise (a
+// literal %VITE_SITE_URL% in a deployed head would be worse than no tag).
+const siteMetadata = (siteUrl: string | undefined) => ({
+  name: "site-metadata",
   transformIndexHtml(html: string) {
-    if (!siteUrl) return html.replace(/\s*<!-- social-image -->/, "");
+    if (!siteUrl) return html.replace(/\s*<!-- site-metadata -->/, "");
     const safe = siteUrl.replace(/["<>]/g, "");
     const tags = [
+      // the shell's canonical is the root; /explore, /about and /p share the
+      // same document and are not separate server-rendered pages
+      `<link rel="canonical" href="${safe}/" />`,
       `<meta property="og:url" content="${safe}/" />`,
       `<meta property="og:image" content="${safe}/og.png" />`,
       `<meta property="og:image:width" content="1200" />`,
       `<meta property="og:image:height" content="630" />`,
       `<meta name="twitter:image" content="${safe}/og.png" />`,
     ].join("\n    ");
-    return html.replace("<!-- social-image -->", tags);
+    return html.replace("<!-- site-metadata -->", tags);
   },
 });
 
@@ -255,7 +258,7 @@ export default defineConfig(({ mode }) => {
       "*.{js,mjs,cjs,jsx,ts,tsx,css,md}": "vp fmt --write",
       "src/**/*.{ts,tsx}": ["vp lint --fix", "vitest related --run"],
     },
-    plugins: lazyPlugins(() => [tailwindcss(), react(), socialImage(siteUrl)]),
+    plugins: lazyPlugins(() => [tailwindcss(), react(), siteMetadata(siteUrl)]),
     resolve: {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
