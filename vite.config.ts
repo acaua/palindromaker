@@ -28,8 +28,16 @@ const siteMetadata = (siteUrl: string | undefined) => ({
   },
 });
 
+// The custom domain is the site's identity, so a production build always
+// carries the canonical/OG tags even when Workers Builds has no override set.
+// VITE_SITE_URL still wins for a staging origin or a one-off build.
+const PRODUCTION_SITE_URL = "https://palindromaker.acaua.dev";
+
 export default defineConfig(({ mode }) => {
-  const siteUrl = loadEnv(mode, process.cwd(), "").VITE_SITE_URL?.trim().replace(/\/+$/, "");
+  const configuredSiteUrl = loadEnv(mode, process.cwd(), "")
+    .VITE_SITE_URL?.trim()
+    .replace(/\/+$/, "");
+  const siteUrl = configuredSiteUrl || (mode === "production" ? PRODUCTION_SITE_URL : undefined);
 
   return {
     fmt: {},

@@ -110,9 +110,11 @@ VITE_GOATCOUNTER_URL=https://yourcode.goatcounter.com/count
 node scripts/og-image.mjs
 ```
 
-Set `VITE_SITE_URL` (also in `.env.local.example`) to the public origin so the
-build emits an absolute `<link rel="canonical">` and `og:url` / `og:image`
-tags; without it those tags are omitted instead of shipping a broken URL. The
+Set `VITE_SITE_URL` (also in `.env.local.example`) to override the public
+origin; production builds default to `https://palindromaker.acaua.dev` and emit
+an absolute `<link rel="canonical">` plus `og:url` / `og:image` tags. Set the
+variable only for a different origin (a staging deploy); a non-production
+build without it omits the tags rather than shipping a broken URL. The
 canonical is the site root: the app is one static shell, and `/explore`,
 `/about` and `/p` are not separate server-rendered documents. Per-link
 previews are not possible by design: a shared palindrome lives in the URL
@@ -146,14 +148,14 @@ stale-while-revalidate for a day) via a `_headers` file shipped from
 ### Manual deploy
 
 ```bash
-VITE_SITE_URL=https://palindromaker.acaua.dev pnpm deploy
+pnpm deploy
 ```
 
 Runs `pnpm check` (format, lint, type-check, unit tests), builds (`build.command`
 in `wrangler.jsonc`), and uploads `dist/` — a failing check or test blocks the
-deploy. The inline `VITE_SITE_URL` is what puts the canonical and absolute OG
-tags in the build; Workers Builds sets the same value as a build variable.
-(Drop it and the deploy still works, but the head ships without those tags.)
+deploy. A production build defaults to `https://palindromaker.acaua.dev` for
+the canonical and OG tags; prefix `VITE_SITE_URL=…` only to build for a
+different origin.
 
 ### CI setup (Workers Builds)
 
@@ -161,15 +163,15 @@ tags in the build; Workers Builds sets the same value as a build variable.
    repository** → select `acaua/palindromaker`
 2. Add these **build variables** in the Worker's build settings:
 
-   | Variable               | Value                                         |
-   | ---------------------- | --------------------------------------------- |
-   | `VITE_GOATCOUNTER_URL` | `https://palindromaker.goatcounter.com/count` |
-   | `VITE_SITE_URL`        | `https://palindromaker.acaua.dev`             |
-   | `NODE_VERSION`         | `24`                                          |
+   | Variable               | Value                                                       |
+   | ---------------------- | ----------------------------------------------------------- |
+   | `VITE_GOATCOUNTER_URL` | `https://palindromaker.goatcounter.com/count`               |
+   | `VITE_SITE_URL`        | Optional override; production defaults to the custom domain |
+   | `NODE_VERSION`         | `24`                                                        |
 
-`VITE_SITE_URL` feeds the canonical link and the absolute OG tags; it does not
-change share links, which stay relative to the host the editor is open on (a
-preview shares a preview URL).
+`VITE_SITE_URL` overrides the canonical origin and the absolute OG tags; it
+does not change share links, which stay relative to the host the editor is
+open on (a preview shares a preview URL).
 
 Build and deploy commands are read from `wrangler.jsonc`, so no other
 configuration is needed.
