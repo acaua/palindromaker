@@ -121,6 +121,8 @@ export const it: Table = {
   "account.nextError": "Impossibile caricare i post più vecchi.",
   "account.loadOlder": "Carica post più vecchi",
   "account.loadingMore": "Caricamento…",
+  "account.stats": "Palindromi caricati: {count}",
+  "account.longest": "Il più lungo:",
   "post.checkTitle": "Controlla un post di Bluesky",
   "post.checkHint": "Incolla il link di un post per vedere il palindromo che contiene.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",

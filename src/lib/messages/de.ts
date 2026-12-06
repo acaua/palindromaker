@@ -122,6 +122,8 @@ export const de: Table = {
   "account.nextError": "Ältere Beiträge konnten nicht geladen werden.",
   "account.loadOlder": "Ältere Beiträge laden",
   "account.loadingMore": "Wird geladen…",
+  "account.stats": "Geladene Palindrome: {count}",
+  "account.longest": "Längstes:",
   "post.checkTitle": "Einen Bluesky-Beitrag prüfen",
   "post.checkHint": "Füge einen Beitragslink ein, um das Palindrom darin zu sehen.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",

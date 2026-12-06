@@ -121,6 +121,8 @@ export const es: Table = {
   "account.nextError": "No se pudieron cargar publicaciones anteriores.",
   "account.loadOlder": "Cargar publicaciones anteriores",
   "account.loadingMore": "Cargando…",
+  "account.stats": "Palíndromos cargados: {count}",
+  "account.longest": "El más largo:",
   "post.checkTitle": "Comprobar una publicación de Bluesky",
   "post.checkHint": "Pega el enlace de una publicación para ver el palíndromo que contiene.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",

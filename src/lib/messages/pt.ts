@@ -118,6 +118,8 @@ export const pt: Table = {
   "account.nextError": "Não foi possível carregar publicações mais antigas.",
   "account.loadOlder": "Carregar publicações mais antigas",
   "account.loadingMore": "Carregando…",
+  "account.stats": "Palíndromos carregados: {count}",
+  "account.longest": "Mais longo:",
   "post.checkTitle": "Verificar uma publicação do Bluesky",
   "post.checkHint": "Cole o link de uma publicação para ver o palíndromo dentro dela.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",

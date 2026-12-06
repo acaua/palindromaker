@@ -116,6 +116,8 @@ export const en = {
   "account.nextError": "Couldn't load older posts.",
   "account.loadOlder": "Load older posts",
   "account.loadingMore": "Loading…",
+  "account.stats": "Palindromes loaded: {count}",
+  "account.longest": "Longest:",
   "post.checkTitle": "Check a Bluesky post",
   "post.checkHint": "Paste a post link to see the palindrome inside it.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",

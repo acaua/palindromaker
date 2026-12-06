@@ -34,8 +34,36 @@ describe("AccountExplore", () => {
     expect(
       await screen.findByRole("heading", { name: /Palindromes by @alice\.bsky\.social/ }),
     ).not.toBeNull();
-    expect(await screen.findAllByText("A man, a plan, a canal: Panama")).toHaveLength(2);
+    // the card shows it twice (palindrome box + original text) and the
+    // stat line repeats the longest one above the list
+    expect(await screen.findAllByText("A man, a plan, a canal: Panama")).toHaveLength(3);
     expect(await screen.findByText(/Original post/)).not.toBeNull();
+  });
+
+  test("summarises the loaded palindromes", async () => {
+    mockedFeed.mockReturnValue({
+      status: "ready",
+      failure: null,
+      items: [
+        makeItem({ uri: `at://${BSKY_DID}/app.bsky.feed.post/1`, text: "Level" }, "accountExplore"),
+        makeItem(
+          { uri: `at://${BSKY_DID}/app.bsky.feed.post/2`, text: "A man, a plan, a canal: Panama" },
+          "accountExplore",
+        ),
+      ],
+      hasMore: false,
+      isLoadingMore: false,
+      nextPageFailure: null,
+      allLoadedPostsRestricted: false,
+      loadMore: vi.fn(),
+      retry: vi.fn(),
+    });
+    renderAtExplore(<AccountExplore input="alice.bsky.social" />);
+
+    expect(await screen.findByText("Palindromes loaded: 2")).not.toBeNull();
+    expect(screen.getByText("Longest:").closest("p")?.textContent).toContain(
+      "A man, a plan, a canal: Panama",
+    );
   });
 
   test("loads older posts only from the explicit button", async () => {

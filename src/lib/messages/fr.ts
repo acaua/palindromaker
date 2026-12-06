@@ -122,6 +122,8 @@ export const fr: Table = {
   "account.nextError": "Impossible de charger les publications plus anciennes.",
   "account.loadOlder": "Charger les publications plus anciennes",
   "account.loadingMore": "Chargement…",
+  "account.stats": "Palindromes chargés : {count}",
+  "account.longest": "Le plus long :",
   "post.checkTitle": "Vérifier une publication Bluesky",
   "post.checkHint": "Collez le lien d’une publication pour voir le palindrome qu’elle contient.",
   "post.checkPlaceholder": "https://bsky.app/profile/…/post/…",
