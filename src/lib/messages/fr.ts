@@ -92,6 +92,8 @@ export const fr: Table = {
     "Ce lien ne mène à aucun palindrome. Demandez-en un nouveau, ou écrivez le vôtre.",
   "reader.back": "Écrivez votre propre palindrome",
   "nav.explore": "Explorer",
+  "daily.title": "Palindrome du jour",
+  "daily.open": "Ouvrir la publication",
   "explore.title": "Palindromes sur Bluesky",
   "explore.hint": "Publications publiques taguées avec les hashtags de palindrome.",
   "explore.sortTop": "Populaires",

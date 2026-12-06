@@ -87,6 +87,8 @@ export const en = {
     "This link doesn’t point to a palindrome. Ask for a new one, or start your own.",
   "reader.back": "Make your own palindrome",
   "nav.explore": "Explore",
+  "daily.title": "Palindrome of the day",
+  "daily.open": "Open post",
   "explore.title": "Palindromes on Bluesky",
   "explore.hint": "Public posts tagged with palindrome hashtags.",
   "explore.sortTop": "Top",

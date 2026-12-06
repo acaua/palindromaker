@@ -90,6 +90,8 @@ export const es: Table = {
   "reader.empty.body": "Este enlace no apunta a un palíndromo. Pide uno nuevo, o empieza el tuyo.",
   "reader.back": "Crea tu propio palíndromo",
   "nav.explore": "Explorar",
+  "daily.title": "Palíndromo del día",
+  "daily.open": "Abrir publicación",
   "explore.title": "Palíndromos en Bluesky",
   "explore.hint": "Publicaciones públicas etiquetadas con las hashtags de palíndromo.",
   "explore.sortTop": "Populares",

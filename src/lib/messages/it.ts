@@ -92,6 +92,8 @@ export const it: Table = {
     "Questo link non porta a nessun palindromo. Chiedine uno nuovo, o scrivi il tuo.",
   "reader.back": "Scrivi il tuo palindromo",
   "nav.explore": "Esplora",
+  "daily.title": "Palindromo del giorno",
+  "daily.open": "Apri il post",
   "explore.title": "Palindromi su Bluesky",
   "explore.hint": "Post pubblici con gli hashtag dei palindromi.",
   "explore.sortTop": "Popolari",
