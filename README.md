@@ -110,7 +110,8 @@ as a static-asset Worker, with builds triggered by pushes to GitHub:
 - Any other branch gets a preview URL
 
 GitHub Actions CI (`.github/workflows/ci.yml`) runs on every pull request and
-on pushes to `main`: a check job (`vp check` + unit tests on Node 24, via
+on pushes to `main`: a check job (`vp check` + unit tests with coverage on
+Node 24, via
 `voidzero-dev/setup-vp`) followed by a Playwright e2e job. Other branches are
 built by Workers Builds as previews. CI only checks — deploys belong to Workers
 Builds, whose build command (`pnpm check && vp build` in `wrangler.jsonc`) runs

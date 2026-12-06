@@ -5,6 +5,7 @@ import {
   clearBlueskyRateLimits,
   fetchAuthorFeed,
   fetchPost,
+  requestSignal,
   resolveHandle,
   searchQueries,
   searchTaggedPosts,
@@ -763,5 +764,25 @@ describe("searchQueries", () => {
     expect(
       await searchQueries(["#e", "#f"], "top", async () => new Response("", { status: 400 })),
     ).toEqual({ ok: false, reason: "badRequest" });
+  });
+});
+
+describe("requestSignal", () => {
+  test("follows the caller's abort", () => {
+    const caller = new AbortController();
+    const signal = requestSignal(caller.signal, 50);
+
+    expect(signal.aborted).toBe(false);
+    caller.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
+  test("aborts on its own timeout", async () => {
+    const signal = requestSignal(undefined, 5);
+
+    await new Promise<void>((resolve) => {
+      signal.addEventListener("abort", () => resolve(), { once: true });
+    });
+    expect(signal.aborted).toBe(true);
   });
 });

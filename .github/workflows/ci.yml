@@ -28,7 +28,9 @@ jobs:
           run-install: |
             - args: ["--frozen-lockfile"]
       - run: vp check
-      - run: vp test run
+      # the same suite as `vp test run`, but with the coverage floor wired
+      # in vite.config.ts; deploys run `pnpm check` without coverage
+      - run: pnpm test:coverage
 
   e2e:
     name: Playwright e2e

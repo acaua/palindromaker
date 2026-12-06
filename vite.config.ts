@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
   return {
     fmt: {},
     lint: {
-      plugins: ["oxc", "typescript", "unicorn", "react"],
+      plugins: ["oxc", "typescript", "unicorn", "react", "jsx-a11y"],
       jsPlugins: [
         "@eslint-react/eslint-plugin",
         {
@@ -215,6 +215,7 @@ export default defineConfig(({ mode }) => {
         "typescript/prefer-as-const": "error",
         "typescript/prefer-namespace-keyword": "error",
         "typescript/triple-slash-reference": "error",
+        "jsx-a11y/prefer-tag-over-role": "off",
         "vite-plus/prefer-vite-plus-imports": "error",
       },
       overrides: [
@@ -301,13 +302,20 @@ export default defineConfig(({ mode }) => {
         },
       ],
       // `pnpm test:coverage` reports over every source file, tests and the
-      // test-only helpers aside; no threshold is pinned yet, so it stays a
-      // measuring tool rather than a gate
+      // test-only helpers aside. The floor is a few points under the current
+      // numbers; CI runs this script, while the deploy's `pnpm check` stays
+      // with the faster plain test run.
       coverage: {
         provider: "v8",
         include: ["src/**/*.{ts,tsx}"],
         exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/main.tsx"],
         reporter: ["text-summary"],
+        thresholds: {
+          statements: 85,
+          branches: 80,
+          functions: 85,
+          lines: 88,
+        },
       },
     },
   };

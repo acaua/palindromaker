@@ -181,6 +181,20 @@ const networkFailureReason = (): ApiFailureReason => {
   return navigator.onLine === false ? "offline" : "error";
 };
 
+// A stalled read used to leave the surface on "loading" until the browser
+// gave up. Ten seconds is generous for these small requests; the timeout
+// abort is not the caller's abort, so it falls through to the ordinary
+// error/offline mapping instead of being mistaken for a cancelled consumer.
+export const REQUEST_TIMEOUT_MS = 10_000;
+
+export const requestSignal = (
+  signal?: AbortSignal,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): AbortSignal =>
+  signal
+    ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+    : AbortSignal.timeout(timeoutMs);
+
 export const fetchPost = async (
   uri: string,
   fetchImpl: typeof fetch = fetch,
@@ -191,7 +205,7 @@ export const fetchPost = async (
   try {
     const response = await fetchImpl(
       `${BSKY_API}/app.bsky.feed.getPosts?uris=${encodeURIComponent(uri)}`,
-      { signal },
+      { signal: requestSignal(signal) },
     );
     if (!response.ok) return httpFailure(response);
     const body = asRecord(await response.json());
@@ -214,7 +228,7 @@ const requestResolveHandle = async (
   try {
     const response = await fetchImpl(
       `${BSKY_API}/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(normalizedHandle)}`,
-      { signal },
+      { signal: requestSignal(signal) },
     );
     if (!response.ok) return resolveHandleFailure(response);
     const body = asRecord(await response.json());
@@ -271,7 +285,7 @@ const requestAuthorFeed = async (
     if (cursor !== null) params.set("cursor", cursor);
     const response = await fetchImpl(
       `${BSKY_API}/app.bsky.feed.getAuthorFeed?${params.toString()}`,
-      { signal },
+      { signal: requestSignal(signal) },
     );
     if (!response.ok) {
       const result = authorFeedFailure(response);
@@ -321,7 +335,7 @@ export const searchTaggedPosts = async (
   try {
     const response = await fetchImpl(
       `${BSKY_API}/app.bsky.feed.searchPosts?q=${encodeURIComponent(query)}&limit=${SEARCH_LIMIT}&sort=${sort}`,
-      { signal },
+      { signal: requestSignal(signal) },
     );
     if (!response.ok) {
       const result = searchFailure(response);
