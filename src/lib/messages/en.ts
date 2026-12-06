@@ -7,13 +7,15 @@ export const en = {
   "nav.menu": "Menu",
   "about.title": "About Palindromaker",
   "about.body1":
-    "Palindromaker is a small editor for crafting palindromes: phrases that read the same backwards and forwards, ignoring spaces, punctuation and accents.",
+    "Palindromaker is a palindrome editor: phrases that read the same forward and backward. Spaces, punctuation, accents and capitals don’t count; only letters do.",
   "about.body2":
-    "As you type, the editor colors the mirror: letters that agree glow blue around the center, and the stretch that still breaks the symmetry is marked in red. With mirror editing on, every letter you write is echoed at its symmetric position, so symmetry is never more than one keystroke away.",
+    "As you type, the editor colors the mirror: the center glows blue, the letter that mirrors your cursor is purple, and the stretch that still breaks the symmetry turns red. Turn on mirror editing and every letter you type also lands at its mirror spot, so a palindrome stays a palindrome while you write it.",
   "about.body3":
-    "The word finder searches dictionaries in six languages and inserts words straight into the mirror. Everything stays in your browser — nothing is sent anywhere.",
+    "The word finder searches its dictionaries; with mirror editing on, clicking a word puts it in at the cursor and mirrors it. Your text and settings stay in your browser — nothing you write leaves it.",
   "about.body4":
-    "New: open a Bluesky post link to see the original post and just the palindrome inside it, browse public posts tagged with palindrome hashtags on the Explore page, or post your own finished palindrome to Bluesky. Those actions contact Bluesky only when you use them; the editor itself sends nothing anywhere.",
+    "When you’re done, use Share to copy a link or make an image of it. Paste a Bluesky post link and you’ll see the original post and, inside it, just the palindrome. Explore lists public posts tagged with palindrome hashtags, and you can take your finished palindrome over to Bluesky to post. None of that talks to Bluesky unless you use those features.",
+  "about.sample": "For example, open this one in the reader:",
+  "about.source": "The code on GitHub",
   "editor.ariaLabel": "Palindrome editor",
   "status.startTyping": "Start typing",
   "status.palindrome": "Palindrome",
@@ -27,10 +29,10 @@ export const en = {
   "finder.retry": "retry",
   "finder.noMatches": "No matches",
   "finder.idle": "Type to search…",
-  "finder.hintMirrored": "Click a word to insert it at the caret, and its mirror opposite.",
+  "finder.hintMirrored": "Click a word to insert it at the cursor, and its mirror opposite.",
   "finder.hintPaused":
-    "Click a word to insert it at the caret. Mirroring resumes once the text reads the same both ways.",
-  "finder.hintCaret": "Click a word to insert it at the caret.",
+    "Click a word to insert it at the cursor. Mirroring resumes once the text reads the same both ways.",
+  "finder.hintCaret": "Click a word to insert it at the cursor.",
   "finder.searchSr": "Search words",
   "finder.searchAria": "search words",
   "finder.searchPlaceholder": "Search words…",
@@ -48,7 +50,7 @@ export const en = {
   "legend.editorAria": "editor legend",
   "legend.center": "center of the palindrome",
   "legend.breaks": "breaks the palindrome",
-  "legend.caretMirror": "mirror of your caret",
+  "legend.caretMirror": "mirror of your cursor",
   "legend.pair": "mirror is also a word",
   "legend.palindromeWord": "palindrome word",
   "mirror.editing": "Mirror editing",
