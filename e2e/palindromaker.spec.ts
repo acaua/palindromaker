@@ -53,7 +53,7 @@ test("shows a legend explaining the highlights", async ({ page }) => {
   for (const label of [
     "center of the palindrome",
     "breaks the palindrome",
-    "mirror of your caret",
+    "mirror of your cursor",
   ]) {
     await expect(editorLegend).toContainText(label);
   }

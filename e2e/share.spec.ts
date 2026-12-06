@@ -10,6 +10,16 @@ test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const shareButton = (page: Page) => page.getByRole("button", { name: "Share" });
 
+// open the share disclosure and the image dialog it fronts; the dialog chunk
+// is lazy, so the first click also loads it
+const openImageDialog = async (page: Page) => {
+  await shareButton(page).click();
+  await page.getByRole("button", { name: "Share as image" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return dialog;
+};
+
 // the status line is plain text (role + color class), scoped apart from
 // the legend swatches that share the color
 const greenStatus = (page: Page) => page.locator('span[role="status"].text-green-700');
@@ -61,6 +71,74 @@ test("share is disabled for the empty editor despite its vacuous palindrome", as
   await clearEditor(page);
 
   await expect(shareButton(page)).toBeDisabled();
+});
+
+test("share as image opens a card and downloads it", async ({ page }) => {
+  await page.goto("/");
+  const dialog = await openImageDialog(page);
+  const canvas = dialog.locator("canvas");
+
+  await expect(canvas).toHaveAttribute("width", "1080");
+  await expect(canvas).toHaveAttribute("height", "1350");
+  // the card was actually painted (text and, for the sample, a QR)
+  const painted = await canvas.evaluate((element) => {
+    const node = element as HTMLCanvasElement;
+    const context = node.getContext("2d");
+    if (!context) return false;
+    const { data } = context.getImageData(0, 0, node.width, node.height);
+    let dark = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index] < 40 && data[index + 1] < 40 && data[index + 2] < 40) dark += 1;
+    }
+    return dark > 500;
+  });
+  expect(painted).toBe(true);
+
+  await dialog.getByLabel("Landscape (16:9)").check();
+  await expect(canvas).toHaveAttribute("width", "1200");
+  await expect(canvas).toHaveAttribute("height", "630");
+
+  const downloadPromise = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download PNG" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("palindromaker.png");
+
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(shareButton(page)).toBeFocused();
+});
+
+test("copy image reports a completed write", async ({ page }) => {
+  await page.goto("/");
+  const dialog = await openImageDialog(page);
+
+  await dialog.getByRole("button", { name: "Copy image" }).click();
+
+  // the label only flips after the clipboard write resolves
+  await expect(dialog.getByRole("button", { name: "Image copied!" })).toBeVisible();
+});
+
+test("Escape closes the image dialog and returns focus to Share", async ({ page }) => {
+  await page.goto("/");
+  const dialog = await openImageDialog(page);
+
+  await page.keyboard.press("Escape");
+
+  await expect(dialog).toBeHidden();
+  await expect(shareButton(page)).toBeFocused();
+});
+
+test("clicking the backdrop closes the image dialog", async ({ page }) => {
+  await page.goto("/");
+  const dialog = await openImageDialog(page);
+
+  await page.mouse.click(8, 8);
+
+  await expect(dialog).toBeHidden();
+  await expect(shareButton(page)).toBeFocused();
 });
 
 test("the shared link opens the protective reader", async ({ page }) => {
