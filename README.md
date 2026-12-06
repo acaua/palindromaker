@@ -69,14 +69,20 @@ français, or italiano. Dictionaries are bundled as plain-text files in
 finder interaction when the browser asks sites to save data. Switching language
 drops the previous dictionary; only the active one stays in memory.
 
-| Language       | File        | Source                                                                               | Words | License         |
-| -------------- | ----------- | ------------------------------------------------------------------------------------ | ----- | --------------- |
-| português (BR) | `pt-br.txt` | [IME USP `br-utf8.txt`](https://www.ime.usp.br/~pf/dicios/)                          | ~262k | GPL (br.ispell) |
-| english        | `en.txt`    | [`an-array-of-english-words`](https://github.com/words/an-array-of-english-words)    | ~275k | MIT             |
-| español        | `es.txt`    | [`an-array-of-spanish-words`](https://github.com/words/an-array-of-spanish-words)    | ~637k | MIT             |
-| deutsch        | `de.txt`    | [`an-array-of-german-words`](https://github.com/hexapode/an-array-of-german-words)   | ~117k | MIT             |
-| français       | `fr.txt`    | [`an-array-of-french-words`](https://github.com/words/an-array-of-french-words)      | ~337k | MIT             |
-| italiano       | `it.txt`    | [`an-array-of-italian-words`](https://github.com/hexapode/an-array-of-italian-words) | ~124k | MIT             |
+| Language       | File        | Source                                                                               | Words | License             |
+| -------------- | ----------- | ------------------------------------------------------------------------------------ | ----- | ------------------- |
+| português (BR) | `pt-br.txt` | [IME USP `br-utf8.txt`](https://www.ime.usp.br/~pf/dicios/)                          | ~262k | GPL-2.0 (br.ispell) |
+| english        | `en.txt`    | [`an-array-of-english-words`](https://github.com/words/an-array-of-english-words)    | ~275k | MIT                 |
+| español        | `es.txt`    | [`an-array-of-spanish-words`](https://github.com/words/an-array-of-spanish-words)    | ~637k | MIT                 |
+| deutsch        | `de.txt`    | [`an-array-of-german-words`](https://github.com/hexapode/an-array-of-german-words)   | ~117k | MIT                 |
+| français       | `fr.txt`    | [`an-array-of-french-words`](https://github.com/words/an-array-of-french-words)      | ~337k | MIT                 |
+| italiano       | `it.txt`    | [`an-array-of-italian-words`](https://github.com/hexapode/an-array-of-italian-words) | ~124k | MIT                 |
+
+The word lists keep their own licenses; the app code does not have a license
+file yet, so all rights are reserved by default. The pt-BR list is GPL-2.0
+(br.ispell), which constrains the app license if the data ships with it — see
+[ADR-0007](docs/adr/0007-pt-br-dictionary-licensing.md) for the alternatives
+checked and the interim decision.
 
 ## Analytics
 
@@ -140,6 +146,7 @@ deploy.
    | Variable               | Value                                         |
    | ---------------------- | --------------------------------------------- |
    | `VITE_GOATCOUNTER_URL` | `https://palindromaker.goatcounter.com/count` |
+   | `VITE_SITE_URL`        | The public production origin, for OG tags     |
    | `NODE_VERSION`         | `24`                                          |
 
 Build and deploy commands are read from `wrangler.jsonc`, so no other
