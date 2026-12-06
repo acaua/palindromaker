@@ -112,6 +112,10 @@ _Avoid_: flagged post, NSFW post
 **Palindrome tag**:
 A hashtag the Explore page searches in the current UI language, each expanded to its accent-stripped spelling because Bluesky's search treats the two as distinct.
 
+**Daily palindrome**:
+The date-seeded pick of one Palindrome from the current language's hashtag search, shown above the Explore list. Stable for the reader's local day: the page remembers the chosen post and reuses it while it is still among the results.
+_Avoid_: featured post, post of the day
+
 **Post view**:
 How the app presents one post: whether it is restricted, the palindrome it contains (absent when restricted or when there is none), and its text split into plain and annotated spans. The card and the reader share it.
 

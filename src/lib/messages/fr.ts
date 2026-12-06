@@ -95,10 +95,17 @@ export const fr: Table = {
   "daily.title": "Palindrome du jour",
   "daily.open": "Ouvrir la publication",
   "explore.title": "Palindromes sur Bluesky",
-  "explore.hint": "Publications publiques taguées avec les hashtags de palindrome.",
+  "explore.hint":
+    "Palindromes trouvés dans des publications publiques taguées avec les hashtags de palindrome.",
   "explore.sortTop": "Populaires",
   "explore.sortRecent": "Récentes",
   "explore.sort": "Trier les publications",
+  "explore.filter": "Filtrer les publications",
+  "explore.filterAll": "Toutes",
+  "explore.filterPalindrome": "Avec un palindrome",
+  "explore.contents": "Publications avec un palindrome : {palindromes} sur {total}",
+  "explore.noPalindromes": "Aucune publication avec un palindrome dans ce lot.",
+  "explore.showAll": "Afficher toutes les publications",
   "explore.loading": "Chargement des publications…",
   "explore.empty":
     "Aucune publication trouvée pour l’instant. Essayez une autre langue ou revenez plus tard.",
