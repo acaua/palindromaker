@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router";
+import {
+  ArrowPathRoundedSquareIcon,
+  ChatBubbleLeftIcon,
+  HeartIcon,
+} from "@heroicons/react/24/solid";
 
 import { useI18n } from "@/hooks/use-i18n";
+import { formatCount } from "@/lib/i18n";
 import { postHash } from "@/lib/bluesky-post";
 import type { SurfacePost } from "@/lib/bluesky-surface";
 import { formatRelativeTime } from "@/lib/relative-time";
@@ -18,6 +24,27 @@ export default function BlueskyPostCard({
   const { lang, t } = useI18n();
   const relative = formatRelativeTime(post.createdAt, lang);
   const actionLabel = view.palindrome ? t("post.viewPalindromeCard") : t("post.viewCard");
+  const engagement = [
+    {
+      key: "likes",
+      label: t("post.likes"),
+      value: post.likeCount,
+      icon: <HeartIcon aria-hidden="true" className="h-3.5 w-3.5" />,
+    },
+    {
+      key: "reposts",
+      label: t("post.reposts"),
+      value: post.repostCount,
+      icon: <ArrowPathRoundedSquareIcon aria-hidden="true" className="h-3.5 w-3.5" />,
+    },
+    {
+      key: "replies",
+      label: t("post.replies"),
+      value: post.replyCount,
+      icon: <ChatBubbleLeftIcon aria-hidden="true" className="h-3.5 w-3.5" />,
+    },
+  ] as const;
+  const hasEngagement = engagement.some(({ value }) => value > 0);
 
   return (
     <li className="flex flex-col rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06),0_10px_30px_-20px_rgba(0,0,0,0.18)]">
@@ -67,6 +94,19 @@ export default function BlueskyPostCard({
           <time dateTime={post.createdAt} className="block text-xs text-gray-500">
             {relative}
           </time>
+        )}
+        {hasEngagement && (
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+            {engagement.map(({ key, label, value, icon }) =>
+              value > 0 ? (
+                <span key={key} className="inline-flex items-center gap-1">
+                  {icon}
+                  <span className="sr-only">{label}: </span>
+                  {formatCount(lang, value)}
+                </span>
+              ) : null,
+            )}
+          </p>
         )}
         <Link
           to="/p"

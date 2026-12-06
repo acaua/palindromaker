@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { LinkIcon } from "@heroicons/react/24/solid";
 
 import BlueskyEmbed from "@/components/bluesky-embed";
@@ -11,6 +12,7 @@ import { useBlueskyPost } from "@/hooks/use-bluesky-post";
 import { surfaceView } from "@/lib/bluesky-surface";
 import { postPageUrl } from "@/lib/bluesky-post";
 import type { PostRef } from "@/lib/bluesky-post";
+import { interpolate } from "@/lib/i18n";
 
 // The post view is one 600px column: the official embed is designed for
 // that width, and the hint, reader and links all align to it. No vertical
@@ -112,6 +114,13 @@ export default function PostReader({
         icon={<LinkIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
         getText={() => location.href}
       />
+      <Link
+        to="/explore"
+        search={{ account: post.author.did }}
+        className="inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11"
+      >
+        {interpolate(t("post.moreByAuthor"), { handle: post.author.handle })}
+      </Link>
       {pageUrl && (
         <a
           href={pageUrl}
