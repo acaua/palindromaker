@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createRootRoute, createRoute, Outlet } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactElement } from "react";
@@ -6,16 +6,19 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 
 import PostReader from "@/components/post-reader";
 import { useBlueskyPost } from "@/hooks/use-bluesky-post";
+import { useBlueskyThread } from "@/hooks/use-bluesky-thread";
 import type { PostRef } from "@/lib/bluesky-post";
 import { validateExploreSearch } from "@/lib/explore-search";
 import { BSKY_DID, makePost } from "@/test/bluesky-post";
 import { renderWithRouter } from "@/test/render-with-router";
 
 vi.mock("@/hooks/use-bluesky-post", () => ({ useBlueskyPost: vi.fn() }));
+vi.mock("@/hooks/use-bluesky-thread", () => ({ useBlueskyThread: vi.fn() }));
 // the real embed mounts an iframe, which happy-dom would try to load
 vi.mock("@/components/bluesky-embed", () => ({ default: () => <div data-testid="embed" /> }));
 
 const mockedUseBlueskyPost = vi.mocked(useBlueskyPost);
+const mockedUseBlueskyThread = vi.mocked(useBlueskyThread);
 
 const ref: PostRef = { kind: "uri", uri: `at://${BSKY_DID}/app.bsky.feed.post/1` };
 const otherRef: PostRef = { kind: "uri", uri: `at://${BSKY_DID}/app.bsky.feed.post/2` };
@@ -25,6 +28,12 @@ const retry = () => {};
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
+  mockedUseBlueskyThread.mockReturnValue({
+    status: "idle",
+    page: null,
+    failure: null,
+    retry: () => {},
+  });
 });
 
 // Reader renders a TanStack Link, so the unit needs a router context
@@ -47,6 +56,44 @@ async function renderRouted(ui: ReactElement) {
   });
   await Promise.resolve();
   return view;
+}
+
+// a controllable IntersectionObserver: the immediate stub in the DOM setup
+// makes every target visible at once, which cannot show whether a later
+// render started a new gate or inherited the old one
+class ManualIntersectionObserver implements IntersectionObserver {
+  static instances: ManualIntersectionObserver[] = [];
+  readonly root: Element | Document | null = null;
+  readonly rootMargin: string = "0px";
+  readonly scrollMargin: string = "0px";
+  readonly thresholds: ReadonlyArray<number> = [];
+  private readonly callback: IntersectionObserverCallback;
+  private target: Element | null = null;
+
+  constructor(callback: IntersectionObserverCallback) {
+    this.callback = callback;
+    ManualIntersectionObserver.instances.push(this);
+  }
+
+  observe(target: Element): void {
+    this.target = target;
+  }
+
+  unobserve(): void {}
+
+  disconnect(): void {}
+
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+
+  fire(): void {
+    if (!this.target) return;
+    this.callback(
+      [{ isIntersecting: true, target: this.target } as unknown as IntersectionObserverEntry],
+      this,
+    );
+  }
 }
 
 // the post that arrives mid-mount: one click re-renders PostReader the way
@@ -116,6 +163,41 @@ describe("PostReader", () => {
     expect(screen.getByRole("link", { name: "More by @a.bsky.social" })).not.toBeNull();
   });
 
+  test("a post with no palindrome still shows the palindromes in its replies", async () => {
+    mockedUseBlueskyPost.mockReturnValue({
+      status: "ready",
+      post: makePost({ text: "spoon", replyCount: 2 }),
+      failure: null,
+      retry,
+    });
+    mockedUseBlueskyThread.mockReturnValue({
+      status: "ready",
+      page: { replies: [makePost({ text: "Level" })], truncated: false },
+      failure: null,
+      retry,
+    });
+    await renderRouted(<PostReader input={ref} />);
+
+    expect(await screen.findByText("No palindrome found in this post.")).not.toBeNull();
+    const section = await screen.findByRole("region", {
+      name: "Longest palindromes in the replies",
+    });
+    expect(section.textContent).toContain("Level");
+  });
+
+  test("a restricted post withholds its replies too", async () => {
+    mockedUseBlueskyPost.mockReturnValue({
+      status: "ready",
+      post: makePost({ labels: ["porn"], replyCount: 2 }),
+      failure: null,
+      retry,
+    });
+    await renderRouted(<PostReader input={ref} />);
+
+    expect(await screen.findByText(/logged-out viewers/)).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Longest palindromes in the replies" })).toBeNull();
+  });
+
   test("loading, notFound and error each read their own message", async () => {
     mockedUseBlueskyPost.mockReturnValue({ status: "loading", post: null, failure: null, retry });
     await renderRouted(<PostReader input={ref} />);
@@ -161,6 +243,42 @@ describe("PostReader", () => {
     });
     await renderRouted(<PostReader input={ref} />);
     expect(await screen.findByText("You’re offline. Reconnect to load the post.")).not.toBeNull();
+  });
+
+  test("a cached post opens with its in-view gate reset", async () => {
+    vi.stubGlobal("IntersectionObserver", ManualIntersectionObserver);
+    ManualIntersectionObserver.instances = [];
+    const first = makePost({ text: "Level", replyCount: 2 });
+    const second = makePost({
+      uri: `at://${BSKY_DID}/app.bsky.feed.post/2`,
+      text: "Noon",
+      replyCount: 2,
+    });
+    mockedUseBlueskyPost.mockImplementation((input) => ({
+      status: "ready",
+      post: input?.kind === "uri" && input.uri === second.uri ? second : first,
+      failure: null,
+      retry,
+    }));
+    mockedUseBlueskyThread.mockReturnValue({
+      status: "ready",
+      page: { replies: [makePost({ text: "Kayak" })], truncated: false },
+      failure: null,
+      retry,
+    });
+
+    await renderRouted(<ArrivingPost />);
+    await screen.findByText("Copy text");
+    // the first post's section has not been seen yet, so it has not asked
+    expect(mockedUseBlueskyThread).toHaveBeenCalledWith(first.uri, false);
+
+    act(() => ManualIntersectionObserver.instances.at(-1)?.fire());
+    await waitFor(() => expect(mockedUseBlueskyThread).toHaveBeenLastCalledWith(first.uri, true));
+
+    // a cached post renders without unmounting the reader; the new section
+    // must start gated again instead of inheriting "in view"
+    fireEvent.click(screen.getByRole("button", { name: "arrive" }));
+    await waitFor(() => expect(mockedUseBlueskyThread).toHaveBeenLastCalledWith(second.uri, false));
   });
 
   test("a fresh mount with a ready post leaves the heading alone", async () => {

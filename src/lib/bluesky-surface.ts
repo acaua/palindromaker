@@ -9,7 +9,7 @@ import { isTaggedWith } from "@/lib/bluesky-tags";
 // its inclusion rule) and what each listed post shows (a Post view). The
 // components below this module render a listed post; they never choose a
 // moderation mode. CONTEXT.md: "moderation belongs to the surface".
-export type SurfaceName = "hashtagExplore" | "accountExplore" | "reader";
+export type SurfaceName = "hashtagExplore" | "accountExplore" | "reader" | "thread";
 
 // only these surfaces list posts; the reader opens one post at a time, so a
 // listing rule for it would have no caller
@@ -39,6 +39,7 @@ const MODES: Record<SurfaceName, ModerationMode> = {
   hashtagExplore: "hashtagExplore",
   accountExplore: "accountExplore",
   reader: "loggedOut",
+  thread: "loggedOut",
 };
 
 const LISTING_SURFACES: Record<ListingSurface, SurfaceRule> = {
@@ -51,6 +52,12 @@ const LISTING_SURFACES: Record<ListingSurface, SurfaceRule> = {
   // account-owned posts with a palindrome; adult and profile-wide labels do
   // not suppress the account, but access labels still restrict a record
   accountExplore: {
+    includes: (_post, view) => !view.restricted && view.palindrome !== null,
+  },
+  // the replies of a post the reader opened: the same logged-out moderation
+  // the reply would get when opened on its own, so the section and its reader
+  // cannot disagree about one reply
+  thread: {
     includes: (_post, view) => !view.restricted && view.palindrome !== null,
   },
 };
@@ -67,6 +74,9 @@ export interface SurfaceListing {
   // every post the surface considered was restricted: what account Explore
   // explains when the list comes out empty
   allRestricted: boolean;
+  // how many considered posts were withheld for moderation; a listing that
+  // reports what it hid cannot silently look complete
+  restricted: number;
 }
 
 // the posts a surface lists, each with the view it shows. Extraction and
@@ -89,5 +99,9 @@ export const surfaceListing = (
     if (rule.includes(post, view)) items.push({ post, view });
   }
 
-  return { items, allRestricted: considered > 0 && restricted === considered };
+  return {
+    items,
+    allRestricted: considered > 0 && restricted === considered,
+    restricted,
+  };
 };

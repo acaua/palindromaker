@@ -78,7 +78,10 @@ export const SEARCH_LIMIT = 100;
 
 const asNumber = (value: unknown): number => (typeof value === "number" ? value : 0);
 
-const mapPost = (view: unknown, expected?: { did: string; rkey: string }): BlueskyPost | null => {
+export const mapPost = (
+  view: unknown,
+  expected?: { did: string; rkey: string },
+): BlueskyPost | null => {
   const post = asRecord(view);
   const author = asRecord(post?.author);
   const rec = asRecord(post?.record);
@@ -218,6 +221,115 @@ export const fetchPost = async (
     return { ok: false, reason: networkFailureReason() };
   }
 };
+
+// How many levels of replies the thread view reads. Two covers the direct
+// replies and the "replying to my own palindrome" chains one level deeper;
+// the API has no limit parameter, so the flattening caps are the real guard.
+export const THREAD_DEPTH = 2;
+export const THREAD_NODE_LIMIT = 300;
+// Readable replies are capped above, but a payload can be mostly blocked or
+// deleted nodes: the visit cap is what bounds the walk itself.
+export const THREAD_VISIT_LIMIT = 600;
+
+export interface BlueskyThreadPage {
+  replies: readonly BlueskyPost[];
+  // a flattening cap cut the tree short; the section says so rather than
+  // pretend it read everything
+  truncated: boolean;
+}
+
+const errorCode = async (response: Response): Promise<string | null> => {
+  try {
+    return asString(asRecord(await response.json())?.error) ?? null;
+  } catch {
+    // an empty or non-JSON error body still has to map to a reason
+    return null;
+  }
+};
+
+// The lexicon declares exactly one error for this endpoint: NotFound, for a
+// post that vanished between the reader's first fetch and this one. Big
+// threads are not an error — the AppView silently clamps their depth — so no
+// other 400 gets a special meaning here.
+const threadFailure = async (response: Response): Promise<ApiFailure> => {
+  if (response.status === 403 || response.status === 429) {
+    return { ok: false, reason: "rateLimited" };
+  }
+  if (response.status === 400) {
+    const code = await errorCode(response);
+    return { ok: false, reason: code === "NotFound" ? "notFound" : "badRequest" };
+  }
+  return httpFailure(response);
+};
+
+const requestThreadReplies = async (
+  uri: string,
+  fetchImpl: typeof fetch,
+  signal: AbortSignal,
+): Promise<ApiResult<BlueskyThreadPage>> => {
+  const parsed = parseAtUri(uri);
+  if (!parsed || !isDidAccount(parsed.authority)) return { ok: false, reason: "badRequest" };
+  const key = `thread|${uri}`;
+  const limited = rateLimitFailure(key);
+  if (limited) return limited;
+  try {
+    const params = new URLSearchParams({
+      uri,
+      depth: String(THREAD_DEPTH),
+      parentHeight: "0",
+    });
+    const response = await fetchImpl(
+      `${BSKY_API}/app.bsky.feed.getPostThread?${params.toString()}`,
+      { signal: requestSignal(signal) },
+    );
+    if (!response.ok) {
+      const result = await threadFailure(response);
+      if (result.reason === "rateLimited") return { ...result, retryAt: rememberRateLimit(key) };
+      return result;
+    }
+    const body = asRecord(await response.json());
+    const thread = asRecord(body?.thread);
+    const pending: unknown[] = Array.isArray(thread?.replies) ? [...thread.replies] : [];
+    const replies: BlueskyPost[] = [];
+    const seen = new Set<string>();
+    let truncated = false;
+    // An index cursor, not shift(): a viral thread can queue thousands of
+    // nodes and the array must not be re-indexed for every one of them.
+    for (let cursor = 0; cursor < pending.length; cursor += 1) {
+      if (replies.length >= THREAD_NODE_LIMIT || cursor >= THREAD_VISIT_LIMIT) {
+        truncated = true;
+        break;
+      }
+      const node = asRecord(pending[cursor]);
+      // blocked and not-found replies carry no post: they are not readable,
+      // so they are skipped rather than counted
+      const post = mapPost(node?.post);
+      if (post) {
+        // a repeated node would inflate the counts and repeat its subtree
+        if (seen.has(post.uri)) continue;
+        seen.add(post.uri);
+        replies.push(post);
+      }
+      if (Array.isArray(node?.replies)) pending.push(...node.replies);
+    }
+    return { ok: true, value: { replies, truncated } };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return { ok: false, reason: networkFailureReason() };
+  }
+};
+
+export const fetchThreadReplies = (
+  uri: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<ApiResult<BlueskyThreadPage>> =>
+  sharedRequest(
+    fetchImpl,
+    `thread|${uri}`,
+    (requestSignal) => requestThreadReplies(uri, fetchImpl, requestSignal),
+    signal,
+  );
 
 const requestResolveHandle = async (
   handle: string,

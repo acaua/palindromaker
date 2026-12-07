@@ -7,6 +7,7 @@ import BlueskyEmbed from "@/components/bluesky-embed";
 import CopyButton from "@/components/copy-button";
 import PageHeading from "@/components/page-heading";
 import Reader from "@/components/reader";
+import ThreadPalindromes from "@/components/thread-palindromes";
 import { useI18n } from "@/hooks/use-i18n";
 import { useBlueskyPost } from "@/hooks/use-bluesky-post";
 import { surfaceView } from "@/lib/bluesky-surface";
@@ -144,6 +145,11 @@ export default function PostReader({
       ) : (
         <NoticeBlock text={t("post.noPalindrome")} links={links} />
       )}
+      {/* a restricted post withholds its palindrome, so there is nothing to
+          compare a reply against; the notice above already says why. The key
+          resets the section's in-view gate and expansion per post: a cached
+          post renders without unmounting, and state must not leak across. */}
+      {!restricted && <ThreadPalindromes key={post.uri} post={post} />}
     </div>
   );
 }

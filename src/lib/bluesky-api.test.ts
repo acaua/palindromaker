@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 
 import {
   RATE_LIMIT_SECONDS,
+  THREAD_NODE_LIMIT,
+  THREAD_VISIT_LIMIT,
   clearBlueskyRateLimits,
   fetchAuthorFeed,
   fetchPost,
+  fetchThreadReplies,
   requestSignal,
   resolveHandle,
   searchQueries,
@@ -305,6 +308,118 @@ describe("fetchAuthorFeed", () => {
     await expect(
       fetchAuthorFeed(OTHER_DID, null, async () => new Response("", { status: 429 })),
     ).resolves.toEqual(expect.objectContaining({ ok: false, reason: "rateLimited" }));
+  });
+});
+
+describe("fetchThreadReplies", () => {
+  test("flattens the reply tree, skips unreadable nodes, and asks for two levels", async () => {
+    let requestUrl = "";
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      requestUrl =
+        typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      return jsonResponse({
+        thread: {
+          $type: "app.bsky.feed.defs#threadViewPost",
+          post: postView(),
+          replies: [
+            { $type: "app.bsky.feed.defs#threadViewPost", post: postView({ uri: uri("r1") }) },
+            { $type: "app.bsky.feed.defs#notFoundPost", uri: uri("gone"), notFound: true },
+            {
+              $type: "app.bsky.feed.defs#threadViewPost",
+              post: postView({ uri: uri("r2") }),
+              replies: [
+                { $type: "app.bsky.feed.defs#threadViewPost", post: postView({ uri: uri("r3") }) },
+                { $type: "app.bsky.feed.defs#blockedPost", uri: uri("blocked"), blocked: true },
+              ],
+            },
+          ],
+        },
+      });
+    });
+
+    await expect(fetchThreadReplies(URI, fetchImpl)).resolves.toEqual({
+      ok: true,
+      value: {
+        replies: ["r1", "r2", "r3"].map((rkey) => expect.objectContaining({ uri: uri(rkey) })),
+        truncated: false,
+      },
+    });
+    const request = new URL(requestUrl);
+    expect(request.searchParams.get("uri")).toBe(URI);
+    expect(request.searchParams.get("depth")).toBe("2");
+    expect(request.searchParams.get("parentHeight")).toBe("0");
+  });
+
+  test("stops at the flattening cap and says it was truncated", async () => {
+    const replies = Array.from({ length: THREAD_NODE_LIMIT + 5 }, (_, index) => ({
+      $type: "app.bsky.feed.defs#threadViewPost",
+      post: postView({ uri: uri(`cap-${index}`) }),
+    }));
+    const result = await fetchThreadReplies(URI, async () => jsonResponse({ thread: { replies } }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.replies).toHaveLength(THREAD_NODE_LIMIT);
+    expect(result.value.truncated).toBe(true);
+  });
+
+  test("a repeated reply is read once and its subtree is not walked twice", async () => {
+    const child = {
+      $type: "app.bsky.feed.defs#threadViewPost",
+      post: postView({ uri: uri("child") }),
+    };
+    const node = {
+      $type: "app.bsky.feed.defs#threadViewPost",
+      post: postView({ uri: uri("dup") }),
+      replies: [child],
+    };
+    const result = await fetchThreadReplies(URI, async () =>
+      jsonResponse({ thread: { replies: [node, node] } }),
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        replies: [uri("dup"), uri("child")].map((value) => expect.objectContaining({ uri: value })),
+        truncated: false,
+      },
+    });
+  });
+
+  test("stops walking a payload of unreadable nodes at the visit cap", async () => {
+    const replies = Array.from({ length: THREAD_VISIT_LIMIT + 5 }, (_, index) => ({
+      $type: "app.bsky.feed.defs#blockedPost",
+      uri: uri(`blocked-${index}`),
+      blocked: true,
+    }));
+    const result = await fetchThreadReplies(URI, async () => jsonResponse({ thread: { replies } }));
+
+    expect(result).toEqual({ ok: true, value: { replies: [], truncated: true } });
+  });
+
+  test("a vanished post is notFound; any other rejection keeps the shared reasons", async () => {
+    // the lexicon's only documented error is NotFound: a post can disappear
+    // between the reader's first fetch and this one
+    expect(
+      await fetchThreadReplies(URI, async () =>
+        jsonResponse({ error: "NotFound", message: "Post not found" }, 400),
+      ),
+    ).toEqual({ ok: false, reason: "notFound" });
+    // an unrecognised or empty body still maps, and never claims a size limit
+    expect(await fetchThreadReplies(`${URI}2`, async () => jsonResponse({}, 400))).toEqual({
+      ok: false,
+      reason: "badRequest",
+    });
+    expect(
+      await fetchThreadReplies(`${URI}3`, async () => new Response("", { status: 400 })),
+    ).toEqual({ ok: false, reason: "badRequest" });
+    expect(
+      await fetchThreadReplies(`${URI}4`, async () => new Response("", { status: 429 })),
+    ).toEqual(expect.objectContaining({ ok: false, reason: "rateLimited" }));
+    expect(await fetchThreadReplies("not an at-uri", async () => jsonResponse({}))).toEqual({
+      ok: false,
+      reason: "badRequest",
+    });
   });
 });
 

@@ -68,6 +68,35 @@ describe("surfaceListing", () => {
     expect(surfaceListing([restricted, hit], "accountExplore").allRestricted).toBe(false);
     expect(surfaceListing([], "accountExplore").allRestricted).toBe(false);
   });
+
+  test("reports how many posts it withheld, so a listing cannot look complete", () => {
+    const restricted = makePost({ labels: ["porn"] });
+    const record = makePost({ uri: `${makePost().uri}2`, recordLabels: ["!hide"] });
+    const hit = makePost({ uri: `${makePost().uri}3`, text: "Level" });
+
+    const listing = surfaceListing([restricted, record, hit], "accountExplore");
+
+    expect(listing.restricted).toBe(2);
+    expect(surfaceListing([hit], "accountExplore").restricted).toBe(0);
+  });
+
+  test("the thread lists unrestricted replies that contain a palindrome", () => {
+    const hit = makePost({ text: "Level" });
+    const plain = makePost({ uri: `${makePost().uri}2`, text: "spoon" });
+    const restricted = makePost({ uri: `${makePost().uri}3`, text: "Level", labels: ["porn"] });
+    const accountHidden = makePost({
+      uri: `${makePost().uri}4`,
+      text: "Level",
+      author: { ...makePost().author, accountLabels: ["!no-unauthenticated"] },
+    });
+
+    const listing = surfaceListing([hit, plain, restricted, accountHidden], "thread");
+
+    expect(listing.items.map(({ post }) => post)).toEqual([hit]);
+    // the rule is the reader's logged-out one, so the same reply is withheld
+    // here as when it is opened on its own
+    expect(listing.restricted).toBe(2);
+  });
 });
 
 describe("surfaceView", () => {

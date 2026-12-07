@@ -51,4 +51,10 @@ export async function expectNoHorizontalOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
+// the post reader's thread section only mounts once its one-pixel sentinel
+// nears the viewport, so a test must reach the end of the page before looking
+// for it
+export const scrollToEnd = (page: Page) =>
+  page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+
 export type { Locator };

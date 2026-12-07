@@ -10,6 +10,7 @@ export const blueskyKeys = {
   search: (tags: readonly string[], sort: SearchSort) =>
     ["bluesky", "search", sort, [...tags]] as const,
   authorFeed: (actor: string | null) => ["bluesky", "author-feed", actor ?? "idle"] as const,
+  thread: (uri: string | null) => ["bluesky", "thread", uri ?? "idle"] as const,
 };
 
 export const dictionaryKey = (language: string) => ["dictionary", language] as const;
