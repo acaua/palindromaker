@@ -44,7 +44,8 @@ const seed = (documents: DocumentMeta[], texts: Record<string, string>) => {
 
 const ReaderProbe = () => {
   const hash = useRouterState({ select: ({ location }) => location.hash });
-  return <p data-testid="reader-hash">{hash}</p>;
+  const search = useRouterState({ select: ({ location }) => location.searchStr });
+  return <p data-testid="reader-hash">{`${hash}${search}`}</p>;
 };
 
 const DocProbe = () => {
@@ -97,7 +98,7 @@ describe("the library", () => {
     expect(screen.getByText("Not backed up yet.")).not.toBeNull();
   });
 
-  test("lists documents with titles, badges, counts and links", async () => {
+  test("lists the saved collection by default, with drafts one tab away", async () => {
     seed(
       [
         meta("one", "Level", {
@@ -112,40 +113,53 @@ describe("the library", () => {
     );
     await renderLibrary();
 
-    expect(screen.getByText("2 documents")).not.toBeNull();
+    // Saved is the default view
+    expect(screen.getByText("1 document")).not.toBeNull();
     expect(screen.getByText("My level")).not.toBeNull();
-    expect(screen.getByText("spoon")).not.toBeNull();
+    expect(screen.queryByText("spoon")).toBeNull();
     expect(screen.getByText("palindrome")).not.toBeNull();
-    expect(screen.getByText("draft")).not.toBeNull();
+    // "draft" is a collection, not a text-status badge
+    expect(screen.queryByText("draft")).toBeNull();
     expect(screen.getByText("2 versions")).not.toBeNull();
     expect(screen.getByRole("link", { name: "My level" }).getAttribute("href")).toBe("/d/one");
+
+    fireEvent.click(screen.getByRole("button", { name: "Drafts" }));
+    expect(screen.getByText("1 document")).not.toBeNull();
+    expect(screen.getByText("spoon")).not.toBeNull();
+    expect(screen.queryByText("Level")).toBeNull();
   });
 
-  test("filters by saved and palindromes, and searches previews", async () => {
+  test("filters by saved and palindromes, and searches the current view", async () => {
     seed([meta("one", "Level", { starred: true }), meta("two", "spoon")], {
       one: "Level",
       two: "spoon",
     });
     await renderLibrary();
 
-    fireEvent.click(screen.getByRole("button", { name: "Saved" }));
+    // Saved is the default, so the draft is only under Drafts
     expect(screen.getByText("Level")).not.toBeNull();
     expect(screen.queryByText("spoon")).toBeNull();
 
+    fireEvent.click(screen.getByRole("button", { name: "Drafts" }));
+    expect(screen.getByText("spoon")).not.toBeNull();
+    expect(screen.queryByText("Level")).toBeNull();
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "spoo" } });
+    expect(screen.getByText("spoon")).not.toBeNull();
+    expect(screen.getByText("1 match")).not.toBeNull();
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Palindromes" }));
     expect(screen.getByText("Level")).not.toBeNull();
     expect(screen.queryByText("spoon")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "spoo" } });
-    expect(screen.getByText("spoon")).not.toBeNull();
-    expect(screen.queryByText("Level")).toBeNull();
-    expect(screen.getByText("1 match")).not.toBeNull();
   });
 
-  test("starring writes through to the index", async () => {
+  test("the empty Saved view points at the drafts, where Save writes through", async () => {
     seed([meta("one", "Level")], { one: "Level" });
     await renderLibrary();
+
+    expect(screen.getByText(/Nothing saved yet/)).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View drafts" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -153,33 +167,56 @@ describe("the library", () => {
       documents: DocumentMeta[];
     };
     expect(index.documents[0]?.starred).toBe(true);
+    // the row moved out of Drafts into Saved
+    expect(screen.queryByText("Level")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Saved" }));
     expect(screen.getByRole("button", { name: "Remove from saved" })).not.toBeNull();
   });
 
-  test("deleting can be undone", async () => {
-    seed([meta("one", "Level")], { one: "Level" });
+  test("unstarring moves a document to drafts and can be undone", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
     await renderLibrary();
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-
+    fireEvent.click(screen.getByRole("button", { name: "Remove from saved" }));
+    expect(screen.getByText("Moved to drafts.")).not.toBeNull();
     expect(screen.queryByText("Level")).toBeNull();
-    expect(screen.getByText("Deleted.")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getByText("Level")).not.toBeNull();
+    const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+      documents: DocumentMeta[];
+    };
+    expect(index.documents[0]?.starred).toBe(true);
   });
 
-  test("Read opens the reader with the document's text", async () => {
-    seed([meta("one", "A man, a plan, a canal: Panama")], {
+  test("deleting twice keeps both documents undoable", async () => {
+    seed([meta("one", "Level", { starred: true }), meta("two", "Noon", { starred: true })], {
+      one: "Level",
+      two: "Noon",
+    });
+    await renderLibrary();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    expect(screen.getByText("2 deleted.")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByText("Deleted.")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByText("2 documents")).not.toBeNull();
+  });
+
+  test("Read opens the reader with the document's text and its source id", async () => {
+    seed([meta("one", "A man, a plan, a canal: Panama", { starred: true })], {
       one: "A man, a plan, a canal: Panama",
     });
     await renderLibrary();
 
     fireEvent.click(screen.getByRole("button", { name: "Read" }));
 
-    expect((await screen.findByTestId("reader-hash")).textContent).toContain(
-      "t=A man%2C a plan%2C a canal%3A Panama",
-    );
+    const reader = (await screen.findByTestId("reader-hash")).textContent ?? "";
+    expect(reader).toContain("t=A man%2C a plan%2C a canal%3A Panama");
+    expect(reader).toContain("from=one");
   });
 
   test("New creates a pending document and opens it", async () => {
@@ -240,22 +277,40 @@ describe("the library", () => {
     expect(screen.getByText("Imported")).not.toBeNull();
   });
 
-  test("a corrupt index offers raw export and a reset", async () => {
+  test("a corrupt index offers raw export and a reset that clears the orphan keys", async () => {
     localStorage.setItem(DOCS_INDEX_KEY, "{broken");
+    localStorage.setItem(docKey("orphan"), JSON.stringify({ version: 1, text: "Level" }));
     await renderLibrary();
 
     expect(screen.getByText(/couldn’t be read/)).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Export raw data" }));
     expect(downloadBlob).toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Reset the index" }));
-    fireEvent.click(screen.getByRole("button", { name: "Reset everything?" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset the library" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete every document?" }));
 
     expect(screen.getByText(/No documents yet/)).not.toBeNull();
+    expect(localStorage.getItem(docKey("orphan"))).toBeNull();
+  });
+
+  test("a backup leaves out unreadable documents and says so", async () => {
+    seed([meta("one", "Level", { starred: true }), meta("missing", "Noon", { starred: true })], {
+      one: "Level",
+    });
+    await renderLibrary();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back up" }));
+
+    expect(screen.getByText(/1 documents couldn’t be read/)).not.toBeNull();
+    const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+      lastBackupAt: string | null;
+    };
+    // a partial backup is not a completed backup
+    expect(index.lastBackupAt).toBeNull();
   });
 
   test("a document's versions are readable from its stored timeline", async () => {
-    seed([meta("one", "Level", { versionCount: 1 })], { one: "Level" });
+    seed([meta("one", "Level", { versionCount: 1, starred: true })], { one: "Level" });
     localStorage.setItem(
       versionsKey("one"),
       JSON.stringify({ version: 1, entries: [{ id: "v", text: "Level", at: AT, kind: "auto" }] }),

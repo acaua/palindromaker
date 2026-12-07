@@ -31,12 +31,16 @@ export default function Reader({
   text,
   extraFooter,
   hint,
+  sourceDocId,
 }: {
   text: string;
   // the post view adds Copy link / View on Bluesky to the same footer
   extraFooter?: ReactNode;
   // the post view swaps the shared-link line for its own
   hint?: string;
+  // when the reader was opened from the library, Edit this returns to that
+  // document instead of creating a duplicate from the fragment
+  sourceDocId?: string;
 }) {
   const { t } = useI18n();
   const analysis = useMemo(() => analyzeReaderText(text), [text]);
@@ -188,12 +192,13 @@ export default function Reader({
             icon={<ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
             getText={() => text}
           />
-          {/* the silent replace: / takes the same #t= fragment as its
-              initial content, and the first edit there replaces the local
-              doc — accepted (see editor.tsx) */}
+          {/* From the library, `from` carries the source document back so
+              Edit this opens it; a shared link has no source and the
+              launcher creates a new document from the fragment. */}
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/"
+              search={sourceDocId ? { from: sourceDocId } : undefined}
               hash={textHash(text)}
               className="inline-flex max-md:min-h-11 items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100"
             >

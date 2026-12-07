@@ -10,6 +10,7 @@ import { useI18n } from "@/hooks/use-i18n";
 import { useOpenPost } from "@/hooks/use-open-post";
 import { readPostRef } from "@/lib/bluesky-post";
 import { readShareText } from "@/lib/share-link";
+import { readFromParam } from "@/lib/source-doc";
 
 // The /p route: a destination reached through shared links. Two payloads
 // live here — #t= (the text itself) and #b= (a Bluesky post to fetch and
@@ -19,8 +20,10 @@ import { readShareText } from "@/lib/share-link";
 export default function ReaderPage() {
   const { t } = useI18n();
   const hash = useRouterState({ select: ({ location }) => location.hash });
+  const search = useRouterState({ select: ({ location }) => location.searchStr });
   const postRef = useMemo(() => readPostRef(hash), [hash]);
   const shared = useMemo(() => readShareText(hash), [hash]);
+  const sourceDocId = useMemo(() => readFromParam(search), [search]);
   const openPost = useOpenPost();
 
   // The fragment this page mounted with, held as a mount-time snapshot: a
@@ -67,7 +70,7 @@ export default function ReaderPage() {
 
   return (
     <ReaderMain>
-      <Reader text={shared} />
+      <Reader text={shared} sourceDocId={sourceDocId ?? undefined} />
     </ReaderMain>
   );
 }

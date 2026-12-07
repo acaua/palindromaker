@@ -32,11 +32,9 @@ const FEEDBACK_MS = 2600;
 export default function Editor({
   session,
   finder,
-  onDocumentSaved,
 }: {
   session: DocumentSession;
   finder: FinderHandle;
-  onDocumentSaved?: () => void;
 }) {
   const { prefs, storage, documents } = useAppEnvironment();
   const { t } = useI18n();
@@ -93,20 +91,25 @@ export default function Editor({
       text: value.raw,
       isPalindrome: value.isPalindrome,
     });
-    onDocumentSaved?.();
-  }, [documents, editor, session.docId, onDocumentSaved]);
+  }, [documents, editor, session.docId]);
 
-  // a first automatic version is worth telling the user about once
+  // a first automatic version is worth telling the user about once. The pref
+  // is written when the hint is actually rendered, not when it is captured:
+  // leaving the editor flushes a version on unmount, and that must not consume
+  // the one-time hint unseen.
   const [hintVisible, setHintVisible] = useState(false);
   const onCaptured = useCallback(
     (kind: "auto" | "manual" | "share") => {
       if (kind !== "auto") return;
       if (prefs.read().versionHintSeen === true) return;
-      prefs.write({ versionHintSeen: true });
       setHintVisible(true);
     },
     [prefs],
   );
+  useEffect(() => {
+    if (!hintVisible) return;
+    prefs.write({ versionHintSeen: true });
+  }, [hintVisible, prefs]);
   const { captureNow, saveVersion } = useVersionCapture({
     docId: session.docId,
     facts: currentFacts,
@@ -123,21 +126,32 @@ export default function Editor({
   const saveStatus: SaveStatus =
     saveFeedback && saveFeedback.raw === currentFacts.raw ? saveFeedback.status : "idle";
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const save = useCallback(() => {
-    // the shortcut can fire while the document is empty; it must not index it
-    if (!currentFacts.hasLetters) return;
-    const already = saved;
-    const ok = documents.setStarred(session.docId, true);
-    if (ok) setSaved(true);
-    setSaveFeedback({
-      raw: currentFacts.raw,
-      status: ok ? (already ? "already" : "saved") : "unavailable",
-    });
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => setSaveFeedback(null), FEEDBACK_MS);
-  }, [documents, session.docId, saved, currentFacts.raw, currentFacts.hasLetters]);
+  const setStarred = useCallback(
+    (next: boolean) => {
+      // the shortcut can fire while the document is empty; it must not index it
+      if (!currentFacts.hasLetters) return;
+      const already = saved;
+      const ok = documents.setStarred(session.docId, next);
+      if (ok) setSaved(next);
+      setSaveFeedback({
+        raw: currentFacts.raw,
+        status: ok ? (next ? (already ? "already" : "saved") : "removed") : "unavailable",
+      });
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => setSaveFeedback(null), FEEDBACK_MS);
+    },
+    [documents, session.docId, saved, currentFacts.raw, currentFacts.hasLetters],
+  );
+  // The button is the collection toggle; the shortcut only ever saves, so a
+  // stray ⌘/Ctrl+S can never remove a document from the library.
+  const toggleSaved = useCallback(() => setStarred(!saved), [setStarred, saved]);
+  const saveShortcut = useCallback(() => setStarred(true), [setStarred]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
+  const toggleHistory = useCallback(() => {
+    setHistoryOpen((open) => !open);
+    setHintVisible(false);
+  }, []);
   const openHistory = useCallback(() => {
     setHistoryOpen(true);
     setHintVisible(false);
@@ -157,11 +171,11 @@ export default function Editor({
       if (event.key.toLowerCase() !== "s") return;
       if (!editor.view.dom.contains(document.activeElement)) return;
       event.preventDefault();
-      save();
+      saveShortcut();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editor, save]);
+  }, [editor, saveShortcut]);
 
   const insertWord = useCallback(
     (word: string) => {
@@ -196,12 +210,12 @@ export default function Editor({
           finderOpen={finder.open}
           onToggleFinder={finder.toggle}
           triggerRef={finder.triggerRef}
-          onSave={save}
+          onSave={toggleSaved}
           saved={saved}
           saveStatus={saveStatus}
           saveDisabled={storage === null || !currentFacts.hasLetters}
           historyOpen={historyOpen}
-          onToggleHistory={() => setHistoryOpen((open) => !open)}
+          onToggleHistory={toggleHistory}
           onShared={() => captureNow("share")}
         />
       </div>

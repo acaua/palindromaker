@@ -234,6 +234,37 @@ describe("documentsFor", () => {
     expect(store.meta("doc-0")).not.toBeNull();
   });
 
+  test("clear removes the document and version keys, even with a corrupt index", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(DOCS_INDEX_KEY, "{broken");
+    storage.setItem(docKey("orphan"), JSON.stringify({ version: 1, text: "Level" }));
+    storage.setItem(versionsKey("orphan"), "{}");
+    storage.setItem("palindromaker:prefs:v1", "{}");
+
+    expect(documentsFor(storage).clear()).toBe(true);
+    expect(storage.getItem(DOCS_INDEX_KEY)).toBeNull();
+    expect(storage.getItem(docKey("orphan"))).toBeNull();
+    expect(storage.getItem(versionsKey("orphan"))).toBeNull();
+    // preferences are not part of the library
+    expect(storage.getItem("palindromaker:prefs:v1")).not.toBeNull();
+  });
+
+  test("creating a document at the cap protects the one being left", () => {
+    const storage = new MemoryStorage();
+    const store = documentsFor(storage);
+    const models = Array.from({ length: MAX_DOCUMENTS }, (_, index) =>
+      model(index, { updatedAt: new Date(2026, 0, index + 1).toISOString() }),
+    );
+    expect(store.importAll(models, AT)).toBe(true);
+
+    const id = store.create({ text: "new", index: true, protectId: "doc-0" });
+
+    expect(store.meta("doc-0")).not.toBeNull();
+    expect(store.meta("doc-1")).toBeNull();
+    expect(store.meta(id)).not.toBeNull();
+    expect(store.index().index.documents).toHaveLength(MAX_DOCUMENTS);
+  });
+
   test("a corrupt index refuses writes until it is reset", () => {
     const storage = new MemoryStorage();
     storage.setItem(DOCS_INDEX_KEY, "{broken");

@@ -96,11 +96,6 @@ function DocumentView({ id }: { id: string }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [finderOpen, closeFinder]);
 
-  // the title placeholder follows the preview once the document is saved
-  const refreshMeta = useCallback(() => {
-    setMeta(documents.meta(id));
-  }, [documents, id]);
-
   if (!session) return <DocumentNotFound />;
 
   const finder: FinderHandle = {
@@ -148,11 +143,12 @@ function DocumentView({ id }: { id: string }) {
                 event.currentTarget.blur();
               }
             }}
-            placeholder={meta?.preview || t("editor.untitled")}
+            placeholder={t("editor.titlePlaceholder")}
             className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 placeholder:font-normal placeholder:text-gray-400 hover:border-gray-200 focus:border-violet-300 focus:bg-white focus:outline-none md:text-xl max-md:min-h-11"
           />
+          <p className="mt-1 px-1 text-xs text-gray-500">{t("editor.autosaveHint")}</p>
         </div>
-        <Editor session={session} finder={finder} onDocumentSaved={refreshMeta} />
+        <Editor session={session} finder={finder} />
       </div>
     </main>
   );

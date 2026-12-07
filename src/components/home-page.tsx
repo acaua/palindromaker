@@ -9,6 +9,7 @@ import { migrateStorage } from "@/lib/migrate";
 import { createLocalDocument } from "@/lib/open-document";
 import { sampleContent } from "@/lib/sample";
 import { readShareText } from "@/lib/share-link";
+import { readFromParam } from "@/lib/source-doc";
 
 // The home route is a launcher: it resolves (or creates) the document to
 // edit, then hands off to /d/:id, where the editor actually mounts. A shared
@@ -29,9 +30,17 @@ export default function HomePage() {
     const shared = readShareText(window.location.hash);
     if (shared) {
       clearShareFragment();
+      // arriving from the library's Read action: return to the document the
+      // text came from instead of creating another copy on every Edit this
+      const from = readFromParam(window.location.search);
+      if (from && documents.readText(from) !== null) {
+        prefs.write({ lastDocId: from });
+        void navigate({ to: "/d/$id", params: { id: from }, replace: true, search: {} });
+        return;
+      }
       const id = documents.create({ text: shared, index: true });
       prefs.write({ lastDocId: id, pendingDocId: "" });
-      void navigate({ to: "/d/$id", params: { id }, replace: true });
+      void navigate({ to: "/d/$id", params: { id }, replace: true, search: {} });
       return;
     }
 

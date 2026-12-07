@@ -31,7 +31,7 @@ const ShareCardDialog = lazy(() => import("@/components/share-card-dialog"));
 // derivation lives in editor-facts.ts.
 // how the last save ended; the button shows the success, the live region says
 // the whole sentence
-export type SaveStatus = "idle" | "saved" | "already" | "unavailable";
+export type SaveStatus = "idle" | "saved" | "already" | "removed" | "unavailable";
 
 export default function StatusBar({
   facts,
@@ -288,15 +288,18 @@ const SaveButton = ({
       ? t("save.savedStatus")
       : status === "already"
         ? t("save.already")
-        : status === "unavailable"
-          ? t("save.unavailable")
-          : null;
+        : status === "removed"
+          ? t("save.removed")
+          : status === "unavailable"
+            ? t("save.unavailable")
+            : null;
   return (
     <>
       <button
         type="button"
         disabled={disabled}
-        title={t("save.title")}
+        aria-pressed={isSaved}
+        title={isSaved ? t("save.removeTitle") : t("save.title")}
         onClick={onSave}
         className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium max-md:min-h-11 ${
           disabled

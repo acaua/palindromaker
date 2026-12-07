@@ -5,9 +5,13 @@ import type { AppEnvironment } from "@/lib/app-environment";
 // got an index entry, so untouched samples do not pile up unseen.
 export const createLocalDocument = (environment: AppEnvironment, text: string): string => {
   const { documents, prefs } = environment;
-  const pending = prefs.read().pendingDocId;
-  if (pending && !documents.meta(pending)) documents.remove(pending);
-  const id = documents.create({ text, index: false });
+  const previous = prefs.read();
+  if (previous.pendingDocId && !documents.meta(previous.pendingDocId)) {
+    documents.remove(previous.pendingDocId);
+  }
+  // the page the user is leaving stays in the library even when the cap is
+  // reached, so a New document cannot evict the one still on screen
+  const id = documents.create({ text, index: false, protectId: previous.lastDocId });
   prefs.write({ lastDocId: id, pendingDocId: id });
   return id;
 };

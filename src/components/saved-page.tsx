@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowDownTrayIcon,
@@ -33,26 +33,33 @@ import { createLocalDocument } from "@/lib/open-document";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { MAX_SHARE_TEXT, textHash } from "@/lib/share-link";
 
-type Filter = "all" | "saved" | "palindromes";
+// The library has two collections: drafts (autosaved, cleaned up at the cap)
+// and saved (the permanent collection). Palindrome status cuts across both.
+type Filter = "saved" | "drafts" | "palindromes";
 
 const ACTION =
   "inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11";
 
-// The library: every local document, the saved ones, and the finished
-// palindromes. The backup controls live here because this is the one page
-// that lists data which exists nowhere else.
+// The library: the saved collection by default, the drafts beside it, and the
+// finished palindromes across both. The backup controls live here because
+// this is the one page that lists data which exists nowhere else.
 export default function SavedPage() {
   const environment = useAppEnvironment();
-  const { storage, documents } = environment;
+  const { storage, documents, prefs } = environment;
   const { lang, t } = useI18n();
   const navigate = useNavigate();
   const view = useDocuments();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("saved");
   const [query, setQuery] = useState("");
-  const [removed, setRemoved] = useState<DocumentSnapshot | null>(null);
+  const [removed, setRemoved] = useState<DocumentSnapshot[]>([]);
+  const [unstarred, setUnstarred] = useState<DocumentMeta | null>(null);
+  const [unreadable, setUnreadable] = useState(0);
   const [importOpen, setImportOpen] = useState(false);
   const [report, setReport] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const missingRef = useRef(0);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const unstarRef = useRef<HTMLButtonElement>(null);
 
   const needle = normalizeText(query.trim());
   const documentsList = useMemo(
@@ -60,6 +67,7 @@ export default function SavedPage() {
       [...view.index.documents]
         .filter((meta) => {
           if (filter === "saved" && !meta.starred) return false;
+          if (filter === "drafts" && meta.starred) return false;
           if (filter === "palindromes" && !meta.isPalindrome) return false;
           if (needle === "") return true;
           const title = meta.title ?? "";
@@ -71,7 +79,7 @@ export default function SavedPage() {
 
   const titleOf = (meta: DocumentMeta): string =>
     meta.title ?? (meta.preview || t("editor.untitled"));
-  const filtering = filter !== "all" || needle !== "";
+  const filtering = needle !== "";
   const count =
     documentsList.length === 1
       ? interpolate(t(filtering ? "saved.matchOne" : "saved.docOne"), {
@@ -80,6 +88,7 @@ export default function SavedPage() {
       : interpolate(t(filtering ? "saved.matchMany" : "saved.docMany"), {
           count: formatCount(lang, documentsList.length),
         });
+  const draftsCount = view.index.documents.filter((meta) => !meta.starred).length;
 
   const fullOfSaved =
     view.index.documents.length >= MAX_DOCUMENTS &&
@@ -102,18 +111,32 @@ export default function SavedPage() {
       }`
     : t("saved.neverBackedUp");
 
-  const backupJson = () =>
-    serializeBackup(
-      buildBackup({ documents: documents.listModels(), at: new Date().toISOString() }),
-    );
+  // Built lazily on a backup action: listModels reads every document and
+  // timeline, and its length against the index is the only way to notice a
+  // document whose key can no longer be read.
+  const backupJson = () => {
+    const models = documents.listModels();
+    const missing = Math.max(0, view.index.documents.length - models.length);
+    missingRef.current = missing;
+    setUnreadable(missing);
+    return serializeBackup(buildBackup({ documents: models, at: new Date().toISOString() }));
+  };
 
-  const backUp = () => {
-    downloadBlob(
-      new Blob([backupJson()], { type: "application/json" }),
-      `palindromaker-documents-${dayKey(new Date())}.json`,
-    );
+  const markBackedUp = () => {
+    // a partial backup is not the durable copy; leave the timestamp alone so
+    // the library still says it needs one
+    if (missingRef.current > 0) return;
     documents.markBackedUp(new Date().toISOString());
     view.refresh();
+  };
+
+  const backUp = () => {
+    const json = backupJson();
+    downloadBlob(
+      new Blob([json], { type: "application/json" }),
+      `palindromaker-documents-${dayKey(new Date())}.json`,
+    );
+    markBackedUp();
   };
 
   const importBackup = (text: string): { ok: boolean; message: string } => {
@@ -132,7 +155,10 @@ export default function SavedPage() {
     if (view.corrupt) return { ok: false, message: t("saved.importInvalid") };
     const merged = mergeDocuments(documents.listModels(), parsed.value);
     const pruned = pruneModels(merged.documents);
-    if (!documents.importAll(pruned, new Date().toISOString())) {
+    const prunedCount = merged.documents.length - pruned.length;
+    // an import can add a document while the page is at the cap; keep the
+    // document the user is about to return to
+    if (!documents.importAll(pruned, new Date().toISOString(), prefs.read().lastDocId)) {
       return { ok: false, message: t("saved.importInvalid") };
     }
     view.refresh();
@@ -141,40 +167,83 @@ export default function SavedPage() {
         added: formatCount(lang, merged.added),
         updated: formatCount(lang, merged.updated),
         skipped: formatCount(lang, merged.skipped),
-      }),
+      }) +
+        (prunedCount > 0
+          ? ` ${interpolate(t("saved.importPruned"), {
+              count: formatCount(lang, prunedCount),
+            })}`
+          : ""),
     );
     return { ok: true, message: "" };
   };
 
   const toggleStar = (meta: DocumentMeta) => {
-    documents.setStarred(meta.id, !meta.starred);
+    const next = !meta.starred;
+    if (!documents.setStarred(meta.id, next)) return;
+    setUnstarred(next ? null : meta);
+    view.refresh();
+  };
+
+  const undoUnstar = () => {
+    if (!unstarred) return;
+    documents.setStarred(unstarred.id, true);
+    setUnstarred(null);
     view.refresh();
   };
 
   const remove = (id: string) => {
     const snapshot = documents.remove(id);
     if (!snapshot) return;
-    setRemoved(snapshot);
+    if (prefs.read().lastDocId === id) prefs.write({ lastDocId: "" });
+    if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
+    setRemoved((previous) => [...previous, snapshot]);
     view.refresh();
   };
 
   const undo = () => {
-    if (!removed) return;
-    documents.restore(removed);
-    setRemoved(null);
+    const snapshot = removed[removed.length - 1];
+    if (!snapshot) return;
+    if (!documents.restore(snapshot)) return;
+    setRemoved((previous) => previous.slice(0, -1));
     view.refresh();
   };
+
+  // focus the one control that can undo the row that just disappeared
+  const removedCount = removed.length;
+  useEffect(() => {
+    if (removedCount > 0) undoRef.current?.focus();
+  }, [removedCount]);
+  useEffect(() => {
+    if (unstarred) unstarRef.current?.focus();
+  }, [unstarred]);
 
   const read = (meta: DocumentMeta) => {
     const text = documents.readText(meta.id);
     if (text === null || text.length > MAX_SHARE_TEXT) return;
-    void navigate({ to: "/p", hash: textHash(text) });
+    // `from` lets the reader's Edit this return to this document instead of
+    // creating a duplicate from the fragment
+    void navigate({
+      to: "/p",
+      hash: textHash(text),
+      search: { from: meta.id },
+    });
   };
 
   const newDocument = () => {
     const id = createLocalDocument(environment, "");
     void navigate({ to: "/d/$id", params: { id } });
   };
+
+  const emptyMessage =
+    view.index.documents.length === 0
+      ? t("saved.empty")
+      : needle !== ""
+        ? t("saved.emptySearch")
+        : filter === "palindromes"
+          ? t("saved.emptyPalindromes")
+          : filter === "saved"
+            ? t("saved.emptySavedWithDrafts")
+            : t("saved.emptyDrafts");
 
   return (
     <ReaderMain>
@@ -223,7 +292,7 @@ export default function SavedPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      documents.reset();
+                      documents.clear();
                       setConfirmReset(false);
                       view.refresh();
                     }}
@@ -268,6 +337,7 @@ export default function SavedPage() {
                     title={t("saved.copyBackup")}
                     copiedLabel={t("share.copied")}
                     getText={backupJson}
+                    onCopied={markBackedUp}
                     icon={<ArrowUpTrayIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
                     className="max-md:min-h-11"
                   />
@@ -283,6 +353,13 @@ export default function SavedPage() {
                   </button>
                 </div>
               </div>
+              {unreadable > 0 && (
+                <p role="alert" className="mt-2 text-sm text-amber-800">
+                  {interpolate(t("saved.unreadableBackup"), {
+                    count: formatCount(lang, unreadable),
+                  })}
+                </p>
+              )}
               {report && (
                 <p role="status" className="mt-2 text-sm text-green-800">
                   {report}
@@ -301,7 +378,7 @@ export default function SavedPage() {
                 aria-label={t("saved.title")}
                 className="inline-flex rounded-lg bg-white p-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
               >
-                {(["all", "saved", "palindromes"] as const).map((option) => (
+                {(["saved", "drafts", "palindromes"] as const).map((option) => (
                   <button
                     key={option}
                     type="button"
@@ -313,10 +390,10 @@ export default function SavedPage() {
                         : "text-gray-700 hover:bg-gray-100"
                     }`}
                   >
-                    {option === "all"
-                      ? t("saved.filterAll")
-                      : option === "saved"
-                        ? t("saved.filterSaved")
+                    {option === "saved"
+                      ? t("saved.filterSaved")
+                      : option === "drafts"
+                        ? t("saved.filterDrafts")
                         : t("saved.filterPalindromes")}
                   </button>
                 ))}
@@ -335,16 +412,33 @@ export default function SavedPage() {
               />
             </label>
 
-            {documentsList.length === 0 ? (
-              <p role="status" className="mt-6 text-sm text-gray-500">
-                {view.index.documents.length === 0
-                  ? t("saved.empty")
-                  : needle !== ""
-                    ? t("saved.emptySearch")
-                    : filter === "saved"
-                      ? t("saved.emptySaved")
-                      : t("saved.emptyPalindromes")}
+            {unstarred && (
+              <p
+                role="status"
+                className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
+              >
+                {t("saved.movedToDrafts")}
+                <button ref={unstarRef} type="button" onClick={undoUnstar} className={ACTION}>
+                  {t("saved.undo")}
+                </button>
               </p>
+            )}
+
+            {documentsList.length === 0 ? (
+              <div className="mt-6">
+                <p role="status" className="text-sm text-gray-500">
+                  {emptyMessage}
+                </p>
+                {filter === "saved" && draftsCount > 0 && needle === "" && (
+                  <button
+                    type="button"
+                    onClick={() => setFilter("drafts")}
+                    className={`mt-2 ${ACTION}`}
+                  >
+                    {t("saved.viewDrafts")}
+                  </button>
+                )}
+              </div>
             ) : (
               <ul className="mt-3 list-none space-y-2 p-0">
                 {documentsList.map((meta) => (
@@ -368,13 +462,9 @@ export default function SavedPage() {
                         )}
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
                           <span>{formatRelativeTime(meta.updatedAt, lang)}</span>
-                          {meta.isPalindrome ? (
+                          {meta.isPalindrome && (
                             <span className="rounded-full bg-green-100 px-2 py-0.5 font-medium text-green-800">
                               {t("saved.palindromeBadge")}
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800">
-                              {t("saved.draftBadge")}
                             </span>
                           )}
                           <span>
@@ -404,7 +494,7 @@ export default function SavedPage() {
                       </button>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1">
-                      {meta.textLength <= MAX_SHARE_TEXT && (
+                      {meta.letterCount > 0 && meta.textLength <= MAX_SHARE_TEXT && (
                         <button type="button" onClick={() => read(meta)} className={ACTION}>
                           {t("saved.read")}
                         </button>
@@ -423,13 +513,17 @@ export default function SavedPage() {
               </ul>
             )}
 
-            {removed && (
+            {removed.length > 0 && (
               <p
                 role="status"
                 className="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
               >
-                {t("saved.deleted")}
-                <button type="button" onClick={undo} className={ACTION}>
+                {removed.length === 1
+                  ? t("saved.deleted")
+                  : interpolate(t("saved.deletedMany"), {
+                      count: formatCount(lang, removed.length),
+                    })}
+                <button ref={undoRef} type="button" onClick={undo} className={ACTION}>
                   {t("saved.undo")}
                 </button>
               </p>

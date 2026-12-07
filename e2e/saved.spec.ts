@@ -46,14 +46,19 @@ test("a document is created, renamed and saved", async ({ page }) => {
   await page.waitForTimeout(200);
 
   await openSaved(page);
+  // a document created by typing is a draft, not part of the saved collection
+  await expect(page.getByText(/Nothing saved yet/)).toBeVisible();
+  await page.getByRole("button", { name: "View drafts" }).click();
   await expect(page.getByRole("link", { name: "My palindrome", exact: true })).toBeVisible();
   await expect(page.getByText("1 document")).toBeVisible();
   await expect(page.getByText("palindrome", { exact: true })).toBeVisible();
 
-  // the row's star is the explicit save
+  // the row's star is the explicit save, and it moves the document to Saved
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Remove from saved" })).toBeVisible();
+  await expect(page.getByText(/No drafts yet/)).toBeVisible();
+  await page.getByRole("button", { name: "Saved", exact: true }).click();
   await expect(page.getByRole("link", { name: "My palindrome", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove from saved" })).toBeVisible();
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
@@ -114,12 +119,14 @@ test("a new document can be deleted and undone", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "noon");
   await page.waitForTimeout(900);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
 
   await openSaved(page);
   await page.getByRole("button", { name: "New document" }).click();
   await expect(editor(page)).toBeVisible();
   await replaceAll(page, "level");
   await page.waitForTimeout(900);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
 
   await openSaved(page);
   await expect(page.getByText("2 documents")).toBeVisible();
@@ -128,6 +135,59 @@ test("a new document can be deleted and undone", async ({ page }) => {
   await expect(page.getByText("1 document")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("2 documents")).toBeVisible();
+});
+
+test("Read then Edit this returns to the document instead of duplicating it", async ({ page }) => {
+  await page.goto("/");
+  await replaceAll(page, PALINDROME);
+  await page.waitForTimeout(900);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  const docPath = new URL(page.url()).pathname;
+
+  await openSaved(page);
+  await page.getByRole("button", { name: "Read", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "A shared palindrome" })).toBeVisible();
+  await page.getByRole("link", { name: "Edit this" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`${docPath}$`));
+  await expect(editor(page)).toContainText(PALINDROME);
+
+  await openSaved(page);
+  await expect(page.getByText("1 document")).toBeVisible();
+});
+
+test("leaving before the first version does not consume the hint", async ({ page }) => {
+  await page.goto("/");
+  await replaceAll(page, "level");
+  // under the five-second idle wait: the unmount flush keeps the version but
+  // must not mark the one-time hint as seen
+  await page.waitForTimeout(200);
+  await openSaved(page);
+  const seen = await page.evaluate(() => {
+    const raw = localStorage.getItem("palindromaker:prefs:v1");
+    return raw ? (JSON.parse(raw) as { versionHintSeen?: boolean }).versionHintSeen : undefined;
+  });
+  expect(seen).not.toBe(true);
+
+  await page.goto("/");
+  await editor(page).click();
+  await page.keyboard.insertText(" more");
+  await expect(page.getByText("A version was saved.")).toBeVisible({ timeout: 8000 });
+});
+
+test("a titled blank draft has no reader", async ({ page }) => {
+  await openSaved(page);
+  await page.getByRole("button", { name: "New document" }).click();
+  await expect(editor(page)).toBeVisible();
+  await titleInput(page).fill("Only a title");
+  await titleInput(page).press("Enter");
+
+  await openSaved(page);
+  await expect(page.getByText(/Nothing saved yet/)).toBeVisible();
+  await page.getByRole("button", { name: "View drafts" }).click();
+  await expect(page.getByRole("link", { name: "Only a title", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Read", exact: true })).toHaveCount(0);
 });
 
 test("a backup downloads, survives cleared storage and imports with its stars", async ({

@@ -119,6 +119,23 @@ describe("versionsFor", () => {
     expect(readVersions(storage, "doc").state.entries[0]?.text).toBe("spoon");
   });
 
+  test("a failed write is not reported as a captured version", () => {
+    const storage = new MemoryStorage();
+    const store = versionsFor({
+      getItem: (key) => storage.getItem(key),
+      setItem: () => {
+        throw new Error("quota exceeded");
+      },
+      removeItem: (key) => storage.removeItem(key),
+    });
+
+    expect(store.append("doc", { text: "spoon", at: AT, kind: "auto" })).toEqual({
+      appended: false,
+      count: 0,
+      bytes: 0,
+    });
+  });
+
   test("a corrupt timeline refuses appends but can be cleared", () => {
     const storage = new MemoryStorage();
     storage.setItem(versionsKey("doc"), "{broken");

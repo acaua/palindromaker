@@ -5,7 +5,7 @@ import { asRecord, asString } from "@/lib/json";
 import { letterCountOf, readsBothWays } from "@/lib/letters";
 import { localId } from "@/lib/local-id";
 import { textToDoc } from "@/lib/share-link";
-import { readRaw } from "@/lib/storage";
+import { readRaw, storageKeys } from "@/lib/storage";
 import type { StorageLike } from "@/lib/storage";
 import { applyStorageWrites } from "@/lib/storage-transaction";
 import { emptyVersions, readVersions, versionsBytes, versionsKey } from "@/lib/versions";
@@ -290,7 +290,7 @@ export interface DocumentsStore {
   readText: (id: string) => string | null;
   meta: (id: string) => DocumentMeta | null;
   listModels: () => DocumentModel[];
-  create: (options: { text: string; index: boolean }) => string;
+  create: (options: { text: string; index: boolean; protectId?: string }) => string;
   updateFromEditor: (id: string, facts: { text: string; isPalindrome: boolean }) => void;
   updateVersionMeta: (id: string, counts: { count: number; bytes: number }) => void;
   rename: (id: string, title: string) => DocumentMeta | null;
@@ -298,8 +298,9 @@ export interface DocumentsStore {
   markBackedUp: (at: string) => boolean;
   remove: (id: string) => DocumentSnapshot | null;
   restore: (snapshot: DocumentSnapshot) => boolean;
-  importAll: (models: readonly DocumentModel[], at: string) => boolean;
+  importAll: (models: readonly DocumentModel[], at: string, protectId?: string) => boolean;
   reset: () => boolean;
+  clear: () => boolean;
 }
 
 export const documentsFor = (storage: StorageLike | null): DocumentsStore => {
@@ -340,7 +341,7 @@ export const documentsFor = (storage: StorageLike | null): DocumentsStore => {
       }
       return models;
     },
-    create({ text, index: withIndex }) {
+    create({ text, index: withIndex, protectId }) {
       const id = localId();
       if (storage) {
         const at = new Date().toISOString();
@@ -354,13 +355,16 @@ export const documentsFor = (storage: StorageLike | null): DocumentsStore => {
         };
         const current = readIndex(storage);
         if (withIndex && !current.corrupt) {
-          const prepared = prepareIndex({
-            ...current.index,
-            documents: upsertMeta(
-              current.index.documents,
-              metaFor({ id, text, at, starred: false, versions }),
-            ),
-          });
+          const prepared = prepareIndex(
+            {
+              ...current.index,
+              documents: upsertMeta(
+                current.index.documents,
+                metaFor({ id, text, at, starred: false, versions }),
+              ),
+            },
+            protectId,
+          );
           Object.assign(writes, prepared.writes);
         }
         applyStorageWrites(storage, writes);
@@ -509,7 +513,7 @@ export const documentsFor = (storage: StorageLike | null): DocumentsStore => {
       };
       return applyStorageWrites(storage, writes);
     },
-    importAll(models, at) {
+    importAll(models, at, protectId) {
       if (!storage) return false;
       const current = readIndex(storage);
       if (current.corrupt) return false;
@@ -542,13 +546,26 @@ export const documentsFor = (storage: StorageLike | null): DocumentsStore => {
           updatedAt: model.updatedAt,
         });
       }
-      const prepared = prepareIndex({ ...current.index, documents });
+      const prepared = prepareIndex({ ...current.index, documents }, protectId);
       Object.assign(writes, prepared.writes);
       return applyStorageWrites(storage, writes);
     },
     reset() {
       if (!storage) return false;
       return writeIndex(storage, emptyIndex());
+    },
+    clear() {
+      if (!storage) return false;
+      // A corrupt index cannot name its documents, so remove every
+      // per-document key by prefix: otherwise "reset" leaves the content
+      // orphaned in storage forever.
+      const writes: Record<string, string | null> = { [DOCS_INDEX_KEY]: null };
+      for (const key of storageKeys(storage)) {
+        if (key.startsWith("palindromaker:doc:") || key.startsWith("palindromaker:versions:")) {
+          writes[key] = null;
+        }
+      }
+      return applyStorageWrites(storage, writes);
     },
   };
 };

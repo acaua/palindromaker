@@ -158,7 +158,11 @@ export const versionsFor = (storage: StorageLike | null): VersionsStore => ({
     if (!next.appended) {
       return { appended: false, count: state.entries.length, bytes: versionsBytes(state) };
     }
-    writeVersions(storage, id, next.state);
+    // a failed write (quota) must not look like a captured version: the
+    // caller would move the index counts and show the hint for nothing
+    if (!writeVersions(storage, id, next.state)) {
+      return { appended: false, count: state.entries.length, bytes: versionsBytes(state) };
+    }
     return {
       appended: true,
       count: next.state.entries.length,

@@ -71,20 +71,24 @@ The starter palindrome shown when storage holds nothing usable. One per UI langu
 ### Documents
 
 **Document**:
-One local text being written, with its own version history. It joins the library once it has letters; the editor always edits one document.
-_Avoid_: palindrome, draft (for the entity), note
+One local text being written, with its own version history. It joins the library as a draft once it has letters; the editor always edits one document.
+_Avoid_: palindrome, note
+
+**Draft**:
+A document that is autosaved in this browser but not yet in the saved collection. Drafts are what the cap cleans up; they appear in the Drafts view.
+_Avoid_: unsaved (the draft is saved locally, just not promoted), temporary
 
 **Version**:
 A stable snapshot of a document's reading, kept in its timeline. Versions are full text and capped; restoring one appends the current text first.
 _Avoid_: snapshot, revision (for the timeline unit)
 
 **Library**:
-The `/saved` page listing every document, with All / Saved / Palindromes views. The star is what marks a document as saved and protects it from pruning.
+The `/saved` page listing the saved collection and its drafts, with Saved (the default) / Drafts / Palindromes views. The star toggles whether a document is saved; saved documents are never pruned.
 _Avoid_: archive, shelf, collection
 
 **Saved**:
-A document the user starred; it is never pruned and appears in the Saved view.
-_Avoid_: favorite, pinned
+A document the user promoted from drafts with the star; it is never pruned and appears in the default Saved view. The star again removes it back to drafts.
+_Avoid_: favorite, pinned, kept
 
 **Backup file**:
 The versioned JSON that carries every document and its versions out of the browser; the only durable copy.

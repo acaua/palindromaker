@@ -104,6 +104,45 @@ describe("Editor", () => {
     expect(index.documents[0]).toMatchObject({ id: "test-doc", starred: true });
   });
 
+  test("a saved document can be removed from the collection", async () => {
+    localStorage.setItem(
+      DOCS_INDEX_KEY,
+      JSON.stringify({
+        version: 1,
+        documents: [
+          {
+            id: "test-doc",
+            title: null,
+            preview: "A b, b a",
+            isPalindrome: true,
+            letterCount: 5,
+            textLength: 8,
+            createdAt: "2026-12-07T10:00:00.000Z",
+            updatedAt: "2026-12-07T10:00:00.000Z",
+            starred: true,
+            versionCount: 0,
+            versionBytes: 0,
+          },
+        ],
+        lastBackupAt: null,
+      }),
+    );
+    renderEditor(makeSession({ starred: true }));
+
+    const saved = await screen.findByRole("button", { name: "Saved" });
+    expect(saved.getAttribute("aria-pressed")).toBe("true");
+    expect(saved.getAttribute("title")).toBe("Remove from your library");
+
+    fireEvent.click(saved);
+
+    expect(await screen.findByRole("button", { name: "Save" })).not.toBeNull();
+    expect(screen.getByText("Removed from your library")).not.toBeNull();
+    const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+      documents: Array<{ id: string; starred: boolean }>;
+    };
+    expect(index.documents[0]).toMatchObject({ id: "test-doc", starred: false });
+  });
+
   test("the save shortcut does not index an empty document", async () => {
     renderEditor(makeSession({ content: textToDoc("") }));
 
