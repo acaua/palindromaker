@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { readFromParam } from "@/lib/source-doc";
+import { readDocParam, readFromParam } from "@/lib/source-doc";
 
 describe("readFromParam", () => {
   test("reads a reasonable document id", () => {
@@ -13,5 +13,12 @@ describe("readFromParam", () => {
     expect(readFromParam("?from=")).toBeNull();
     expect(readFromParam("?other=1")).toBeNull();
     expect(readFromParam(`?from=${"x".repeat(201)}`)).toBeNull();
+  });
+
+  test("reads the local document id", () => {
+    expect(readDocParam("?doc=doc-1")).toBe("doc-1");
+    expect(readDocParam("?from=one&doc=two")).toBe("two");
+    expect(readDocParam("?doc=")).toBeNull();
+    expect(readDocParam("")).toBeNull();
   });
 });

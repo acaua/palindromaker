@@ -154,6 +154,16 @@ describe("the library", () => {
     expect(screen.queryByText("spoon")).toBeNull();
   });
 
+  test("search reads beyond the 120-character preview", async () => {
+    const text = `${"x".repeat(150)} hidden phrase`;
+    seed([meta("one", text, { starred: true })], { one: text });
+    await renderLibrary();
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "hidden" } });
+
+    expect(await screen.findByRole("link", { name: previewOf(text) })).not.toBeNull();
+  });
+
   test("the empty Saved view points at the drafts, where Save writes through", async () => {
     seed([meta("one", "Level")], { one: "Level" });
     await renderLibrary();
@@ -220,8 +230,8 @@ describe("the library", () => {
     fireEvent.click(screen.getByRole("button", { name: "Read" }));
 
     const reader = (await screen.findByTestId("reader-hash")).textContent ?? "";
-    expect(reader).toContain("t=A man%2C a plan%2C a canal%3A Panama");
-    expect(reader).toContain("from=one");
+    expect(reader).toContain("doc=one");
+    expect(reader).not.toContain("t=");
   });
 
   test("New creates a pending document and opens it", async () => {

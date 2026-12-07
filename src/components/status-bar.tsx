@@ -46,6 +46,7 @@ export default function StatusBar({
   saveDisabled,
   historyOpen,
   onToggleHistory,
+  historyTriggerRef,
   onShared,
 }: {
   facts: EditorFacts;
@@ -60,6 +61,7 @@ export default function StatusBar({
   saveDisabled: boolean;
   historyOpen: boolean;
   onToggleHistory: () => void;
+  historyTriggerRef?: RefObject<HTMLButtonElement | null>;
   onShared: () => void;
 }) {
   return (
@@ -69,7 +71,11 @@ export default function StatusBar({
         <MirrorSwitch enabled={facts.mirrorEnabled} onToggle={onToggleMirror} />
         <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden" />
         <SaveButton status={saveStatus} saved={saved} disabled={saveDisabled} onSave={onSave} />
-        <HistoryButton open={historyOpen} onToggle={onToggleHistory} />
+        <HistoryButton
+          open={historyOpen}
+          onToggle={onToggleHistory}
+          triggerRef={historyTriggerRef}
+        />
         <ShareMenu facts={facts} origin={origin} onShared={onShared} />
         <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden" />
         <FindWordsTrigger ref={triggerRef} expanded={finderOpen} onToggle={onToggleFinder} />
@@ -319,11 +325,20 @@ const SaveButton = ({
   );
 };
 
-const HistoryButton = ({ open, onToggle }: { open: boolean; onToggle: () => void }) => {
+const HistoryButton = ({
+  open,
+  onToggle,
+  triggerRef,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
+}) => {
   const { t } = useI18n();
   return (
     <button
       type="button"
+      ref={triggerRef}
       aria-expanded={open}
       aria-controls={open ? "history-panel" : undefined}
       title={t("history.open")}

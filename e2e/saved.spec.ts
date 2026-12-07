@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { editor, expectNoHorizontalOverflow, replaceAll } from "./helpers";
+import { CONTENT_DB_NAME } from "@/lib/content-backend";
 import { DOCS_INDEX_KEY } from "@/lib/documents";
 import { LEGACY_DOC_KEY } from "@/lib/persistence";
 import { textToDoc } from "@/lib/share-link";
@@ -44,6 +45,7 @@ test("a document is created, renamed and saved", async ({ page }) => {
   await titleInput(page).fill("My palindrome");
   await titleInput(page).press("Enter");
   await page.waitForTimeout(200);
+  await expect(page).toHaveTitle(/My palindrome/);
 
   await openSaved(page);
   // a document created by typing is a draft, not part of the saved collection
@@ -76,8 +78,9 @@ test("a document past the share cap still saves", async ({ page }) => {
   await openSaved(page);
   await expect(page.getByText("1 document")).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove from saved", exact: true })).toBeVisible();
-  // the reader has a 2000-character cap; the library row must not offer it
-  await expect(page.getByRole("button", { name: "Read", exact: true })).toHaveCount(0);
+  // the reader loads the document by id, so long documents are readable
+  await page.getByRole("button", { name: "Read", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your palindrome" })).toBeVisible();
 });
 
 test("the save shortcut does not index an empty document", async ({ page }) => {
@@ -147,7 +150,8 @@ test("Read then Edit this returns to the document instead of duplicating it", as
 
   await openSaved(page);
   await page.getByRole("button", { name: "Read", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "A shared palindrome" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your palindrome" })).toBeVisible();
+  await expect(page).toHaveTitle(/A man, a plan/);
   await page.getByRole("link", { name: "Edit this" }).click();
 
   await expect(page).toHaveURL(new RegExp(`${docPath}$`));
@@ -209,8 +213,23 @@ test("a backup downloads, survives cleared storage and imports with its stars", 
   const backup = await readFile(path!, "utf8");
   expect(JSON.parse(backup).format).toBe("palindromaker-documents");
 
+  // Clear the metadata and the content database. /about does not touch the
+  // document store, so the backend has not lazily opened the DB yet and the
+  // delete is not blocked by an open connection.
   await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await page.goto("/about");
+  await expect(page.getByRole("heading", { name: "About Palindromaker" })).toBeVisible();
+  await page.evaluate(
+    (databaseName) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(databaseName);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error("IndexedDB delete blocked"));
+      }),
+    CONTENT_DB_NAME,
+  );
+  await page.goto("/saved");
   await expect(page.getByText(/No documents yet/)).toBeVisible();
 
   await page.getByRole("button", { name: "Import" }).click();

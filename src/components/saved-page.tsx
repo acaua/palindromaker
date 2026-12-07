@@ -14,6 +14,8 @@ import CopyButton from "@/components/copy-button";
 import ImportDialog from "@/components/import-dialog";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useStorageEstimate } from "@/hooks/use-storage-estimate";
 import { useDocuments } from "@/hooks/use-documents";
 import { useI18n } from "@/hooks/use-i18n";
 import {
@@ -31,10 +33,10 @@ import { dayKey } from "@/lib/daily-palindrome";
 import { MAX_DOCUMENTS } from "@/lib/documents";
 import type { DocumentMeta, DocumentSnapshot } from "@/lib/documents";
 import { downloadBlob } from "@/lib/download";
-import { formatCount, interpolate } from "@/lib/i18n";
+import { formatBytes } from "@/lib/format-bytes";
+import { formatCount, interpolate, UI_LANGUAGE_LOCALES } from "@/lib/i18n";
 import { createLocalDocument } from "@/lib/open-document";
 import { formatRelativeTime } from "@/lib/relative-time";
-import { MAX_SHARE_TEXT, textHash } from "@/lib/share-link";
 
 // The library has two collections: drafts (autosaved, cleaned up at the cap)
 // and saved (the permanent collection). Palindrome status cuts across both.
@@ -54,9 +56,14 @@ export default function SavedPage() {
   const { lang, t } = useI18n();
   const navigate = useNavigate();
   const view = useDocuments();
+  const storageEstimate = useStorageEstimate(view.raw);
   const [filter, setFilter] = useState<Filter>("saved");
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
+  const [searchMatches, setSearchMatches] = useState<{
+    needle: string;
+    ids: Set<string>;
+  } | null>(null);
   const [removed, setRemoved] = useState<DocumentSnapshot[]>([]);
   const [unstarred, setUnstarred] = useState<DocumentMeta | null>(null);
   const [unreadable, setUnreadable] = useState(0);
@@ -67,8 +74,31 @@ export default function SavedPage() {
   const missingRef = useRef(0);
   const undoRef = useRef<HTMLButtonElement>(null);
   const unstarRef = useRef<HTMLButtonElement>(null);
+  const importRef = useRef<HTMLButtonElement>(null);
 
   const needle = normalizeText(query.trim());
+  const debouncedNeedle = useDebouncedValue(needle, 200);
+
+  useEffect(() => {
+    if (debouncedNeedle === "") return;
+    let cancelled = false;
+    void documents
+      .search(debouncedNeedle)
+      .then((ids) => {
+        if (!cancelled) setSearchMatches({ needle: debouncedNeedle, ids });
+      })
+      .catch(() => {
+        if (!cancelled) setSearchMatches({ needle: debouncedNeedle, ids: new Set() });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [documents, debouncedNeedle]);
+
+  // title and the 120-char preview are synchronous; the full-text scan adds
+  // the rest of the document after the debounce
+  const fullTextIds = needle !== "" && searchMatches?.needle === needle ? searchMatches.ids : null;
+  const searching = needle !== "" && searchMatches?.needle !== needle;
   const documentsList = useMemo(
     () =>
       [...view.index.documents]
@@ -78,10 +108,13 @@ export default function SavedPage() {
           if (filter === "palindromes" && !meta.isPalindrome) return false;
           if (needle === "") return true;
           const title = meta.title ?? "";
-          return normalizeText(`${title} ${meta.preview}`).includes(needle);
+          return (
+            normalizeText(`${title} ${meta.preview}`).includes(needle) ||
+            fullTextIds?.has(meta.id) === true
+          );
         })
         .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt)),
-    [view.index.documents, filter, needle],
+    [view.index.documents, filter, needle, fullTextIds],
   );
 
   const titleOf = (meta: DocumentMeta): string =>
@@ -238,16 +271,10 @@ export default function SavedPage() {
     if (unstarred) unstarRef.current?.focus();
   }, [unstarred]);
 
-  const read = async (meta: DocumentMeta) => {
-    const text = await documents.readText(meta.id);
-    if (text === null || text.length > MAX_SHARE_TEXT) return;
-    // `from` lets the reader's Edit this return to this document instead of
-    // creating a duplicate from the fragment
-    void navigate({
-      to: "/p",
-      hash: textHash(text),
-      search: { from: meta.id },
-    });
+  // The reader loads the document by id, so a long document can be read
+  // without putting its text in the URL or hitting the share-length cap.
+  const read = (meta: DocumentMeta) => {
+    void navigate({ to: "/p", search: { doc: meta.id } });
   };
 
   const newDocument = async () => {
@@ -258,13 +285,15 @@ export default function SavedPage() {
   const emptyMessage =
     view.index.documents.length === 0
       ? t("saved.empty")
-      : needle !== ""
-        ? t("saved.emptySearch")
-        : filter === "palindromes"
-          ? t("saved.emptyPalindromes")
-          : filter === "saved"
-            ? t("saved.emptySavedWithDrafts")
-            : t("saved.emptyDrafts");
+      : searching
+        ? t("saved.searching")
+        : needle !== ""
+          ? t("saved.emptySearch")
+          : filter === "palindromes"
+            ? t("saved.emptyPalindromes")
+            : filter === "saved"
+              ? t("saved.emptySavedWithDrafts")
+              : t("saved.emptyDrafts");
 
   return (
     <ReaderMain>
@@ -344,6 +373,21 @@ export default function SavedPage() {
                 <div className="min-w-0">
                   <p className="text-sm text-gray-700">{backupLine}</p>
                   <p className="mt-0.5 text-xs text-gray-500">{t("saved.backupHint")}</p>
+                  {storageEstimate && (
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {interpolate(
+                        t(
+                          storageEstimate.quota > 0
+                            ? "saved.storageUsage"
+                            : "saved.storageUsageNoQuota",
+                        ),
+                        {
+                          used: formatBytes(storageEstimate.usage, UI_LANGUAGE_LOCALES[lang]),
+                          quota: formatBytes(storageEstimate.quota, UI_LANGUAGE_LOCALES[lang]),
+                        },
+                      )}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -365,6 +409,7 @@ export default function SavedPage() {
                     className="max-md:min-h-11"
                   />
                   <button
+                    ref={importRef}
                     type="button"
                     onClick={() => {
                       setImportOpen(true);
@@ -432,7 +477,9 @@ export default function SavedPage() {
                   </button>
                 ))}
               </div>
-              <p className="text-sm text-gray-600">{count}</p>
+              <p role="status" className="text-sm text-gray-600">
+                {count}
+              </p>
             </div>
 
             <label className="mt-3 block">
@@ -448,6 +495,11 @@ export default function SavedPage() {
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm max-md:min-h-11"
               />
             </label>
+            {searching && documentsList.length > 0 && (
+              <p role="status" className="mt-1 text-xs text-gray-500">
+                {t("saved.searching")}
+              </p>
+            )}
 
             {unstarred && (
               <p
@@ -539,8 +591,8 @@ export default function SavedPage() {
                       </button>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1">
-                      {meta.letterCount > 0 && meta.textLength <= MAX_SHARE_TEXT && (
-                        <button type="button" onClick={() => void read(meta)} className={ACTION}>
+                      {meta.letterCount > 0 && (
+                        <button type="button" onClick={() => read(meta)} className={ACTION}>
                           {t("saved.read")}
                         </button>
                       )}
@@ -589,7 +641,15 @@ export default function SavedPage() {
         )}
       </div>
 
-      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} onImport={importBackup} />}
+      {importOpen && (
+        <ImportDialog
+          onClose={() => {
+            setImportOpen(false);
+            importRef.current?.focus();
+          }}
+          onImport={importBackup}
+        />
+      )}
     </ReaderMain>
   );
 }

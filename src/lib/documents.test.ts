@@ -171,6 +171,18 @@ describe("documentsFor", () => {
     expect(store.index().index.lastBackupAt).toBe(AT);
   });
 
+  test("search reads the full text, not only the preview", async () => {
+    const storage = new MemoryStorage();
+    const store = documentsFor(storage);
+    const text = `${"x".repeat(150)} hidden needle`;
+    const id = (await store.create({ text, index: true }))!;
+
+    expect(previewOf(text)).not.toContain("needle");
+    expect(await store.search("needle")).toEqual(new Set([id]));
+    expect(await store.search("missing")).toEqual(new Set());
+    expect(await store.search("")).toEqual(new Set());
+  });
+
   test("listModels reads the text and timeline of every indexed document", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
@@ -31,6 +31,8 @@ export default function HistoryDrawer({
   const { versions } = useAppEnvironment();
   const { lang, t } = useI18n();
   const headingId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const [loaded, setLoaded] = useState<{ key: string; read: VersionsRead } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const readKey = `${docId}|${revision}|${reloadKey}`;
@@ -45,6 +47,12 @@ export default function HistoryDrawer({
       cancelled = true;
     };
   }, [open, docId, versions, readKey]);
+
+  useEffect(() => {
+    if (!open) return;
+    sectionRef.current?.scrollIntoView?.({ block: "nearest" });
+    headingRef.current?.focus();
+  }, [open]);
 
   if (!open) return null;
 
@@ -67,12 +75,18 @@ export default function HistoryDrawer({
 
   return (
     <section
+      ref={sectionRef}
       id="history-panel"
       aria-labelledby={headingId}
       className="mt-3 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
     >
       <div className="flex items-start justify-between gap-3">
-        <h2 id={headingId} className="text-base font-semibold text-gray-900">
+        <h2
+          id={headingId}
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-base font-semibold text-gray-900 outline-none"
+        >
           {t("history.title")}
         </h2>
         <button

@@ -1,6 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Schema } from "@tiptap/pm/model";
 
+import { normalizeText } from "@/lib/check-palindrome";
 import { localBackend } from "@/lib/content-backend";
 import type { ContentBackend, ContentWrite } from "@/lib/content-backend";
 import { docKey, docRevisionKey, JOURNAL_PREFIX } from "@/lib/content-keys";
@@ -300,6 +301,9 @@ export interface DocumentsStore {
   readText: (id: string) => Promise<string | null>;
   meta: (id: string) => DocumentMeta | null;
   listModels: () => Promise<DocumentModel[]>;
+  // the full text of every indexed document, for the library's search; the
+  // index's preview is only 120 characters
+  search: (query: string) => Promise<Set<string>>;
   create: (options: { text: string; index: boolean; protectId?: string }) => Promise<string | null>;
   updateFromEditor: (id: string, facts: { text: string; isPalindrome: boolean }) => void;
   updateVersionMeta: (id: string, counts: { count: number; bytes: number }) => void;
@@ -341,6 +345,19 @@ export const documentsFor = (
     read: (id, schema) => readDocument(backend, id, schema),
     readText,
     meta,
+    async search(query) {
+      const needle = normalizeText(query);
+      if (needle === "") return new Set();
+      const { index, corrupt } = readIndex(storage);
+      if (corrupt) return new Set();
+      const matches = await Promise.all(
+        index.documents.map(async (entry) => {
+          const text = await readText(entry.id);
+          return text !== null && normalizeText(text).includes(needle) ? entry.id : null;
+        }),
+      );
+      return new Set(matches.filter((id): id is string => id !== null));
+    },
     async listModels() {
       const { index, corrupt } = readIndex(storage);
       if (corrupt) return [];

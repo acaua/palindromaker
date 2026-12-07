@@ -155,6 +155,7 @@ export default function Editor({
   }, [setStarred]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
+  const historyRef = useRef<HTMLButtonElement>(null);
   const toggleHistory = useCallback(() => {
     setHistoryOpen((open) => !open);
     setHintVisible(false);
@@ -237,6 +238,7 @@ export default function Editor({
           saveDisabled={storage === null || !currentFacts.hasLetters}
           historyOpen={historyOpen}
           onToggleHistory={toggleHistory}
+          historyTriggerRef={historyRef}
           onShared={() => void captureNow("share")}
         />
       </div>
@@ -267,7 +269,10 @@ export default function Editor({
       <HistoryDrawer
         docId={session.docId}
         open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
+        onClose={() => {
+          setHistoryOpen(false);
+          historyRef.current?.focus();
+        }}
         currentText={currentFacts.raw}
         onSaveVersion={saveVersion}
         revision={revision}

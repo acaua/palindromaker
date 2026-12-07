@@ -1,12 +1,15 @@
-// The reader's "Edit this" round-trip. `/p?from=<id>#t=...` is reached from
-// the library's Read action; carrying the source id back through `/` lets the
-// launcher open that document instead of creating a duplicate from the
-// fragment. A pasted share link has no `from`, and a stale or unknown id is
-// treated the same way: create a new document from the text.
+// The reader's "Edit this" round-trip and the library's local Read. A shared
+// link has no source; `from` carries a document id back to the launcher, and
+// `doc` opens a local document directly in the reader (no share-length cap).
+// A pasted share link has neither, and a stale/unknown id is treated the same
+// way: fall back to the friendly empty card or create from the fragment.
 const MAX_ID_LENGTH = 200;
 
-export const readFromParam = (search: string): string | null => {
-  const value = new URLSearchParams(search).get("from");
+const readParam = (search: string, name: string): string | null => {
+  const value = new URLSearchParams(search).get(name);
   if (!value || value.length > MAX_ID_LENGTH) return null;
   return value;
 };
+
+export const readFromParam = (search: string): string | null => readParam(search, "from");
+export const readDocParam = (search: string): string | null => readParam(search, "doc");
