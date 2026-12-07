@@ -53,6 +53,12 @@ export default function ImportDialog({
     }
   };
 
+  const close = () => {
+    // close the native modal so the browser returns focus to the Import
+    // trigger; the dialog's onClose event unmounts it through the parent
+    dialogRef.current?.close();
+  };
+
   const submit = () => {
     if (busy) return;
     setBusy(true);
@@ -62,7 +68,7 @@ export default function ImportDialog({
           setError(result.message);
           return;
         }
-        onClose();
+        close();
       })
       .finally(() => setBusy(false));
   };
@@ -85,7 +91,7 @@ export default function ImportDialog({
         </h2>
         <button
           type="button"
-          onClick={onClose}
+          onClick={close}
           title={t("saved.importClose")}
           className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
         >
@@ -129,7 +135,7 @@ export default function ImportDialog({
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <button
           type="button"
-          onClick={onClose}
+          onClick={close}
           className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 max-md:min-h-11"
         >
           {t("saved.cancel")}

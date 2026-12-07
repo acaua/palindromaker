@@ -645,7 +645,9 @@ export default function SavedPage() {
         <ImportDialog
           onClose={() => {
             setImportOpen(false);
-            importRef.current?.focus();
+            // after the modal has closed and the dialog has unmounted, return
+            // focus to the control that opened it
+            window.setTimeout(() => importRef.current?.focus(), 0);
           }}
           onImport={importBackup}
         />
