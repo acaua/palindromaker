@@ -48,7 +48,8 @@ export const useVersionCapture = ({
       }
       documents.updateVersionMeta(docId, { count: result.count, bytes: result.bytes });
       setRevision((value) => value + 1);
-      onCaptured?.(kind);
+      // a boundary version is the replaced draft, not a user-visible capture
+      if (kind !== "boundary") onCaptured?.(kind);
       return true;
     },
     [documents, versions, docId, onCaptured, onFailed],
@@ -67,7 +68,7 @@ export const useVersionCapture = ({
     if (previous === null || previous === facts.raw) return;
     dirtyRef.current = true;
 
-    if (mostlyReplaced(previous, facts.raw)) void append(previous, "auto");
+    if (mostlyReplaced(previous, facts.raw)) void append(previous, "boundary");
     if (!shouldCaptureVersion(facts.raw)) return;
 
     const timer = setTimeout(() => {

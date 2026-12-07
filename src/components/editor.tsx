@@ -11,6 +11,7 @@ import type { DocumentSession } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
 import { textToDoc } from "@/lib/share-link";
+import type { VersionKind } from "@/lib/versions";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { useEditorPersistence } from "@/hooks/use-editor-persistence";
 import { useVersionCapture } from "@/hooks/use-version-capture";
@@ -99,7 +100,7 @@ export default function Editor({
   // the one-time hint unseen.
   const [hintVisible, setHintVisible] = useState(false);
   const onCaptured = useCallback(
-    (kind: "auto" | "manual" | "share") => {
+    (kind: VersionKind) => {
       if (kind !== "auto") return;
       if (prefs.read().versionHintSeen === true) return;
       setHintVisible(true);

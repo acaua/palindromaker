@@ -61,6 +61,8 @@ describe("HistoryDrawer", () => {
 
     expect(await screen.findByRole("region", { name: "Version history" })).not.toBeNull();
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(2));
+    // the newest saved version is compared with the current text
+    expect(screen.getByText(/\+ spoon/)).not.toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]!);
 
     await waitFor(() => expect(onRestore).toHaveBeenCalledWith("guitar solo"));

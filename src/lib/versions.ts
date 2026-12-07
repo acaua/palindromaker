@@ -16,8 +16,12 @@ export const MAX_VERSION_TEXT = 100_000;
 export const MAX_VERSIONS = 30;
 export const MAX_VERSION_BYTES = 200_000;
 export const MIN_VERSION_LETTERS = 3;
+// Consecutive automatic captures in one writing session replace the newest
+// auto version instead of piling up one every five-second pause. A manual,
+// share or boundary version ends the run.
+export const AUTO_COALESCE_MS = 10 * 60 * 1000;
 
-export type VersionKind = "auto" | "manual" | "share";
+export type VersionKind = "auto" | "manual" | "share" | "boundary";
 
 export interface Version {
   id: string;
@@ -33,7 +37,7 @@ export interface VersionsState {
 
 export const emptyVersions = (): VersionsState => ({ version: 1, entries: [] });
 
-const KINDS: readonly VersionKind[] = ["auto", "manual", "share"];
+const KINDS: readonly VersionKind[] = ["auto", "manual", "share", "boundary"];
 const isDate = (value: unknown): value is string =>
   typeof value === "string" && !Number.isNaN(Date.parse(value));
 
@@ -108,6 +112,16 @@ export const appendVersion = (
   if (letterCountOf(text) < MIN_VERSION_LETTERS) return { state, appended: false };
   const last = state.entries[state.entries.length - 1];
   if (last && last.text === text) return { state, appended: false };
+  if (
+    last &&
+    kind === "auto" &&
+    last.kind === "auto" &&
+    Date.parse(at) - Date.parse(last.at) <= AUTO_COALESCE_MS
+  ) {
+    const entries = [...state.entries];
+    entries[entries.length - 1] = { ...last, text, at };
+    return { state: { version: 1, entries: prune(entries) }, appended: true };
+  }
   const entry: Version = { id: localId(), text, at, kind };
   return { state: { version: 1, entries: prune([...state.entries, entry]) }, appended: true };
 };

@@ -4,6 +4,7 @@ import { XMarkIcon } from "@heroicons/react/24/outline";
 import { useAppEnvironment } from "@/components/app-environment-context";
 import { useI18n } from "@/hooks/use-i18n";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { textChange, truncateChange } from "@/lib/version-diff";
 import type { VersionsRead } from "@/lib/versions";
 
 // The open document's timeline: an inline panel under the card, the same
@@ -59,7 +60,10 @@ export default function HistoryDrawer({
   // a different document/revision is loading; the previous timeline is only
   // shown while the same key is being refreshed
   const read = loaded?.key === readKey ? loaded.read : null;
-  const entries = read ? [...read.state.entries].reverse() : [];
+  const timeline = read ? read.state.entries : [];
+  const rows = timeline
+    .map((entry, index) => ({ entry, newer: timeline[index + 1]?.text ?? currentText }))
+    .reverse();
 
   const save = () => {
     void onSaveVersion().then(() => setReloadKey((value) => value + 1));
@@ -130,29 +134,44 @@ export default function HistoryDrawer({
             {t("history.clear")}
           </button>
         </div>
-      ) : entries.length === 0 ? (
+      ) : rows.length === 0 ? (
         <p role="status" className="mt-4 text-sm text-gray-500">
           {t("history.empty")}
         </p>
       ) : (
         <ul className="mt-3 list-none space-y-2 p-0">
-          {entries.map((entry) => (
-            <li key={entry.id} className="rounded-lg bg-gray-50 p-3">
-              <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm text-gray-900">
-                {entry.text}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-gray-500">{formatRelativeTime(entry.at, lang)}</span>
-                <button
-                  type="button"
-                  onClick={() => restore(entry.text)}
-                  className="rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11"
-                >
-                  {t("history.restore")}
-                </button>
-              </div>
-            </li>
-          ))}
+          {rows.map(({ entry, newer }) => {
+            const change = textChange(entry.text, newer);
+            return (
+              <li key={entry.id} className="rounded-lg bg-gray-50 p-3">
+                <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm text-gray-900">
+                  {entry.text}
+                </p>
+                {(change.removed !== "" || change.added !== "") && (
+                  <p className="mt-1 flex flex-wrap gap-x-2 whitespace-pre-wrap break-words text-xs">
+                    {change.removed !== "" && (
+                      <span className="text-red-700">− {truncateChange(change.removed)}</span>
+                    )}
+                    {change.added !== "" && (
+                      <span className="text-green-700">+ {truncateChange(change.added)}</span>
+                    )}
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-gray-500">
+                    {formatRelativeTime(entry.at, lang)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => restore(entry.text)}
+                    className="rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11"
+                  >
+                    {t("history.restore")}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

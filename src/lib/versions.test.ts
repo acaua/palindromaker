@@ -82,17 +82,62 @@ describe("appendVersion", () => {
     expect(appendVersion(state, { text: "spoon", at: LATER, kind: "auto" }).appended).toBe(false);
   });
 
+  test("consecutive automatic captures in one session coalesce", () => {
+    let state = appendVersion(emptyVersions(), { text: "one", at: AT, kind: "auto" }).state;
+    state = appendVersion(state, {
+      text: "one two",
+      at: "2026-12-07T10:05:00.000Z",
+      kind: "auto",
+    }).state;
+
+    expect(state.entries).toHaveLength(1);
+    expect(state.entries[0]).toMatchObject({
+      text: "one two",
+      at: "2026-12-07T10:05:00.000Z",
+      kind: "auto",
+    });
+
+    const later = appendVersion(state, {
+      text: "one two three",
+      at: "2026-12-07T11:00:00.000Z",
+      kind: "auto",
+    }).state;
+    expect(later.entries).toHaveLength(2);
+  });
+
+  test("a manual, share or boundary version ends the auto run", () => {
+    const base = appendVersion(emptyVersions(), { text: "one", at: AT, kind: "auto" }).state;
+
+    for (const kind of ["manual", "share", "boundary"] as const) {
+      const broken = appendVersion(base, {
+        text: "one two",
+        at: "2026-12-07T10:01:00.000Z",
+        kind,
+      }).state;
+      const next = appendVersion(broken, {
+        text: "one two three",
+        at: "2026-12-07T10:02:00.000Z",
+        kind: "auto",
+      }).state;
+      expect(next.entries).toHaveLength(3);
+    }
+  });
+
   test("keeps only the newest by count and by bytes", () => {
     let state = emptyVersions();
     for (let index = 0; index < MAX_VERSIONS + 5; index += 1) {
-      state = appendVersion(state, { text: `note ${index}`, at: AT, kind: "auto" }).state;
+      state = appendVersion(state, { text: `note ${index}`, at: AT, kind: "manual" }).state;
     }
     expect(state.entries).toHaveLength(MAX_VERSIONS);
     expect(state.entries.at(-1)?.text).toBe(`note ${MAX_VERSIONS + 4}`);
 
     let big = emptyVersions();
     for (let index = 0; index < 200; index += 1) {
-      big = appendVersion(big, { text: `a${index}${"b".repeat(300)}`, at: AT, kind: "auto" }).state;
+      big = appendVersion(big, {
+        text: `a${index}${"b".repeat(300)}`,
+        at: AT,
+        kind: "manual",
+      }).state;
     }
     expect(versionsBytes(big)).toBeLessThanOrEqual(MAX_VERSION_BYTES);
     expect(big.entries.at(-1)?.text).toBe(`a199${"b".repeat(300)}`);
@@ -145,7 +190,7 @@ describe("versionsFor", () => {
 
     const [first, second] = await Promise.all([
       store.append("doc", { text: "one", at: AT, kind: "auto" }),
-      store.append("doc", { text: "two", at: AT, kind: "auto" }),
+      store.append("doc", { text: "two", at: LATER, kind: "auto" }),
     ]);
 
     expect(first.appended).toBe(true);
