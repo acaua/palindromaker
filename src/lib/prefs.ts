@@ -16,6 +16,12 @@ export interface Prefs {
   uiLang?: UiLanguage;
   mirrorEnabled?: boolean;
   finderOpen?: boolean;
+  // the document model's pointers: where Home goes, and the last document
+  // created without a library entry (cleaned up on the next creation)
+  lastDocId?: string;
+  pendingDocId?: string;
+  // the one-time "a version was saved" hint
+  versionHintSeen?: boolean;
 }
 
 export const DEFAULT_PREFS = {
@@ -37,12 +43,16 @@ const decodePrefs = (storage: StorageLike | null): Prefs => {
   const parsed = readJson(storage, PREFS_STORAGE_KEY);
   if (typeof parsed !== "object" || parsed === null) return {};
 
-  const { lang, uiLang, mirrorEnabled, finderOpen } = parsed as {
-    lang?: unknown;
-    uiLang?: unknown;
-    mirrorEnabled?: unknown;
-    finderOpen?: unknown;
-  };
+  const { lang, uiLang, mirrorEnabled, finderOpen, lastDocId, pendingDocId, versionHintSeen } =
+    parsed as {
+      lang?: unknown;
+      uiLang?: unknown;
+      mirrorEnabled?: unknown;
+      finderOpen?: unknown;
+      lastDocId?: unknown;
+      pendingDocId?: unknown;
+      versionHintSeen?: unknown;
+    };
   const prefs: Prefs = {};
   if (typeof lang === "string" && LANGUAGES.some((info) => info.code === lang)) {
     prefs.lang = lang as Language;
@@ -55,6 +65,15 @@ const decodePrefs = (storage: StorageLike | null): Prefs => {
   }
   if (typeof finderOpen === "boolean") {
     prefs.finderOpen = finderOpen;
+  }
+  if (typeof lastDocId === "string" && lastDocId !== "") {
+    prefs.lastDocId = lastDocId;
+  }
+  if (typeof pendingDocId === "string" && pendingDocId !== "") {
+    prefs.pendingDocId = pendingDocId;
+  }
+  if (typeof versionHintSeen === "boolean") {
+    prefs.versionHintSeen = versionHintSeen;
   }
   return prefs;
 };

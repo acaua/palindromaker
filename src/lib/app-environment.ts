@@ -1,3 +1,7 @@
+import { documentsFor } from "@/lib/documents";
+import { versionsFor } from "@/lib/versions";
+import type { VersionsStore } from "@/lib/versions";
+import type { DocumentsStore } from "@/lib/documents";
 import { detectUiLanguage, resolveUiLanguage } from "@/lib/i18n";
 import type { UiLanguage } from "@/lib/i18n";
 import { prefsFor } from "@/lib/prefs";
@@ -16,6 +20,10 @@ export interface AppEnvironment {
   storage: StorageLike | null;
   prefs: PrefsStore;
   uiLanguage: UiLanguage;
+  // the local document index and timelines, bound to the same storage as
+  // everything else; both are stateless codecs over that storage
+  documents: DocumentsStore;
+  versions: VersionsStore;
 }
 
 export const openAppEnvironment = ({
@@ -29,5 +37,11 @@ export const openAppEnvironment = ({
   // the UI language is a page-load decision: a stored choice, else the
   // browser's, else the app default
   const uiLanguage = resolveUiLanguage(prefs.read().uiLang, detectedLanguages);
-  return { storage, prefs, uiLanguage };
+  return {
+    storage,
+    prefs,
+    uiLanguage,
+    documents: documentsFor(storage),
+    versions: versionsFor(storage),
+  };
 };

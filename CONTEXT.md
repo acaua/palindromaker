@@ -68,77 +68,30 @@ The state where another tab saved a different document while this one held unsav
 **Sample**:
 The starter palindrome shown when storage holds nothing usable. One per UI language.
 
-### Sharing
+### Documents
 
-**Share fragment**:
-The text a reader link carries in its fragment — the link itself is the payload.
+**Document**:
+One local text being written, with its own version history. It joins the library once it has letters; the editor always edits one document.
+_Avoid_: palindrome, draft (for the entity), note
 
-**Share card**:
-The finished palindrome rendered as a picture: the text with its center and outermost mirror pair highlighted, the brand mark, and — when the share link still fits a scannable code — a QR of that link. The text wins over the QR: a long palindrome drops the code rather than shrink into unreadable type or ship a code no camera can read.
-_Avoid_: poster, image share
+**Version**:
+A stable snapshot of a document's reading, kept in its timeline. Versions are full text and capped; restoring one appends the current text first.
+_Avoid_: snapshot, revision (for the timeline unit)
 
-**Reader**:
-The view a shared link opens: the same card and highlights as the editor, but static text that cannot change and needs no keyboard. A tap or the on-screen controls step through the mirror; selection, copy and scroll stay native.
-_Avoid_: viewer.
+**Library**:
+The `/saved` page listing every document, with All / Saved / Palindromes views. The star is what marks a document as saved and protects it from pruning.
+_Avoid_: archive, shelf, collection
 
-**Pivot**:
-The letter the reader has selected; it and its mirror are tinted as a pair. Absent until the reader interacts.
-_Avoid_: caret, cursor.
+**Saved**:
+A document the user starred; it is never pruned and appears in the Saved view.
+_Avoid_: favorite, pinned
 
-**Mirror step**:
-A pair the reader walks together, outermost first and the center last; the unit the reader's controls step through.
-_Avoid_: pair step, navigation step.
+**Backup file**:
+The versioned JSON that carries every document and its versions out of the browser; the only durable copy.
+_Avoid_: export, sync
 
-**Post reference**:
-The reference a reader link carries to a Bluesky post. Opens the post and the palindrome within it.
-
-**Bluesky post share**:
-Posting the finished palindrome to Bluesky through Bluesky's own composer, prefilled with the text plus a link — the full share link, the site root, or the text alone, whichever first fits Bluesky's limit. Never truncated; absent when even the text alone is too long.
-_Avoid_: composer, "post" alone
-
-### Bluesky
-
-**Bluesky post**:
-A post read from Bluesky's public API, and the thing Post reference points at and Post view describes. Not to be confused with the outbound Bluesky post share.
-_Avoid_: status, skeet
-
-**Annotation**:
-A span a Bluesky post declares over its text (a link, mention or tag). Its letters are kept out when the palindrome inside the post is extracted.
-
-**Palindrome extraction**:
-The longest palindrome a post's text contains, taken in letter space. Punctuation hugging it is kept; annotation spans and bare #/@ tokens contribute no letters and cannot be crossed. Fewer than three letters counts as none.
-_Avoid_: substring, match
-
-**Restricted post**:
-A post whose post or record labels mark it adult or unavailable to logged-out viewers. Logged-out reader views also apply account labels and profile `!no-unauthenticated`; Account Explore applies account `!hide`/`!no-unauthenticated` and profile `!no-unauthenticated` to each record without promoting adult or profile-wide labels to every post. Hashtag Explore preserves the legacy post-label-only filter. Its extracted palindrome is withheld. Moderation belongs to the surface, not the post: a post Account Explore lists can still be withheld by the logged-out reader that opens it, because the reader applies the account's adult labels where Account Explore does not.
-_Avoid_: flagged post, NSFW post
-
-**Palindrome tag**:
-A hashtag the Explore page searches in the current UI language, each expanded to its accent-stripped spelling because Bluesky's search treats the two as distinct.
-
-**Daily palindrome**:
-The date-seeded pick of one Palindrome from the current language's hashtag search, shown above the Explore list. Stable for the reader's local day: the page remembers the chosen post and reuses it while it is still among the results.
-_Avoid_: featured post, post of the day
-
-**Post view**:
-How the app presents one post: whether it is restricted, the palindrome it contains (absent when restricted or when there is none), and its text split into plain and annotated spans. The card and the reader share it.
-
-**Surface**:
-One of the places a Bluesky post is shown — hashtag Explore, account Explore, the reader, or a thread. A Surface owns its moderation mode and the posts it lists (tagged and unrestricted; unrestricted and containing a palindrome; every post the Reader opens, with restriction withholding the palindrome; the replies of a post the reader opened, with restriction withholding the reply and the section counting it), and hands each listed post its Post view, so filtering and presentation cannot disagree.
-_Avoid_: feed, list, "view mode"
-
-**Thread palindrome**:
-A palindrome one of a post's replies contains, listed under the reader's own post. The same palindrome posted by several replies collapses to one row, which keeps the best-engaged copy and counts the rest; only the longest few show until the reader asks for the rest, and the section is absent when the replies hold none.
-_Avoid_: reply palindrome, comment palindrome
-
-**Account-owned post**:
-An original post or reply whose author DID and AT-URI repository DID both match the requested account's resolved DID. Reposts, pins, and entries with any feed reason are not account-owned.
-
-**Account palindrome view**:
-The Explore account mode at `/explore?account=…`, showing account-owned posts and replies that contain a palindrome. Older posts load explicitly through the opaque author-feed cursor. Account Explore evaluates post and record labels per record and honors account access labels without using adult/profile-wide labels to suppress the account as a whole.
-
-**Author feed**:
-The chronological public `app.bsky.feed.getAuthorFeed` stream used by the account palindrome view. It requests no pins and the app removes every reason-bearing or foreign-account entry.
+**Current document**:
+The document `/` resumes (or creates) and `/d/:id` edits.
 
 ### Word finder
 

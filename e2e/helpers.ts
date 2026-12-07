@@ -1,7 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { DOC_STORAGE_KEY } from "@/lib/persistence";
-
 export const editor = (page: Page) => page.locator('[contenteditable="true"]');
 
 // a /p#t= share link for the given text
@@ -40,8 +38,21 @@ export async function replaceAll(page: Page, text: string) {
 // are driven by; poll storage until this text has landed
 export const saved = (page: Page, text: string) =>
   expect
-    .poll(() => page.evaluate((key) => localStorage.getItem(key) ?? "", DOC_STORAGE_KEY))
-    .toContain(text);
+    .poll(() =>
+      page.evaluate((value) => {
+        for (let index = 0; index < localStorage.length; index += 1) {
+          const key = localStorage.key(index);
+          if (
+            key?.startsWith("palindromaker:doc:") &&
+            (localStorage.getItem(key) ?? "").includes(value)
+          ) {
+            return true;
+          }
+        }
+        return false;
+      }, text),
+    )
+    .toBe(true);
 
 // no horizontal overflow: a 1px tolerance absorbs subpixel rounding
 export async function expectNoHorizontalOverflow(page: Page) {

@@ -3,7 +3,7 @@
 // reaching for the global itself, so tests can inject their own — and so a
 // browser that blocks site storage cannot take the app down before it
 // renders.
-export type StorageLike = Pick<Storage, "getItem" | "setItem">;
+export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 // the browser's localStorage, or null when it cannot be used. Reading
 // window.localStorage *throws* (rather than returning null) when the

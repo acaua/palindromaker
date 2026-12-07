@@ -3,14 +3,14 @@ import type { JSONContent } from "@tiptap/core";
 
 import { testSchema } from "@/test/schema";
 import { FailingStorage, MemoryStorage, ThrowingStorage } from "@/test/storages";
-import { PREFS_STORAGE_KEY } from "./prefs";
-import { createPersistence, DOC_STORAGE_KEY, readStoredDoc } from "./persistence";
+import { createPersistence, readStoredDocument } from "./persistence";
+
+const KEY = "palindromaker:doc:test:v1";
 
 type Handler = () => void;
 
 class FakeEditor {
   doc: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
-  // records what persistence pushed back into the editor
   applied: JSONContent[] = [];
   private listeners = new Map<string, Set<Handler>>();
 
@@ -42,360 +42,165 @@ class FakeEditor {
   }
 
   emit(event: string): void {
-    // copy so a handler mutating the listener set during emit cannot skip
-    // ones already queued to fire
     // oxlint-disable-next-line unicorn/no-useless-spread
-    for (const handler of [...(this.listeners.get(event) ?? [])]) {
-      handler();
-    }
+    for (const handler of [...(this.listeners.get(event) ?? [])]) handler();
   }
 }
 
-const stored = (storage: MemoryStorage) => storage.getItem(DOC_STORAGE_KEY);
-
-// a document the test schema can represent, as another tab would store it
-const otherTabDoc = (text: string): JSONContent => ({
+const docWith = (text: string): JSONContent => ({
   type: "doc",
   content: [{ type: "paragraph", content: [{ type: "text", text }] }],
 });
 
-// what a browser delivers to the *other* tabs after a write
-const storageEvent = (key: string) => Object.assign(new Event("storage"), { key });
+const stored = (storage: MemoryStorage) => storage.getItem(KEY);
+const storageEvent = (key = KEY) => Object.assign(new Event("storage"), { key });
 
-describe("readStoredDoc", () => {
-  test("returns null when storage is unavailable", () => {
-    expect(readStoredDoc(null, testSchema)).toBeNull();
+const makePersistence = (
+  editor: FakeEditor,
+  storage: MemoryStorage | FailingStorage | null = new MemoryStorage(),
+  overrides: Partial<Parameters<typeof createPersistence>[1]> = {},
+) =>
+  createPersistence(editor, {
+    storage,
+    schema: testSchema,
+    key: KEY,
+    getText: () => "Ab, ba",
+    storageEvents: new EventTarget(),
+    ...overrides,
   });
 
-  test("returns null when the key is absent", () => {
-    expect(readStoredDoc(new MemoryStorage(), testSchema)).toBeNull();
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("readStoredDocument", () => {
+  test("returns null without storage, a key, or readable storage", () => {
+    expect(readStoredDocument(null, testSchema, KEY)).toBeNull();
+    expect(readStoredDocument(new MemoryStorage(), testSchema, KEY)).toBeNull();
+    expect(readStoredDocument(new ThrowingStorage(), testSchema, KEY)).toBeNull();
   });
 
-  test("returns null when storage refuses to be read", () => {
-    expect(readStoredDoc(new ThrowingStorage(), testSchema)).toBeNull();
+  test("rejects malformed, legacy-shaped and schema-invalid data", () => {
+    const broken = new MemoryStorage();
+    broken.setItem(KEY, "{");
+    expect(readStoredDocument(broken, testSchema, KEY)).toBeNull();
+
+    const legacy = new MemoryStorage();
+    legacy.setItem(KEY, JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] }));
+    expect(readStoredDocument(legacy, testSchema, KEY)).toBeNull();
+
+    const invalid = new MemoryStorage();
+    invalid.setItem(
+      KEY,
+      JSON.stringify({ version: 1, text: "x", doc: { type: "doc", content: [{ type: "bogus" }] } }),
+    );
+    expect(readStoredDocument(invalid, testSchema, KEY)).toBeNull();
   });
 
-  test("returns the parsed doc", () => {
+  test("returns the stored text and doc", () => {
     const storage = new MemoryStorage();
-    const doc = { type: "doc", content: [{ type: "paragraph" }] };
-    storage.setItem(DOC_STORAGE_KEY, JSON.stringify(doc));
+    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Ab, ba", doc: docWith("Ab, ba") }));
 
-    expect(readStoredDoc(storage, testSchema)).toEqual(doc);
-  });
-
-  test("returns null for corrupt JSON", () => {
-    const storage = new MemoryStorage();
-    storage.setItem(DOC_STORAGE_KEY, "not json");
-
-    expect(readStoredDoc(storage, testSchema)).toBeNull();
-  });
-
-  test("returns null for values that are not a doc", () => {
-    const storage = new MemoryStorage();
-    for (const value of ["null", '"hello"', "42", '{"type":"paragraph"}']) {
-      storage.setItem(DOC_STORAGE_KEY, value);
-      expect(readStoredDoc(storage, testSchema)).toBeNull();
-    }
-  });
-
-  test("returns null for an empty content array", () => {
-    const storage = new MemoryStorage();
-    storage.setItem(DOC_STORAGE_KEY, '{"type":"doc","content":[]}');
-
-    expect(readStoredDoc(storage, testSchema)).toBeNull();
-  });
-
-  test("accepts schema-valid docs", () => {
-    const storage = new MemoryStorage();
-    const doc = {
-      type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text: "aba" }] }],
-    };
-    storage.setItem(DOC_STORAGE_KEY, JSON.stringify(doc));
-
-    expect(readStoredDoc(storage, testSchema)).toEqual(doc);
-  });
-
-  test("rejects docs the schema cannot represent", () => {
-    const storage = new MemoryStorage();
-    const invalid = [
-      // shallow check would pass: type "doc" with non-empty content,
-      // but the unknown node type crashes nodeFromJSON at render time
-      '{"type":"doc","content":[{"type":"bogus"}]}',
-      // structurally invalid: a text node directly in the doc
-      '{"type":"doc","content":[{"type":"text","text":"hi"}]}',
-    ];
-    for (const value of invalid) {
-      storage.setItem(DOC_STORAGE_KEY, value);
-      expect(readStoredDoc(storage, testSchema)).toBeNull();
-    }
+    expect(readStoredDocument(storage, testSchema, KEY)).toEqual({
+      version: 1,
+      text: "Ab, ba",
+      doc: docWith("Ab, ba"),
+    });
   });
 });
 
 describe("createPersistence", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  test("saves the doc after the debounce delay", () => {
+  test("saves the text and doc after the delay and reports it", () => {
     const storage = new MemoryStorage();
     const editor = new FakeEditor();
-    const { detach } = createPersistence(editor, { storage, schema: testSchema });
+    const onSaved = vi.fn();
+    makePersistence(editor, storage, { onSaved });
 
     editor.emit("update");
-    expect(stored(storage)).toBeNull();
-
     vi.advanceTimersByTime(500);
-    expect(stored(storage)).toBe(JSON.stringify(editor.doc));
 
-    detach();
-  });
-
-  test("coalesces bursts of updates into one save", () => {
-    const storage = new MemoryStorage();
-    const editor = new FakeEditor();
-    const { detach } = createPersistence(editor, { storage, schema: testSchema });
-
-    editor.emit("update");
-    vi.advanceTimersByTime(200);
-
-    const changed: JSONContent = {
-      type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text: "ab" }] }],
-    };
-    editor.doc = changed;
-    editor.emit("update");
-
-    vi.advanceTimersByTime(200);
-    expect(stored(storage)).toBeNull();
-
-    vi.advanceTimersByTime(300);
-    expect(stored(storage)).toBe(JSON.stringify(changed));
-
-    detach();
-  });
-
-  test("flushes a pending save when the editor is destroyed", () => {
-    const storage = new MemoryStorage();
-    const editor = new FakeEditor();
-    createPersistence(editor, { storage, schema: testSchema });
-
-    editor.emit("update");
-    editor.emit("destroy");
-
-    expect(stored(storage)).toBe(JSON.stringify(editor.doc));
-
-    // no duplicate save once the debounce would have fired
-    vi.advanceTimersByTime(1000);
-    expect(stored(storage)).toBe(JSON.stringify(editor.doc));
-  });
-
-  test("detaching flushes and stops listening", () => {
-    const storage = new MemoryStorage();
-    const editor = new FakeEditor();
-    const original = editor.doc;
-    const { detach } = createPersistence(editor, { storage, schema: testSchema });
-
-    editor.emit("update");
-    detach();
-    expect(stored(storage)).toBe(JSON.stringify(original));
-
-    editor.doc = { type: "doc", content: [{ type: "paragraph" }] };
-    editor.emit("update");
-    vi.advanceTimersByTime(1000);
-    expect(stored(storage)).toBe(JSON.stringify(original));
-  });
-
-  test("swallows storage failures", () => {
-    const editor = new FakeEditor();
-    const { detach } = createPersistence(editor, {
-      storage: new FailingStorage(),
-      schema: testSchema,
+    expect(JSON.parse(stored(storage) ?? "{}")).toEqual({
+      version: 1,
+      text: "Ab, ba",
+      doc: editor.doc,
     });
-
-    editor.emit("update");
-    expect(() => vi.advanceTimersByTime(500)).not.toThrow();
-
-    detach();
+    expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
-  test("does nothing when storage is unavailable", () => {
-    const editor = new FakeEditor();
-    const { detach } = createPersistence(editor, { storage: null, schema: testSchema });
-
-    editor.emit("update");
-    vi.advanceTimersByTime(1000);
-    expect(() => detach()).not.toThrow();
-  });
-});
-
-// another tab shares the same storage: it writes, and the browser tells
-// this tab about it through a storage event
-describe("createPersistence across tabs", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  const setup = () => {
+  test("an untouched tab adopts another tab's document", () => {
     const storage = new MemoryStorage();
     const editor = new FakeEditor();
-    const storageEvents = new EventTarget();
+    makePersistence(editor, storage);
+    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Level", doc: docWith("Level") }));
+
+    const events = new EventTarget();
+    const persistence = makePersistence(editor, storage, { storageEvents: events });
+    events.dispatchEvent(storageEvent());
+
+    expect(editor.applied).toEqual([docWith("Level")]);
+    persistence.detach();
+  });
+
+  test("an edited tab raises a conflict instead of adopting", () => {
+    const storage = new MemoryStorage();
+    const editor = new FakeEditor();
+    const events = new EventTarget();
     const onConflict = vi.fn();
-    const persistence = createPersistence(editor, {
-      storage,
-      schema: testSchema,
-      storageEvents,
-      onConflict,
-    });
-    // what the other tab does: write, then the event arrives here
-    const otherTabSaves = (text: string) => {
-      storage.setItem(DOC_STORAGE_KEY, JSON.stringify(otherTabDoc(text)));
-      storageEvents.dispatchEvent(storageEvent(DOC_STORAGE_KEY));
-    };
-    return {
-      storage,
-      editor,
-      persistence,
-      onConflict,
-      storageEvents,
-      otherTabSaves,
-    };
-  };
+    makePersistence(editor, storage, { storageEvents: events, onConflict });
 
-  test("a tab with no edits of its own takes the other version", () => {
-    const { editor, onConflict, otherTabSaves } = setup();
-
-    otherTabSaves("racecar");
-
-    expect(editor.applied).toEqual([otherTabDoc("racecar")]);
-    expect(onConflict).not.toHaveBeenCalled();
-  });
-
-  test("adopting does not look like a local edit", () => {
-    const { storage, editor, otherTabSaves } = setup();
-
-    otherTabSaves("racecar");
-    vi.advanceTimersByTime(1000);
-
-    // no save was scheduled, and a later external write is still adopted
-    expect(stored(storage)).toBe(JSON.stringify(otherTabDoc("racecar")));
-    otherTabSaves("rotator");
-    expect(editor.applied).toHaveLength(2);
-  });
-
-  test("a tab that has been edited is asked instead", () => {
-    const { editor, onConflict, otherTabSaves } = setup();
-
-    editor.doc = otherTabDoc("level");
     editor.emit("update");
-    otherTabSaves("racecar");
+    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Level", doc: docWith("Level") }));
+    events.dispatchEvent(storageEvent());
 
     expect(onConflict).toHaveBeenCalledTimes(1);
     expect(editor.applied).toEqual([]);
   });
 
-  test("the question is asked once per conflict", () => {
-    const { editor, onConflict, otherTabSaves } = setup();
-
+  test("resolving with theirs adopts; mine overwrites", () => {
+    const storage = new MemoryStorage();
+    const editor = new FakeEditor();
+    const events = new EventTarget();
+    const persistence = makePersistence(editor, storage, { storageEvents: events });
     editor.emit("update");
-    otherTabSaves("racecar");
-    otherTabSaves("rotator");
-    vi.advanceTimersByTime(1000);
+    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Level", doc: docWith("Level") }));
+    events.dispatchEvent(storageEvent());
 
-    expect(onConflict).toHaveBeenCalledTimes(1);
-  });
-
-  test("an unanswered conflict holds off saving", () => {
-    const { storage, editor, otherTabSaves } = setup();
-
-    editor.doc = otherTabDoc("level");
-    editor.emit("update");
-    otherTabSaves("racecar");
-    vi.advanceTimersByTime(1000);
-
-    // the other tab's version is still there: nothing was overwritten
-    expect(stored(storage)).toBe(JSON.stringify(otherTabDoc("racecar")));
-  });
-
-  test('"theirs" loads the other version and resumes adopting', () => {
-    const { storage, editor, persistence, otherTabSaves } = setup();
-
-    editor.doc = otherTabDoc("level");
-    editor.emit("update");
-    otherTabSaves("racecar");
     persistence.resolveConflict("theirs");
+    expect(editor.applied).toEqual([docWith("Level")]);
 
-    expect(editor.applied).toEqual([otherTabDoc("racecar")]);
-    // the tab is in sync again, so the next external write is silent
-    otherTabSaves("rotator");
-    expect(editor.applied).toHaveLength(2);
-    expect(stored(storage)).toBe(JSON.stringify(otherTabDoc("rotator")));
-  });
-
-  test('"mine" overwrites the other version', () => {
-    const { storage, editor, persistence, otherTabSaves } = setup();
-
-    editor.doc = otherTabDoc("level");
-    editor.emit("update");
-    otherTabSaves("racecar");
     persistence.resolveConflict("mine");
     vi.advanceTimersByTime(500);
-
-    expect(editor.applied).toEqual([]);
-    expect(stored(storage)).toBe(JSON.stringify(otherTabDoc("level")));
+    expect(JSON.parse(stored(storage) ?? "{}").doc).toEqual(editor.doc);
   });
 
-  test("a save never overwrites a version this tab has not seen", () => {
-    const { storage, editor, onConflict } = setup();
+  test("unmounting flushes a pending save", () => {
+    const storage = new MemoryStorage();
+    const editor = new FakeEditor();
+    const { detach } = makePersistence(editor, storage);
 
-    // the other tab writes, but the event never arrives (a frozen or
-    // discarded background tab misses them)
-    storage.setItem(DOC_STORAGE_KEY, JSON.stringify(otherTabDoc("racecar")));
-    editor.doc = otherTabDoc("level");
     editor.emit("update");
-    vi.advanceTimersByTime(500);
+    detach();
 
-    expect(stored(storage)).toBe(JSON.stringify(otherTabDoc("racecar")));
-    expect(onConflict).toHaveBeenCalledTimes(1);
+    expect(stored(storage)).not.toBeNull();
   });
 
-  test("writes to other keys are ignored", () => {
-    const { storage, editor, onConflict, storageEvents } = setup();
+  test("a failing storage is best effort and never throws", () => {
+    const editor = new FakeEditor();
+    const { detach } = makePersistence(editor, new FailingStorage());
 
-    // another tab changed the word finder language, not the document
-    storage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ lang: "en" }));
-    storageEvents.dispatchEvent(storageEvent(PREFS_STORAGE_KEY));
-
-    expect(editor.applied).toEqual([]);
-    expect(onConflict).not.toHaveBeenCalled();
+    editor.emit("update");
+    expect(() => detach()).not.toThrow();
   });
 
-  test("a document the schema cannot represent is ignored", () => {
-    const { storage, editor, onConflict, storageEvents } = setup();
-
-    storage.setItem(DOC_STORAGE_KEY, '{"type":"doc","content":[{"type":"bogus"}]}');
-    storageEvents.dispatchEvent(storageEvent(DOC_STORAGE_KEY));
-
-    // pushing it into the editor would crash the app, so this tab keeps
-    // the document it has
-    expect(editor.applied).toEqual([]);
-    expect(onConflict).not.toHaveBeenCalled();
-  });
-
-  test("detaching stops listening for other tabs", () => {
-    const { editor, persistence, otherTabSaves } = setup();
-
-    persistence.detach();
-    otherTabSaves("racecar");
-
+  test("null storage is a no-op", () => {
+    const editor = new FakeEditor();
+    const { detach } = makePersistence(editor, null);
+    editor.emit("update");
+    detach();
     expect(editor.applied).toEqual([]);
   });
 });

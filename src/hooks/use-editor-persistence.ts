@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { docKey } from "@/lib/documents";
 import { createPersistence } from "@/lib/persistence";
 import type {
   ConflictChoice,
@@ -8,13 +9,18 @@ import type {
   StoreContext,
 } from "@/lib/persistence";
 
-// Ties doc persistence to the editor's lifetime and turns the cross-tab
-// conflict into component state. `editor` is the only live dependency;
-// the store context is injected like everywhere else, so the hook is
-// testable with a stub editor.
+// Ties one document's persistence to the editor's lifetime and turns the
+// cross-tab conflict into component state. The key is per document, so two
+// tabs editing different documents never conflict.
 export const useEditorPersistence = (
   editor: PersistenceEditor | null,
-  { storage, schema }: StoreContext,
+  {
+    storage,
+    schema,
+    docId,
+    getText,
+    onSaved,
+  }: StoreContext & { docId: string; getText: () => string; onSaved?: () => void },
 ): { conflict: boolean; resolveConflict: (choice: ConflictChoice) => void } => {
   const [conflict, setConflict] = useState(false);
   const persistenceRef = useRef<Persistence | null>(null);
@@ -24,6 +30,9 @@ export const useEditorPersistence = (
     const handle = createPersistence(editor, {
       storage,
       schema,
+      key: docKey(docId),
+      getText,
+      onSaved,
       onConflict: () => setConflict(true),
     });
     persistenceRef.current = handle;
@@ -31,7 +40,7 @@ export const useEditorPersistence = (
       handle.detach();
       persistenceRef.current = null;
     };
-  }, [editor, storage, schema]);
+  }, [editor, storage, schema, docId, getText, onSaved]);
 
   const resolveConflict = useCallback((choice: ConflictChoice) => {
     persistenceRef.current?.resolveConflict(choice);

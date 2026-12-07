@@ -7,8 +7,11 @@ import {
   LinkIcon,
   MagnifyingGlassIcon,
   PhotoIcon,
+  StarIcon,
   XCircleIcon,
 } from "@heroicons/react/24/solid";
+import { ClockIcon } from "@heroicons/react/24/outline";
+import { StarIcon as StarIconOutline } from "@heroicons/react/24/outline";
 
 import { CopyStatus } from "@/components/copy-button";
 import { planBlueskyShare } from "@/lib/bluesky-share";
@@ -26,6 +29,10 @@ const ShareCardDialog = lazy(() => import("@/components/share-card-dialog"));
 // presentational — the editor state arrives as `facts` and the origin as a
 // prop, so it can be tested without ProseMirror or a real location and the
 // derivation lives in editor-facts.ts.
+// how the last save ended; the button shows the success, the live region says
+// the whole sentence
+export type SaveStatus = "idle" | "saved" | "already" | "unavailable";
+
 export default function StatusBar({
   facts,
   origin,
@@ -33,6 +40,13 @@ export default function StatusBar({
   finderOpen,
   onToggleFinder,
   triggerRef,
+  onSave,
+  saved,
+  saveStatus,
+  saveDisabled,
+  historyOpen,
+  onToggleHistory,
+  onShared,
 }: {
   facts: EditorFacts;
   origin: string;
@@ -40,6 +54,13 @@ export default function StatusBar({
   finderOpen: boolean;
   onToggleFinder: () => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
+  onSave: () => void;
+  saved: boolean;
+  saveStatus: SaveStatus;
+  saveDisabled: boolean;
+  historyOpen: boolean;
+  onToggleHistory: () => void;
+  onShared: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2.5 md:justify-between md:px-5">
@@ -47,7 +68,9 @@ export default function StatusBar({
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <MirrorSwitch enabled={facts.mirrorEnabled} onToggle={onToggleMirror} />
         <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden" />
-        <ShareMenu facts={facts} origin={origin} />
+        <SaveButton status={saveStatus} saved={saved} disabled={saveDisabled} onSave={onSave} />
+        <HistoryButton open={historyOpen} onToggle={onToggleHistory} />
+        <ShareMenu facts={facts} origin={origin} onShared={onShared} />
         <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden" />
         <FindWordsTrigger ref={triggerRef} expanded={finderOpen} onToggle={onToggleFinder} />
       </div>
@@ -98,7 +121,15 @@ const MenuAction = ({
 // link, or opens Bluesky's composer. It is position:fixed so the card's
 // overflow-hidden cannot clip it; it follows the trigger on scroll and
 // flips below when there is no room above.
-const ShareMenu = ({ facts, origin }: { facts: EditorFacts; origin: string }) => {
+const ShareMenu = ({
+  facts,
+  origin,
+  onShared,
+}: {
+  facts: EditorFacts;
+  origin: string;
+  onShared: () => void;
+}) => {
   const { t } = useI18n();
   const { copied, copy } = useCopyFeedback();
   const { open, toggle, close, triggerRef, panelRef, panelId } = useDisclosure();
@@ -180,6 +211,7 @@ const ShareMenu = ({ facts, origin }: { facts: EditorFacts; origin: string }) =>
           icon={<ClipboardDocumentIcon className="h-4 w-4 text-gray-500" />}
           onClick={() => {
             close(true);
+            onShared();
             copy(raw);
           }}
           title={t("share.copyText")}
@@ -190,6 +222,7 @@ const ShareMenu = ({ facts, origin }: { facts: EditorFacts; origin: string }) =>
           icon={<LinkIcon className="h-4 w-4 text-gray-500" />}
           onClick={() => {
             close(true);
+            onShared();
             copy(buildShareUrl(raw, origin));
           }}
           title={t("share.copyLink")}
@@ -200,6 +233,7 @@ const ShareMenu = ({ facts, origin }: { facts: EditorFacts; origin: string }) =>
           icon={<PhotoIcon className="h-4 w-4 text-gray-500" />}
           onClick={() => {
             close(true);
+            onShared();
             setImageOpen(true);
           }}
           title={t("share.image")}
@@ -210,6 +244,7 @@ const ShareMenu = ({ facts, origin }: { facts: EditorFacts; origin: string }) =>
           icon={<BlueskyIcon className={`h-4 w-4 ${blueskyUrl ? "text-[#0285FF]" : ""}`} />}
           onClick={() => {
             close(true);
+            onShared();
             if (blueskyUrl) window.open(blueskyUrl, "_blank", "noopener,noreferrer");
           }}
           disabled={postDisabled}
@@ -232,6 +267,69 @@ const ShareMenu = ({ facts, origin }: { facts: EditorFacts; origin: string }) =>
         </Suspense>
       )}
     </>
+  );
+};
+
+const SaveButton = ({
+  status,
+  saved,
+  disabled,
+  onSave,
+}: {
+  status: SaveStatus;
+  saved: boolean;
+  disabled: boolean;
+  onSave: () => void;
+}) => {
+  const { t } = useI18n();
+  const isSaved = saved || status === "saved" || status === "already";
+  const message =
+    status === "saved"
+      ? t("save.savedStatus")
+      : status === "already"
+        ? t("save.already")
+        : status === "unavailable"
+          ? t("save.unavailable")
+          : null;
+  return (
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        title={t("save.title")}
+        onClick={onSave}
+        className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium max-md:min-h-11 ${
+          disabled
+            ? "cursor-not-allowed text-gray-400"
+            : "cursor-pointer text-gray-700 hover:bg-gray-100"
+        }`}
+      >
+        {isSaved ? (
+          <StarIcon aria-hidden="true" className="h-4 w-4 text-amber-500" />
+        ) : (
+          <StarIconOutline aria-hidden="true" className="h-4 w-4 text-gray-500" />
+        )}
+        {isSaved ? t("save.saved") : t("save.label")}
+      </button>
+      {message && <CopyStatus label={message} />}
+    </>
+  );
+};
+
+const HistoryButton = ({ open, onToggle }: { open: boolean; onToggle: () => void }) => {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={open ? "history-panel" : undefined}
+      title={t("history.open")}
+      onClick={onToggle}
+      className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
+    >
+      <ClockIcon aria-hidden="true" className="h-4 w-4" />
+      <span className="sr-only">{t("history.open")}</span>
+    </button>
   );
 };
 

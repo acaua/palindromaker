@@ -11,6 +11,10 @@ export class MemoryStorage {
   setItem(key: string, value: string): void {
     this.map.set(key, value);
   }
+
+  removeItem(key: string): void {
+    this.map.delete(key);
+  }
 }
 
 export class FailingStorage {
@@ -21,6 +25,10 @@ export class FailingStorage {
   setItem(): void {
     throw new Error("quota exceeded");
   }
+
+  removeItem(): void {
+    throw new Error("quota exceeded");
+  }
 }
 
 export class ThrowingStorage {
@@ -29,6 +37,10 @@ export class ThrowingStorage {
   }
 
   setItem(): void {
+    throw new Error("access denied");
+  }
+
+  removeItem(): void {
     throw new Error("access denied");
   }
 }

@@ -3,7 +3,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { editor, clearEditor, replaceAll, saved, typeText } from "./helpers";
 import { mirrorWord } from "@/lib/mirror-word";
-import { DOC_STORAGE_KEY } from "@/lib/persistence";
+import { LEGACY_DOC_KEY } from "@/lib/persistence";
 import { SAMPLE_CONTENT, SAMPLE_CONTENT_PT } from "@/lib/sample";
 
 // the status line is plain text now: role + color class, scoped apart from
@@ -201,7 +201,7 @@ test("the panel's ✕ closes it and hands focus back to the trigger", async ({ p
 test("falls back to the sample palindrome when storage is corrupt", async ({ page }) => {
   await page.addInitScript((key) => {
     localStorage.setItem(key, "not json");
-  }, DOC_STORAGE_KEY);
+  }, LEGACY_DOC_KEY);
 
   await page.reload();
 
@@ -212,7 +212,7 @@ test("falls back to the sample palindrome when storage holds unknown nodes", asy
   // parseable JSON the editor schema rejects would crash during render
   await page.addInitScript((key) => {
     localStorage.setItem(key, JSON.stringify({ type: "doc", content: [{ type: "bogus" }] }));
-  }, DOC_STORAGE_KEY);
+  }, LEGACY_DOC_KEY);
 
   await page.reload();
 
@@ -313,6 +313,12 @@ test("keeps working when the browser blocks site storage", async ({ page }) => {
 
   await expect(editor(page)).toContainText(SAMPLE_CONTENT);
   await expect(greenStatus(page)).toBeVisible();
+
+  // a title cannot be written without storage, but the typed value must stay
+  const title = page.getByLabel("Document title");
+  await title.fill("Still here");
+  await title.press("Enter");
+  await expect(title).toHaveValue("Still here");
 
   // editing still works, it just is not remembered
   await replaceAll(page, "hello world");

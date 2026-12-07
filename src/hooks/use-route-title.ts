@@ -9,6 +9,7 @@ const TITLE_KEYS: Record<string, MessageKey> = {
   "/about": "meta.about",
   "/explore": "meta.explore",
   "/p": "meta.reader",
+  "/saved": "meta.saved",
 };
 
 // One title for the whole app, driven by the route and the UI language. It
@@ -19,7 +20,9 @@ export const useRouteTitle = (): void => {
     select: ({ location }) => location.pathname,
   });
   const { t } = useI18n();
-  const key = TITLE_KEYS[pathname] ?? "error.notFound.title";
+  const key = pathname.startsWith("/d/")
+    ? "meta.editor"
+    : (TITLE_KEYS[pathname] ?? "error.notFound.title");
 
   useEffect(() => {
     document.title = `${t(key)} · Palindromaker`;
