@@ -210,6 +210,7 @@ export const fr: Table = {
   "meta.saved": "Mes palindromes",
   "meta.editor": "Éditeur",
   "home.opening": "Ouverture de votre document…",
+  "home.failed": "Impossible d’ouvrir ou de créer un document dans ce navigateur.",
   "editor.titleAria": "Titre du document",
   "editor.titlePlaceholder": "Ajouter un titre",
   "editor.autosaveHint":
@@ -236,6 +237,7 @@ export const fr: Table = {
   "saved.emptyPalindromes": "Aucun document ne se lit dans les deux sens pour l’instant.",
   "saved.emptySearch": "Aucun résultat.",
   "saved.viewDrafts": "Voir les brouillons",
+  "saved.showMore": "Afficher plus",
   "saved.palindromeBadge": "palindrome",
   "saved.versionsOne": "{count} version",
   "saved.versionsMany": "{count} versions",
@@ -283,6 +285,8 @@ export const fr: Table = {
   "save.removed": "Retiré de votre bibliothèque",
   "save.already": "Déjà dans votre bibliothèque",
   "save.unavailable": "Ce document ne peut pas être enregistré.",
+  "save.failed":
+    "Impossible d’enregistrer dans ce navigateur. Vos dernières modifications peuvent être perdues.",
   "save.title": "Enregistrer dans votre bibliothèque",
   "save.removeTitle": "Retirer de votre bibliothèque",
   "history.open": "Historique",
@@ -290,6 +294,7 @@ export const fr: Table = {
   "history.hint":
     "Les versions sont enregistrées automatiquement quand le texte reste immobile ; vous pouvez aussi en enregistrer une maintenant.",
   "history.empty": "Pas encore de version.",
+  "history.loading": "Chargement des versions…",
   "history.corrupt": "L’historique des versions n’a pas pu être lu.",
   "history.clear": "Effacer l’historique",
   "history.restore": "Restaurer",

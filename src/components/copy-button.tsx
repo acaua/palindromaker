@@ -29,7 +29,7 @@ export default function CopyButton({
   copiedLabel: string;
   // read at click time, so the caller builds the payload without it
   // running on every render
-  getText: () => string;
+  getText: () => string | Promise<string>;
   // only after the clipboard accepted the text; a failed copy stays silent
   onCopied?: () => void;
   icon: ReactNode;
@@ -44,7 +44,9 @@ export default function CopyButton({
         type="button"
         disabled={disabled}
         title={title}
-        onClick={() => copy(getText(), onCopied)}
+        onClick={() => {
+          void Promise.resolve(getText()).then((text) => copy(text, onCopied));
+        }}
         className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium ${
           disabled
             ? "cursor-not-allowed text-gray-400"

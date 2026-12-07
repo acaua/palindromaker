@@ -27,6 +27,7 @@ beforeEach(() => {
 const makeSession = (overrides: Partial<DocumentSession> = {}): DocumentSession => ({
   docId: "test-doc",
   content: textToDoc("A b, b a"),
+  text: "A b, b a",
   mirrorEnabled: false,
   finderOpen: false,
   starred: false,
@@ -98,10 +99,12 @@ describe("Editor", () => {
     expect(save.getAttribute("disabled")).toBeNull();
     fireEvent.click(save);
 
-    const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
-      documents: Array<{ id: string; starred: boolean }>;
-    };
-    expect(index.documents[0]).toMatchObject({ id: "test-doc", starred: true });
+    await waitFor(() => {
+      const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+        documents: Array<{ id: string; starred: boolean }>;
+      };
+      expect(index.documents[0]).toMatchObject({ id: "test-doc", starred: true });
+    });
   });
 
   test("a saved document can be removed from the collection", async () => {
@@ -137,10 +140,12 @@ describe("Editor", () => {
 
     expect(await screen.findByRole("button", { name: "Save" })).not.toBeNull();
     expect(screen.getByText("Removed from your library")).not.toBeNull();
-    const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
-      documents: Array<{ id: string; starred: boolean }>;
-    };
-    expect(index.documents[0]).toMatchObject({ id: "test-doc", starred: false });
+    await waitFor(() => {
+      const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+        documents: Array<{ id: string; starred: boolean }>;
+      };
+      expect(index.documents[0]).toMatchObject({ id: "test-doc", starred: false });
+    });
   });
 
   test("the save shortcut does not index an empty document", async () => {

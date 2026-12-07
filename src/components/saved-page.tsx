@@ -37,6 +37,8 @@ import { MAX_SHARE_TEXT, textHash } from "@/lib/share-link";
 // and saved (the permanent collection). Palindrome status cuts across both.
 type Filter = "saved" | "drafts" | "palindromes";
 
+const PAGE_SIZE = 50;
+
 const ACTION =
   "inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11";
 
@@ -51,6 +53,7 @@ export default function SavedPage() {
   const view = useDocuments();
   const [filter, setFilter] = useState<Filter>("saved");
   const [query, setQuery] = useState("");
+  const [visible, setVisible] = useState(PAGE_SIZE);
   const [removed, setRemoved] = useState<DocumentSnapshot[]>([]);
   const [unstarred, setUnstarred] = useState<DocumentMeta | null>(null);
   const [unreadable, setUnreadable] = useState(0);
@@ -89,6 +92,7 @@ export default function SavedPage() {
           count: formatCount(lang, documentsList.length),
         });
   const draftsCount = view.index.documents.filter((meta) => !meta.starred).length;
+  const visibleDocuments = documentsList.slice(0, visible);
 
   const fullOfSaved =
     view.index.documents.length >= MAX_DOCUMENTS &&
@@ -114,8 +118,8 @@ export default function SavedPage() {
   // Built lazily on a backup action: listModels reads every document and
   // timeline, and its length against the index is the only way to notice a
   // document whose key can no longer be read.
-  const backupJson = () => {
-    const models = documents.listModels();
+  const backupJson = async () => {
+    const models = await documents.listModels();
     const missing = Math.max(0, view.index.documents.length - models.length);
     missingRef.current = missing;
     setUnreadable(missing);
@@ -130,8 +134,8 @@ export default function SavedPage() {
     view.refresh();
   };
 
-  const backUp = () => {
-    const json = backupJson();
+  const backUp = async () => {
+    const json = await backupJson();
     downloadBlob(
       new Blob([json], { type: "application/json" }),
       `palindromaker-documents-${dayKey(new Date())}.json`,
@@ -139,7 +143,9 @@ export default function SavedPage() {
     markBackedUp();
   };
 
-  const importBackup = (text: string): { ok: boolean; message: string } => {
+  const copyBackup = async () => backupJson();
+
+  const importBackup = async (text: string): Promise<{ ok: boolean; message: string }> => {
     const parsed = parseBackup(text);
     if (!parsed.ok) {
       return {
@@ -153,12 +159,13 @@ export default function SavedPage() {
       };
     }
     if (view.corrupt) return { ok: false, message: t("saved.importInvalid") };
-    const merged = mergeDocuments(documents.listModels(), parsed.value);
+    const current = await documents.listModels();
+    const merged = mergeDocuments(current, parsed.value);
     const pruned = pruneModels(merged.documents);
     const prunedCount = merged.documents.length - pruned.length;
     // an import can add a document while the page is at the cap; keep the
     // document the user is about to return to
-    if (!documents.importAll(pruned, new Date().toISOString(), prefs.read().lastDocId)) {
+    if (!(await documents.importAll(pruned, new Date().toISOString(), prefs.read().lastDocId))) {
       return { ok: false, message: t("saved.importInvalid") };
     }
     view.refresh();
@@ -177,22 +184,22 @@ export default function SavedPage() {
     return { ok: true, message: "" };
   };
 
-  const toggleStar = (meta: DocumentMeta) => {
+  const toggleStar = async (meta: DocumentMeta) => {
     const next = !meta.starred;
-    if (!documents.setStarred(meta.id, next)) return;
+    if (!(await documents.setStarred(meta.id, next))) return;
     setUnstarred(next ? null : meta);
     view.refresh();
   };
 
-  const undoUnstar = () => {
+  const undoUnstar = async () => {
     if (!unstarred) return;
-    documents.setStarred(unstarred.id, true);
+    if (!(await documents.setStarred(unstarred.id, true))) return;
     setUnstarred(null);
     view.refresh();
   };
 
-  const remove = (id: string) => {
-    const snapshot = documents.remove(id);
+  const remove = async (id: string) => {
+    const snapshot = await documents.remove(id);
     if (!snapshot) return;
     if (prefs.read().lastDocId === id) prefs.write({ lastDocId: "" });
     if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
@@ -200,10 +207,10 @@ export default function SavedPage() {
     view.refresh();
   };
 
-  const undo = () => {
+  const undo = async () => {
     const snapshot = removed[removed.length - 1];
     if (!snapshot) return;
-    if (!documents.restore(snapshot)) return;
+    if (!(await documents.restore(snapshot))) return;
     setRemoved((previous) => previous.slice(0, -1));
     view.refresh();
   };
@@ -217,8 +224,8 @@ export default function SavedPage() {
     if (unstarred) unstarRef.current?.focus();
   }, [unstarred]);
 
-  const read = (meta: DocumentMeta) => {
-    const text = documents.readText(meta.id);
+  const read = async (meta: DocumentMeta) => {
+    const text = await documents.readText(meta.id);
     if (text === null || text.length > MAX_SHARE_TEXT) return;
     // `from` lets the reader's Edit this return to this document instead of
     // creating a duplicate from the fragment
@@ -229,9 +236,9 @@ export default function SavedPage() {
     });
   };
 
-  const newDocument = () => {
-    const id = createLocalDocument(environment, "");
-    void navigate({ to: "/d/$id", params: { id } });
+  const newDocument = async () => {
+    const id = await createLocalDocument(environment, "");
+    if (id) void navigate({ to: "/d/$id", params: { id } });
   };
 
   const emptyMessage =
@@ -257,7 +264,7 @@ export default function SavedPage() {
           </div>
           <button
             type="button"
-            onClick={newDocument}
+            onClick={() => void newDocument()}
             className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700 max-md:min-h-11"
           >
             <PlusIcon aria-hidden="true" className="h-4 w-4" />
@@ -292,9 +299,10 @@ export default function SavedPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      documents.clear();
-                      setConfirmReset(false);
-                      view.refresh();
+                      void documents.clear().then(() => {
+                        setConfirmReset(false);
+                        view.refresh();
+                      });
                     }}
                     className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700 max-md:min-h-11"
                   >
@@ -326,7 +334,7 @@ export default function SavedPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={backUp}
+                    onClick={() => void backUp()}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700 max-md:min-h-11"
                   >
                     <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4" />
@@ -336,7 +344,7 @@ export default function SavedPage() {
                     label={t("saved.copyBackup")}
                     title={t("saved.copyBackup")}
                     copiedLabel={t("share.copied")}
-                    getText={backupJson}
+                    getText={copyBackup}
                     onCopied={markBackedUp}
                     icon={<ArrowUpTrayIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
                     className="max-md:min-h-11"
@@ -383,8 +391,11 @@ export default function SavedPage() {
                     key={option}
                     type="button"
                     aria-pressed={filter === option}
-                    onClick={() => setFilter(option)}
-                    className={`cursor-pointer rounded-md px-3 py-2 text-sm font-medium transition max-md:min-h-11 ${
+                    onClick={() => {
+                      setFilter(option);
+                      setVisible(PAGE_SIZE);
+                    }}
+                    className={`cursor-pointer rounded-md px-3 py-2 text-sm font-medium max-md:min-h-11 ${
                       filter === option
                         ? "bg-violet-600 text-white"
                         : "text-gray-700 hover:bg-gray-100"
@@ -406,7 +417,10 @@ export default function SavedPage() {
               <input
                 type="search"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setVisible(PAGE_SIZE);
+                }}
                 placeholder={t("saved.search")}
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm max-md:min-h-11"
               />
@@ -418,7 +432,12 @@ export default function SavedPage() {
                 className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
               >
                 {t("saved.movedToDrafts")}
-                <button ref={unstarRef} type="button" onClick={undoUnstar} className={ACTION}>
+                <button
+                  ref={unstarRef}
+                  type="button"
+                  onClick={() => void undoUnstar()}
+                  className={ACTION}
+                >
                   {t("saved.undo")}
                 </button>
               </p>
@@ -432,7 +451,10 @@ export default function SavedPage() {
                 {filter === "saved" && draftsCount > 0 && needle === "" && (
                   <button
                     type="button"
-                    onClick={() => setFilter("drafts")}
+                    onClick={() => {
+                      setFilter("drafts");
+                      setVisible(PAGE_SIZE);
+                    }}
                     className={`mt-2 ${ACTION}`}
                   >
                     {t("saved.viewDrafts")}
@@ -441,7 +463,7 @@ export default function SavedPage() {
               </div>
             ) : (
               <ul className="mt-3 list-none space-y-2 p-0">
-                {documentsList.map((meta) => (
+                {visibleDocuments.map((meta) => (
                   <li
                     key={meta.id}
                     className="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
@@ -483,7 +505,7 @@ export default function SavedPage() {
                         aria-pressed={meta.starred}
                         aria-label={meta.starred ? t("saved.unstar") : t("saved.star")}
                         title={meta.starred ? t("saved.unstar") : t("saved.star")}
-                        onClick={() => toggleStar(meta)}
+                        onClick={() => void toggleStar(meta)}
                         className="rounded-lg p-1.5 text-amber-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
                       >
                         {meta.starred ? (
@@ -495,13 +517,13 @@ export default function SavedPage() {
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1">
                       {meta.letterCount > 0 && meta.textLength <= MAX_SHARE_TEXT && (
-                        <button type="button" onClick={() => read(meta)} className={ACTION}>
+                        <button type="button" onClick={() => void read(meta)} className={ACTION}>
                           {t("saved.read")}
                         </button>
                       )}
                       <button
                         type="button"
-                        onClick={() => remove(meta.id)}
+                        onClick={() => void remove(meta.id)}
                         className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 max-md:min-h-11"
                       >
                         <TrashIcon aria-hidden="true" className="h-4 w-4" />
@@ -511,6 +533,18 @@ export default function SavedPage() {
                   </li>
                 ))}
               </ul>
+            )}
+
+            {documentsList.length > visible && (
+              <p className="mt-3">
+                <button
+                  type="button"
+                  onClick={() => setVisible((value) => value + PAGE_SIZE)}
+                  className={ACTION}
+                >
+                  {t("saved.showMore")}
+                </button>
+              </p>
             )}
 
             {removed.length > 0 && (
@@ -523,7 +557,7 @@ export default function SavedPage() {
                   : interpolate(t("saved.deletedMany"), {
                       count: formatCount(lang, removed.length),
                     })}
-                <button ref={undoRef} type="button" onClick={undo} className={ACTION}>
+                <button ref={undoRef} type="button" onClick={() => void undo()} className={ACTION}>
                   {t("saved.undo")}
                 </button>
               </p>

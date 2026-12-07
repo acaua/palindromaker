@@ -35,21 +35,41 @@ export async function replaceAll(page: Page, text: string) {
 }
 
 // the debounced save is what cross-tab reactions (reload, another tab)
-// are driven by; poll storage until this text has landed
+// are driven by; poll the content store until this text has landed
 export const saved = (page: Page, text: string) =>
   expect
     .poll(() =>
-      page.evaluate((value) => {
-        for (let index = 0; index < localStorage.length; index += 1) {
-          const key = localStorage.key(index);
-          if (
-            key?.startsWith("palindromaker:doc:") &&
-            (localStorage.getItem(key) ?? "").includes(value)
-          ) {
-            return true;
-          }
+      page.evaluate(async (value) => {
+        const database = await new Promise<IDBDatabase>((resolve, reject) => {
+          // no version: open the latest, or create it with the stores the app
+          // expects. Asking for version 1 explicitly could create a storeless
+          // database that the app (also version 1) would never upgrade.
+          const request = indexedDB.open("palindromaker:contents");
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains("docs")) db.createObjectStore("docs");
+            if (!db.objectStoreNames.contains("versions")) db.createObjectStore("versions");
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        try {
+          const documents = await new Promise<string[]>((resolve, reject) => {
+            const transaction = database.transaction("docs", "readonly");
+            const request = transaction.objectStore("docs").getAll();
+            request.onsuccess = () => resolve(request.result as string[]);
+            request.onerror = () => reject(request.error);
+          });
+          return documents.some((raw) => {
+            try {
+              return (JSON.parse(raw) as { text?: string }).text?.includes(value) === true;
+            } catch {
+              return raw.includes(value);
+            }
+          });
+        } finally {
+          database.close();
         }
-        return false;
       }, text),
     )
     .toBe(true);

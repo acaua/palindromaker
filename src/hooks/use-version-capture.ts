@@ -7,9 +7,9 @@ import type { VersionKind } from "@/lib/versions";
 
 export interface VersionCapture {
   // called for a share (and anything else that leaves the app)
-  captureNow: (kind: VersionKind) => void;
+  captureNow: (kind: VersionKind) => Promise<boolean>;
   // the drawer's explicit Save version
-  saveVersion: () => void;
+  saveVersion: () => Promise<boolean>;
   // bumped whenever a version lands, so the drawer can re-read
   revision: number;
 }
@@ -37,9 +37,9 @@ export const useVersionCapture = ({
   }, [facts]);
 
   const append = useCallback(
-    (text: string, kind: VersionKind) => {
+    async (text: string, kind: VersionKind) => {
       if (!shouldCaptureVersion(text)) return false;
-      const result = versions.append(docId, { text, kind });
+      const result = await versions.append(docId, { text, kind });
       if (!result.appended) return false;
       documents.updateVersionMeta(docId, { count: result.count, bytes: result.bytes });
       setRevision((value) => value + 1);
@@ -50,15 +50,11 @@ export const useVersionCapture = ({
   );
 
   const captureNow = useCallback(
-    (kind: VersionKind) => {
-      append(latestRef.current.raw, kind);
-    },
+    (kind: VersionKind) => append(latestRef.current.raw, kind),
     [append],
   );
 
-  const saveVersion = useCallback(() => {
-    captureNow("manual");
-  }, [captureNow]);
+  const saveVersion = useCallback(() => captureNow("manual"), [captureNow]);
 
   useEffect(() => {
     const previous = previousRef.current;
@@ -66,10 +62,12 @@ export const useVersionCapture = ({
     if (previous === null || previous === facts.raw) return;
     dirtyRef.current = true;
 
-    if (mostlyReplaced(previous, facts.raw)) append(previous, "auto");
+    if (mostlyReplaced(previous, facts.raw)) void append(previous, "auto");
     if (!shouldCaptureVersion(facts.raw)) return;
 
-    const timer = setTimeout(() => append(latestRef.current.raw, "auto"), VERSION_IDLE_MS);
+    const timer = setTimeout(() => {
+      void append(latestRef.current.raw, "auto");
+    }, VERSION_IDLE_MS);
     return () => clearTimeout(timer);
   }, [facts.raw, append]);
 
@@ -79,7 +77,7 @@ export const useVersionCapture = ({
   useEffect(() => {
     const flush = () => {
       if (!dirtyRef.current) return;
-      append(latestRef.current.raw, "auto");
+      void append(latestRef.current.raw, "auto");
     };
     const onHide = () => flush();
     window.addEventListener("pagehide", onHide);

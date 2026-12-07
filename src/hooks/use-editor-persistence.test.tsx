@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import type { JSONContent } from "@tiptap/core";
 
 import { useEditorPersistence } from "@/hooks/use-editor-persistence";
+import { localBackend } from "@/lib/content-backend";
 import { docKey } from "@/lib/documents";
 import type { PersistenceEditor } from "@/lib/persistence";
 import { testSchema } from "@/test/schema";
@@ -46,6 +47,10 @@ class StubEditor implements PersistenceEditor {
   }
 }
 
+const settle = async () => {
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+};
+
 const savedValue = (storage: MemoryStorage, docId: string) => {
   const raw = storage.getItem(docKey(docId));
   return raw === null ? null : (JSON.parse(raw) as { text: string });
@@ -63,6 +68,7 @@ describe("useEditorPersistence", () => {
   test("does nothing with a null editor", () => {
     const { result } = renderHook(() =>
       useEditorPersistence(null, {
+        backend: localBackend(new MemoryStorage()),
         storage: new MemoryStorage(),
         schema: testSchema,
         docId: "doc-1",
@@ -73,12 +79,13 @@ describe("useEditorPersistence", () => {
     expect(result.current.conflict).toBe(false);
   });
 
-  test("saves to the document's own key and reports it", () => {
+  test("saves to the document's own key and reports it", async () => {
     const storage = new MemoryStorage();
     const editor = new StubEditor();
     const onSaved = vi.fn();
     const { unmount } = renderHook(() =>
       useEditorPersistence(editor, {
+        backend: localBackend(storage),
         storage,
         schema: testSchema,
         docId: "doc-1",
@@ -87,9 +94,10 @@ describe("useEditorPersistence", () => {
       }),
     );
 
-    act(() => {
+    await act(async () => {
       editor.emit("update");
       vi.advanceTimersByTime(500);
+      await settle();
     });
 
     expect(savedValue(storage, "doc-1")).toMatchObject({ text: "Ab, ba" });
@@ -97,12 +105,13 @@ describe("useEditorPersistence", () => {
     unmount();
   });
 
-  test("two documents never share a key", () => {
+  test("two documents never share a key", async () => {
     const storage = new MemoryStorage();
     const first = new StubEditor();
     const second = new StubEditor();
     const { unmount: unmountFirst } = renderHook(() =>
       useEditorPersistence(first, {
+        backend: localBackend(storage),
         storage,
         schema: testSchema,
         docId: "doc-1",
@@ -111,6 +120,7 @@ describe("useEditorPersistence", () => {
     );
     const { unmount: unmountSecond } = renderHook(() =>
       useEditorPersistence(second, {
+        backend: localBackend(storage),
         storage,
         schema: testSchema,
         docId: "doc-2",
@@ -118,10 +128,11 @@ describe("useEditorPersistence", () => {
       }),
     );
 
-    act(() => {
+    await act(async () => {
       first.emit("update");
       second.emit("update");
       vi.advanceTimersByTime(500);
+      await settle();
     });
 
     expect(savedValue(storage, "doc-1")).toMatchObject({ text: "one" });
@@ -135,6 +146,7 @@ describe("useEditorPersistence", () => {
     const editor = new StubEditor();
     const { unmount } = renderHook(() =>
       useEditorPersistence(editor, {
+        backend: localBackend(storage),
         storage,
         schema: testSchema,
         docId: "doc-1",

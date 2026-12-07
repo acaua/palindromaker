@@ -1,18 +1,20 @@
+import type { ContentBackend } from "@/lib/content-backend";
+import { versionsKey } from "@/lib/content-keys";
 import { asRecord, asString } from "@/lib/json";
 import { letterCountOf } from "@/lib/letters";
 import { localId } from "@/lib/local-id";
-import { readRaw } from "@/lib/storage";
-import type { StorageLike } from "@/lib/storage";
 
 // One document's timeline. Versions are full-text snapshots of the reading,
 // not diffs: simple, restorable and bounded by a small cap.
 
-export const versionsKey = (id: string): string => `palindromaker:versions:${id}:v1`;
-// The storage cap for a version. Sharing and the reader stop at the smaller
-// MAX_SHARE_TEXT; a document itself is not truncated.
-export const MAX_DOCUMENT_TEXT = 20_000;
+export { versionsKey };
+// The per-version text cap. Sharing and the reader stop at the much smaller
+// MAX_SHARE_TEXT; a document itself is not truncated. IndexedDB gives the
+// timeline room, so a long reading can now keep several versions instead of
+// only the newest one.
+export const MAX_VERSION_TEXT = 100_000;
 export const MAX_VERSIONS = 30;
-export const MAX_VERSION_BYTES = 20_000;
+export const MAX_VERSION_BYTES = 200_000;
 export const MIN_VERSION_LETTERS = 3;
 
 export type VersionKind = "auto" | "manual" | "share";
@@ -42,7 +44,7 @@ export const parseVersion = (value: unknown): Version | null => {
   const text = asString(entry.text);
   const at = asString(entry.at);
   const kind = asString(entry.kind);
-  if (!id || !text || text.trim() === "" || text.length > MAX_DOCUMENT_TEXT) return null;
+  if (!id || !text || text.trim() === "" || text.length > MAX_VERSION_TEXT) return null;
   if (!isDate(at)) return null;
   if (!KINDS.includes((kind ?? "auto") as VersionKind)) return null;
   return { id, text, at, kind: (kind ?? "auto") as VersionKind };
@@ -79,8 +81,8 @@ export interface VersionsRead {
   raw: string | null;
 }
 
-export const readVersions = (storage: StorageLike | null, id: string): VersionsRead => {
-  const raw = readRaw(storage, versionsKey(id));
+export const readVersions = async (backend: ContentBackend, id: string): Promise<VersionsRead> => {
+  const raw = await backend.readVersions(id);
   if (raw === null) return { state: emptyVersions(), corrupt: false, raw: null };
   try {
     const state = parseVersions(JSON.parse(raw));
@@ -90,25 +92,17 @@ export const readVersions = (storage: StorageLike | null, id: string): VersionsR
   }
 };
 
-export const writeVersions = (
-  storage: StorageLike | null,
+export const writeVersions = async (
+  backend: ContentBackend,
   id: string,
   state: VersionsState,
-): boolean => {
-  if (!storage) return false;
-  try {
-    storage.setItem(versionsKey(id), JSON.stringify(state));
-    return true;
-  } catch {
-    return false;
-  }
-};
+): Promise<boolean> => backend.writeVersions(id, JSON.stringify(state));
 
 export const appendVersion = (
   state: VersionsState,
   { text, at, kind }: { text: string; at: string; kind: VersionKind },
 ): { state: VersionsState; appended: boolean } => {
-  if (text.trim() === "" || text.length > MAX_DOCUMENT_TEXT) {
+  if (text.trim() === "" || text.length > MAX_VERSION_TEXT) {
     return { state, appended: false };
   }
   if (letterCountOf(text) < MIN_VERSION_LETTERS) return { state, appended: false };
@@ -139,20 +133,19 @@ export const mergeVersions = (
 };
 
 export interface VersionsStore {
-  read: (id: string) => VersionsRead;
+  read: (id: string) => Promise<VersionsRead>;
   append: (
     id: string,
     entry: { text: string; at?: string; kind: VersionKind },
-  ) => { appended: boolean; count: number; bytes: number };
-  replace: (id: string, state: VersionsState) => boolean;
-  clear: (id: string) => boolean;
+  ) => Promise<{ appended: boolean; count: number; bytes: number }>;
+  replace: (id: string, state: VersionsState) => Promise<boolean>;
+  clear: (id: string) => Promise<boolean>;
 }
 
-export const versionsFor = (storage: StorageLike | null): VersionsStore => ({
-  read: (id) => readVersions(storage, id),
-  append(id, { text, at = new Date().toISOString(), kind }) {
-    if (!storage) return { appended: false, count: 0, bytes: 0 };
-    const { state, corrupt } = readVersions(storage, id);
+export const versionsFor = (backend: ContentBackend): VersionsStore => ({
+  read: (id) => readVersions(backend, id),
+  async append(id, { text, at = new Date().toISOString(), kind }) {
+    const { state, corrupt } = await readVersions(backend, id);
     if (corrupt) return { appended: false, count: 0, bytes: 0 };
     const next = appendVersion(state, { text, at, kind });
     if (!next.appended) {
@@ -160,7 +153,7 @@ export const versionsFor = (storage: StorageLike | null): VersionsStore => ({
     }
     // a failed write (quota) must not look like a captured version: the
     // caller would move the index counts and show the hint for nothing
-    if (!writeVersions(storage, id, next.state)) {
+    if (!(await writeVersions(backend, id, next.state))) {
       return { appended: false, count: state.entries.length, bytes: versionsBytes(state) };
     }
     return {
@@ -169,11 +162,11 @@ export const versionsFor = (storage: StorageLike | null): VersionsStore => ({
       bytes: versionsBytes(next.state),
     };
   },
-  replace(id, state) {
+  async replace(id, state) {
     const parsed = parseVersions(state);
-    return parsed ? writeVersions(storage, id, parsed) : false;
+    return parsed ? writeVersions(backend, id, parsed) : false;
   },
   clear(id) {
-    return writeVersions(storage, id, emptyVersions());
+    return writeVersions(backend, id, emptyVersions());
   },
 });

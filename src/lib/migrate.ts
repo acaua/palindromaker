@@ -1,5 +1,7 @@
 import type { Schema } from "@tiptap/pm/model";
 
+import { localBackend } from "@/lib/content-backend";
+import type { ContentBackend } from "@/lib/content-backend";
 import { docTextFromJson, documentsFor, readIndex } from "@/lib/documents";
 import { asRecord, asString } from "@/lib/json";
 import { letterKeyOf } from "@/lib/letters";
@@ -20,27 +22,37 @@ export interface MigrationResult {
   firstDocId: string | null;
 }
 
-export const migrateStorage = (storage: StorageLike | null, schema: Schema): MigrationResult => {
+export const migrateStorage = async (
+  storage: StorageLike | null,
+  schema: Schema,
+  backend: ContentBackend = localBackend(storage),
+): Promise<MigrationResult> => {
   if (!storage) return { migrated: false, firstDocId: null };
   const current = readIndex(storage);
   if (current.raw !== null) {
     return { migrated: false, firstDocId: current.index.documents[0]?.id ?? null };
   }
 
-  const documents = documentsFor(storage);
-  const versions = versionsFor(storage);
+  const documents = documentsFor(storage, backend);
+  const versions = versionsFor(backend);
   const seen = new Set<string>();
   let firstDocId: string | null = null;
 
-  const add = (text: string, starred: boolean, at: string, versioned: boolean): string | null => {
+  const add = async (
+    text: string,
+    starred: boolean,
+    at: string,
+    versioned: boolean,
+  ): Promise<string | null> => {
     if (text.trim() === "") return null;
     const key = letterKeyOf(text) || text.trim();
     if (seen.has(key)) return null;
     seen.add(key);
-    const id = documents.create({ text, index: true });
-    if (starred) documents.setStarred(id, true);
+    const id = await documents.create({ text, index: true });
+    if (!id) return null;
+    if (starred) await documents.setStarred(id, true);
     if (versioned) {
-      const result = versions.append(id, { text, at, kind: "auto" });
+      const result = await versions.append(id, { text, at, kind: "auto" });
       if (result.appended) {
         documents.updateVersionMeta(id, { count: result.count, bytes: result.bytes });
       }
@@ -52,7 +64,7 @@ export const migrateStorage = (storage: StorageLike | null, schema: Schema): Mig
   const legacy = readJson(storage, LEGACY_DOC_KEY);
   const legacyText = legacy === undefined ? null : docTextFromJson(schema, legacy);
   if (legacyText !== null) {
-    firstDocId = add(legacyText, true, new Date().toISOString(), false);
+    firstDocId = await add(legacyText, true, new Date().toISOString(), false);
   }
 
   // the unshipped snapshot shelf, if this browser was used to test it
@@ -66,7 +78,7 @@ export const migrateStorage = (storage: StorageLike | null, schema: Schema): Mig
       const updatedAt = asString(record?.updatedAt);
       const at =
         updatedAt && !Number.isNaN(Date.parse(updatedAt)) ? updatedAt : new Date().toISOString();
-      const id = add(text, record?.starred === true, at, true);
+      const id = await add(text, record?.starred === true, at, true);
       if (!firstDocId && id) firstDocId = id;
     }
   }

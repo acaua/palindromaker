@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import type { JSONContent } from "@tiptap/core";
 
+import { localBackend } from "@/lib/content-backend";
+import { docKey, docRevisionKey, JOURNAL_KEY } from "@/lib/content-keys";
 import { testSchema } from "@/test/schema";
 import { FailingStorage, MemoryStorage, ThrowingStorage } from "@/test/storages";
 import { createPersistence, readStoredDocument } from "./persistence";
 
-const KEY = "palindromaker:doc:test:v1";
+const DOC_ID = "test";
+const KEY = docKey(DOC_ID);
+const REVISION = docRevisionKey(DOC_ID);
 
 type Handler = () => void;
 
@@ -53,7 +57,12 @@ const docWith = (text: string): JSONContent => ({
 });
 
 const stored = (storage: MemoryStorage) => storage.getItem(KEY);
-const storageEvent = (key = KEY) => Object.assign(new Event("storage"), { key });
+const storageEvent = (key = REVISION) => Object.assign(new Event("storage"), { key });
+
+// the backend and the journal/revision are promises; let their microtasks run
+const settle = async () => {
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+};
 
 const makePersistence = (
   editor: FakeEditor,
@@ -61,9 +70,10 @@ const makePersistence = (
   overrides: Partial<Parameters<typeof createPersistence>[1]> = {},
 ) =>
   createPersistence(editor, {
+    backend: localBackend(storage),
+    docId: DOC_ID,
     storage,
     schema: testSchema,
-    key: KEY,
     getText: () => "Ab, ba",
     storageEvents: new EventTarget(),
     ...overrides,
@@ -78,34 +88,38 @@ afterEach(() => {
 });
 
 describe("readStoredDocument", () => {
-  test("returns null without storage, a key, or readable storage", () => {
-    expect(readStoredDocument(null, testSchema, KEY)).toBeNull();
-    expect(readStoredDocument(new MemoryStorage(), testSchema, KEY)).toBeNull();
-    expect(readStoredDocument(new ThrowingStorage(), testSchema, KEY)).toBeNull();
+  test("returns null without storage, a key, or readable storage", async () => {
+    expect(await readStoredDocument(localBackend(null), testSchema, DOC_ID)).toBeNull();
+    expect(
+      await readStoredDocument(localBackend(new MemoryStorage()), testSchema, DOC_ID),
+    ).toBeNull();
+    expect(
+      await readStoredDocument(localBackend(new ThrowingStorage()), testSchema, DOC_ID),
+    ).toBeNull();
   });
 
-  test("rejects malformed, legacy-shaped and schema-invalid data", () => {
+  test("rejects malformed, legacy-shaped and schema-invalid data", async () => {
     const broken = new MemoryStorage();
     broken.setItem(KEY, "{");
-    expect(readStoredDocument(broken, testSchema, KEY)).toBeNull();
+    expect(await readStoredDocument(localBackend(broken), testSchema, DOC_ID)).toBeNull();
 
     const legacy = new MemoryStorage();
     legacy.setItem(KEY, JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] }));
-    expect(readStoredDocument(legacy, testSchema, KEY)).toBeNull();
+    expect(await readStoredDocument(localBackend(legacy), testSchema, DOC_ID)).toBeNull();
 
     const invalid = new MemoryStorage();
     invalid.setItem(
       KEY,
       JSON.stringify({ version: 1, text: "x", doc: { type: "doc", content: [{ type: "bogus" }] } }),
     );
-    expect(readStoredDocument(invalid, testSchema, KEY)).toBeNull();
+    expect(await readStoredDocument(localBackend(invalid), testSchema, DOC_ID)).toBeNull();
   });
 
-  test("returns the stored text and doc", () => {
+  test("returns the stored text and doc", async () => {
     const storage = new MemoryStorage();
     storage.setItem(KEY, JSON.stringify({ version: 1, text: "Ab, ba", doc: docWith("Ab, ba") }));
 
-    expect(readStoredDocument(storage, testSchema, KEY)).toEqual({
+    expect(await readStoredDocument(localBackend(storage), testSchema, DOC_ID)).toEqual({
       version: 1,
       text: "Ab, ba",
       doc: docWith("Ab, ba"),
@@ -114,7 +128,7 @@ describe("readStoredDocument", () => {
 });
 
 describe("createPersistence", () => {
-  test("saves the text and doc after the delay and reports it", () => {
+  test("saves the text and doc after the delay and reports it", async () => {
     const storage = new MemoryStorage();
     const editor = new FakeEditor();
     const onSaved = vi.fn();
@@ -122,6 +136,7 @@ describe("createPersistence", () => {
 
     editor.emit("update");
     vi.advanceTimersByTime(500);
+    await settle();
 
     expect(JSON.parse(stored(storage) ?? "{}")).toEqual({
       version: 1,
@@ -129,9 +144,39 @@ describe("createPersistence", () => {
       doc: editor.doc,
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
+    // the revision and the journal are the per-document cross-tab/durability
+    // markers, not part of the content
+    expect(storage.getItem(REVISION)).not.toBeNull();
+    expect(storage.getItem(JOURNAL_KEY)).toBeNull();
   });
 
-  test("an untouched tab adopts another tab's document", () => {
+  test("a save that cannot finish leaves a recoverable journal", async () => {
+    const storage = new MemoryStorage();
+    const editor = new FakeEditor();
+    const onSaveError = vi.fn();
+    makePersistence(editor, storage, {
+      onSaveError,
+      backend: {
+        ...localBackend(storage),
+        writeDoc: async () => false,
+      },
+    });
+
+    editor.emit("update");
+    vi.advanceTimersByTime(500);
+    await settle();
+
+    expect(onSaveError).toHaveBeenCalledTimes(1);
+    expect(storage.getItem(REVISION)).toBeNull();
+    const journal = JSON.parse(storage.getItem(JOURNAL_KEY) ?? "{}") as {
+      id?: string;
+      stored?: { text?: string };
+    };
+    expect(journal.id).toBe(DOC_ID);
+    expect(journal.stored?.text).toBe("Ab, ba");
+  });
+
+  test("an untouched tab adopts another tab's document", async () => {
     const storage = new MemoryStorage();
     const editor = new FakeEditor();
     makePersistence(editor, storage);
@@ -140,12 +185,13 @@ describe("createPersistence", () => {
     const events = new EventTarget();
     const persistence = makePersistence(editor, storage, { storageEvents: events });
     events.dispatchEvent(storageEvent());
+    await settle();
 
     expect(editor.applied).toEqual([docWith("Level")]);
     persistence.detach();
   });
 
-  test("an edited tab raises a conflict instead of adopting", () => {
+  test("an edited tab raises a conflict instead of adopting", async () => {
     const storage = new MemoryStorage();
     const editor = new FakeEditor();
     const events = new EventTarget();
@@ -155,12 +201,13 @@ describe("createPersistence", () => {
     editor.emit("update");
     storage.setItem(KEY, JSON.stringify({ version: 1, text: "Level", doc: docWith("Level") }));
     events.dispatchEvent(storageEvent());
+    await settle();
 
     expect(onConflict).toHaveBeenCalledTimes(1);
     expect(editor.applied).toEqual([]);
   });
 
-  test("resolving with theirs adopts; mine overwrites", () => {
+  test("resolving with theirs adopts; mine overwrites", async () => {
     const storage = new MemoryStorage();
     const editor = new FakeEditor();
     const events = new EventTarget();
@@ -168,32 +215,39 @@ describe("createPersistence", () => {
     editor.emit("update");
     storage.setItem(KEY, JSON.stringify({ version: 1, text: "Level", doc: docWith("Level") }));
     events.dispatchEvent(storageEvent());
+    await settle();
 
     persistence.resolveConflict("theirs");
+    await settle();
     expect(editor.applied).toEqual([docWith("Level")]);
 
     persistence.resolveConflict("mine");
     vi.advanceTimersByTime(500);
+    await settle();
     expect(JSON.parse(stored(storage) ?? "{}").doc).toEqual(editor.doc);
   });
 
-  test("unmounting flushes a pending save", () => {
+  test("unmounting flushes a pending save", async () => {
     const storage = new MemoryStorage();
     const editor = new FakeEditor();
     const { detach } = makePersistence(editor, storage);
 
     editor.emit("update");
     detach();
+    await settle();
 
     expect(stored(storage)).not.toBeNull();
   });
 
-  test("a failing storage is best effort and never throws", () => {
+  test("a failing storage is best effort and never throws", async () => {
     const editor = new FakeEditor();
-    const { detach } = makePersistence(editor, new FailingStorage());
+    const onSaveError = vi.fn();
+    const { detach } = makePersistence(editor, new FailingStorage(), { onSaveError });
 
     editor.emit("update");
     expect(() => detach()).not.toThrow();
+    await settle();
+    expect(onSaveError).toHaveBeenCalled();
   });
 
   test("null storage is a no-op", () => {

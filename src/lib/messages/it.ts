@@ -208,6 +208,7 @@ export const it: Table = {
   "meta.saved": "I miei palindromi",
   "meta.editor": "Editor",
   "home.opening": "Apertura del documento…",
+  "home.failed": "Non è stato possibile aprire o creare un documento in questo browser.",
   "editor.titleAria": "Titolo del documento",
   "editor.titlePlaceholder": "Aggiungi un titolo",
   "editor.autosaveHint":
@@ -233,6 +234,7 @@ export const it: Table = {
   "saved.emptyPalindromes": "Nessun documento si legge uguale nei due sensi adesso.",
   "saved.emptySearch": "Nessun risultato.",
   "saved.viewDrafts": "Vedi le bozze",
+  "saved.showMore": "Mostra altri",
   "saved.palindromeBadge": "palindromo",
   "saved.versionsOne": "{count} versione",
   "saved.versionsMany": "{count} versioni",
@@ -280,6 +282,8 @@ export const it: Table = {
   "save.removed": "Rimosso dalla tua libreria",
   "save.already": "È già nella tua libreria",
   "save.unavailable": "Questo documento non può essere salvato.",
+  "save.failed":
+    "Non è stato possibile salvare in questo browser. Le ultime modifiche potrebbero andare perse.",
   "save.title": "Salva nella tua libreria",
   "save.removeTitle": "Rimuovi dalla tua libreria",
   "history.open": "Cronologia",
@@ -287,6 +291,7 @@ export const it: Table = {
   "history.hint":
     "Le versioni vengono salvate automaticamente quando il testo resta fermo; puoi anche salvarne una adesso.",
   "history.empty": "Ancora nessuna versione.",
+  "history.loading": "Caricamento delle versioni…",
   "history.corrupt": "Non è stato possibile leggere la cronologia delle versioni.",
   "history.clear": "Cancella cronologia",
   "history.restore": "Ripristina",

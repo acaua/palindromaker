@@ -10,13 +10,13 @@ import {
   parseIndex,
   previewOf,
   readIndex,
-  readDocument,
 } from "@/lib/documents";
 import type { DocumentModel } from "@/lib/documents";
 import { textToDoc } from "@/lib/share-link";
 import { testSchema } from "@/test/schema";
 import { MemoryStorage } from "@/test/storages";
 import { versionsKey } from "@/lib/versions";
+import { docRevisionKey, JOURNAL_KEY } from "@/lib/content-keys";
 
 const AT = "2026-12-07T10:00:00.000Z";
 
@@ -79,22 +79,24 @@ describe("index and preview", () => {
 });
 
 describe("documentsFor", () => {
-  test("a pending document has content but no library entry", () => {
+  test("a pending document has content but no library entry", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
-    const id = store.create({ text: "Level", index: false });
+    const id = await store.create({ text: "Level", index: false });
+    expect(id).not.toBeNull();
 
-    expect(store.readText(id)).toBe("Level");
-    expect(store.meta(id)).toBeNull();
+    expect(await store.readText(id!)).toBe("Level");
+    expect(store.meta(id!)).toBeNull();
     expect(store.index().index.documents).toEqual([]);
   });
 
-  test("a created document joins the index with its reading", () => {
+  test("a created document joins the index with its reading", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
-    const id = store.create({ text: "A man, a plan", index: true });
+    const id = await store.create({ text: "A man, a plan", index: true });
+    expect(id).not.toBeNull();
 
-    expect(store.meta(id)).toMatchObject({
+    expect(store.meta(id!)).toMatchObject({
       preview: "A man, a plan",
       isPalindrome: false,
       letterCount: 9,
@@ -103,79 +105,82 @@ describe("documentsFor", () => {
     });
   });
 
-  test("the first save indexes a pending document once it has letters", () => {
+  test("the first save indexes a pending document once it has letters", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
-    const id = store.create({ text: "", index: false });
+    const id = await store.create({ text: "", index: false });
+    expect(id).not.toBeNull();
 
-    store.updateFromEditor(id, { text: "   ", isPalindrome: true });
-    expect(store.meta(id)).toBeNull();
+    store.updateFromEditor(id!, { text: "   ", isPalindrome: true });
+    expect(store.meta(id!)).toBeNull();
 
-    store.updateFromEditor(id, { text: "Level", isPalindrome: true });
-    expect(store.meta(id)).toMatchObject({ preview: "Level", isPalindrome: true });
+    store.updateFromEditor(id!, { text: "Level", isPalindrome: true });
+    expect(store.meta(id!)).toMatchObject({ preview: "Level", isPalindrome: true });
   });
 
-  test("rename and star update the index", () => {
+  test("rename and star update the index", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
-    const id = store.create({ text: "Level", index: true });
+    const id = await store.create({ text: "Level", index: true });
+    expect(id).not.toBeNull();
 
-    expect(store.rename(id, "  My level  ")).toMatchObject({ title: "My level" });
-    expect(store.setStarred(id, true)).toBe(true);
-    expect(store.meta(id)).toMatchObject({ title: "My level", starred: true });
+    expect(store.rename(id!, "  My level  ")).toMatchObject({ title: "My level" });
+    expect(await store.setStarred(id!, true)).toBe(true);
+    expect(store.meta(id!)).toMatchObject({ title: "My level", starred: true });
 
-    expect(store.rename(id, "   ")).toMatchObject({ title: null });
+    expect(store.rename(id!, "   ")).toMatchObject({ title: null });
   });
 
-  test("remove returns a snapshot that restore puts back with its versions", () => {
+  test("remove returns a snapshot that restore puts back with its versions", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
-    const id = store.create({ text: "Level", index: true });
+    const id = await store.create({ text: "Level", index: true });
+    expect(id).not.toBeNull();
     storage.setItem(
-      versionsKey(id),
+      versionsKey(id!),
       JSON.stringify({ version: 1, entries: [{ id: "v", text: "Level", at: AT, kind: "auto" }] }),
     );
 
-    const snapshot = store.remove(id);
+    const snapshot = await store.remove(id!);
     expect(snapshot?.id).toBe(id);
-    expect(store.meta(id)).toBeNull();
-    expect(store.readText(id)).toBeNull();
-    expect(storage.getItem(versionsKey(id))).toBeNull();
+    expect(store.meta(id!)).toBeNull();
+    expect(await store.readText(id!)).toBeNull();
+    expect(storage.getItem(versionsKey(id!))).toBeNull();
 
-    expect(store.restore(snapshot!)).toBe(true);
-    expect(store.meta(id)).toMatchObject({ starred: false });
-    expect(store.readText(id)).toBe("Level");
-    expect(storage.getItem(versionsKey(id))).toContain("Level");
+    expect(await store.restore(snapshot!)).toBe(true);
+    expect(store.meta(id!)).toMatchObject({ starred: false });
+    expect(await store.readText(id!)).toBe("Level");
+    expect(storage.getItem(versionsKey(id!))).toContain("Level");
   });
 
-  test("version counts are mirrored into the index", () => {
+  test("version counts are mirrored into the index", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
-    const id = store.create({ text: "Level", index: true });
+    const id = (await store.create({ text: "Level", index: true }))!;
 
     store.updateVersionMeta(id, { count: 3, bytes: 15 });
     expect(store.meta(id)).toMatchObject({ versionCount: 3, versionBytes: 15 });
   });
 
-  test("markBackedUp records the moment", () => {
+  test("markBackedUp records the moment", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
-    store.create({ text: "Level", index: true });
+    await store.create({ text: "Level", index: true });
 
     expect(store.markBackedUp(AT)).toBe(true);
     expect(store.index().index.lastBackupAt).toBe(AT);
   });
 
-  test("listModels reads the text and timeline of every indexed document", () => {
+  test("listModels reads the text and timeline of every indexed document", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
-    const id = store.create({ text: "Level", index: true });
+    const id = (await store.create({ text: "Level", index: true }))!;
     storage.setItem(
       versionsKey(id),
       JSON.stringify({ version: 1, entries: [{ id: "v", text: "Level", at: AT, kind: "auto" }] }),
     );
 
-    const models = store.listModels();
+    const models = await store.listModels();
     expect(models).toHaveLength(1);
     expect(models[0]).toMatchObject({
       id,
@@ -184,20 +189,20 @@ describe("documentsFor", () => {
     });
   });
 
-  test("importAll writes documents, versions and the index in one transaction", () => {
+  test("importAll writes documents, versions and the index in one transaction", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
 
-    expect(store.importAll([model(1, { starred: true }), model(2, { text: "Noon" })], AT)).toBe(
-      true,
-    );
+    expect(
+      await store.importAll([model(1, { starred: true }), model(2, { text: "Noon" })], AT),
+    ).toBe(true);
 
-    expect(store.readText("doc-1")).toBe("note 1");
+    expect(await store.readText("doc-1")).toBe("note 1");
     expect(store.meta("doc-1")).toMatchObject({ starred: true });
-    expect(store.readText("doc-2")).toBe("Noon");
+    expect(await store.readText("doc-2")).toBe("Noon");
   });
 
-  test("the document cap prunes the oldest unstarred document and its keys", () => {
+  test("the document cap prunes the oldest unstarred document and its keys", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
     const models = Array.from({ length: MAX_DOCUMENTS + 2 }, (_, index) =>
@@ -207,7 +212,7 @@ describe("documentsFor", () => {
       }),
     );
 
-    expect(store.importAll(models, AT)).toBe(true);
+    expect(await store.importAll(models, AT)).toBe(true);
 
     const index = store.index().index;
     expect(index.documents).toHaveLength(MAX_DOCUMENTS);
@@ -216,48 +221,54 @@ describe("documentsFor", () => {
     expect(index.documents.some((meta) => meta.id === `doc-${MAX_DOCUMENTS + 1}`)).toBe(true);
   });
 
-  test("an undo never prunes the document it restores", () => {
+  test("an undo never prunes the document it restores", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
     const models = Array.from({ length: MAX_DOCUMENTS }, (_, index) =>
       model(index, { updatedAt: new Date(2026, 0, index + 1).toISOString() }),
     );
-    expect(store.importAll(models, AT)).toBe(true);
+    expect(await store.importAll(models, AT)).toBe(true);
 
-    const snapshot = store.remove("doc-0");
+    const snapshot = await store.remove("doc-0");
     expect(snapshot).not.toBeNull();
     // refill the freed slot with a newer document before the undo
-    expect(store.importAll([model(999, { updatedAt: "2026-12-01T00:00:00.000Z" })], AT)).toBe(true);
+    expect(await store.importAll([model(999, { updatedAt: "2026-12-01T00:00:00.000Z" })], AT)).toBe(
+      true,
+    );
     expect(store.meta("doc-999")).not.toBeNull();
 
-    expect(store.restore(snapshot!)).toBe(true);
+    expect(await store.restore(snapshot!)).toBe(true);
     expect(store.meta("doc-0")).not.toBeNull();
   });
 
-  test("clear removes the document and version keys, even with a corrupt index", () => {
+  test("clear removes the document and version keys, even with a corrupt index", async () => {
     const storage = new MemoryStorage();
     storage.setItem(DOCS_INDEX_KEY, "{broken");
     storage.setItem(docKey("orphan"), JSON.stringify({ version: 1, text: "Level" }));
     storage.setItem(versionsKey("orphan"), "{}");
+    storage.setItem(docRevisionKey("orphan"), "rev");
+    storage.setItem(JOURNAL_KEY, "{}");
     storage.setItem("palindromaker:prefs:v1", "{}");
 
-    expect(documentsFor(storage).clear()).toBe(true);
+    expect(await documentsFor(storage).clear()).toBe(true);
     expect(storage.getItem(DOCS_INDEX_KEY)).toBeNull();
     expect(storage.getItem(docKey("orphan"))).toBeNull();
     expect(storage.getItem(versionsKey("orphan"))).toBeNull();
+    expect(storage.getItem(docRevisionKey("orphan"))).toBeNull();
+    expect(storage.getItem(JOURNAL_KEY)).toBeNull();
     // preferences are not part of the library
     expect(storage.getItem("palindromaker:prefs:v1")).not.toBeNull();
   });
 
-  test("creating a document at the cap protects the one being left", () => {
+  test("creating a document at the cap protects the one being left", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
     const models = Array.from({ length: MAX_DOCUMENTS }, (_, index) =>
       model(index, { updatedAt: new Date(2026, 0, index + 1).toISOString() }),
     );
-    expect(store.importAll(models, AT)).toBe(true);
+    expect(await store.importAll(models, AT)).toBe(true);
 
-    const id = store.create({ text: "new", index: true, protectId: "doc-0" });
+    const id = (await store.create({ text: "new", index: true, protectId: "doc-0" }))!;
 
     expect(store.meta("doc-0")).not.toBeNull();
     expect(store.meta("doc-1")).toBeNull();
@@ -265,13 +276,13 @@ describe("documentsFor", () => {
     expect(store.index().index.documents).toHaveLength(MAX_DOCUMENTS);
   });
 
-  test("a corrupt index refuses writes until it is reset", () => {
+  test("a corrupt index refuses writes until it is reset", async () => {
     const storage = new MemoryStorage();
     storage.setItem(DOCS_INDEX_KEY, "{broken");
     const store = documentsFor(storage);
 
     expect(store.rename("doc", "x")).toBeNull();
-    expect(store.setStarred("doc", true)).toBe(false);
+    expect(await store.setStarred("doc", true)).toBe(false);
     expect(store.updateFromEditor("doc", { text: "Level", isPalindrome: true })).toBeUndefined();
     expect(storage.getItem(DOCS_INDEX_KEY)).toBe("{broken");
 
@@ -280,15 +291,15 @@ describe("documentsFor", () => {
     expect(readIndex(storage).index).toEqual(emptyIndex());
   });
 
-  test("readDocument validates the schema; docTextFromJson extracts the reading", () => {
+  test("read validates the schema; docTextFromJson extracts the reading", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
-    const id = store.create({ text: "A b, b a", index: true });
+    const id = (await store.create({ text: "A b, b a", index: true }))!;
 
-    expect(store.read(id, testSchema)?.text).toBe("A b, b a");
+    expect((await store.read(id, testSchema))?.text).toBe("A b, b a");
     expect(docTextFromJson(testSchema, textToDoc("A b, b a"))).toBe("A b, b a");
     expect(docTextFromJson(testSchema, { type: "doc", content: [{ type: "bogus" }] })).toBeNull();
     expect(docTextFromJson(testSchema, null)).toBeNull();
-    expect(readDocument(storage, "missing", testSchema)).toBeNull();
+    expect(await store.read("missing", testSchema)).toBeNull();
   });
 });

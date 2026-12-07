@@ -11,7 +11,9 @@ export default function ImportDialog({
   onImport,
 }: {
   onClose: () => void;
-  onImport: (text: string) => { ok: boolean; message: string };
+  onImport: (
+    text: string,
+  ) => { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }>;
 }) {
   const { t } = useI18n();
   const titleId = useId();
@@ -20,6 +22,7 @@ export default function ImportDialog({
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   // StrictMode's double effect must not call showModal twice (a second call
   // on an open dialog throws).
@@ -51,12 +54,17 @@ export default function ImportDialog({
   };
 
   const submit = () => {
-    const result = onImport(text);
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-    onClose();
+    if (busy) return;
+    setBusy(true);
+    void Promise.resolve(onImport(text))
+      .then((result) => {
+        if (!result.ok) {
+          setError(result.message);
+          return;
+        }
+        onClose();
+      })
+      .finally(() => setBusy(false));
   };
 
   return (
@@ -128,10 +136,10 @@ export default function ImportDialog({
         </button>
         <button
           type="button"
-          disabled={text.trim() === ""}
+          disabled={busy || text.trim() === ""}
           onClick={submit}
           className={`rounded-lg px-3 py-2 text-sm font-medium text-white max-md:min-h-11 ${
-            text.trim() === ""
+            busy || text.trim() === ""
               ? "cursor-not-allowed bg-violet-300"
               : "cursor-pointer bg-violet-600 hover:bg-violet-700"
           }`}

@@ -36,7 +36,7 @@ export default function Editor({
   session: DocumentSession;
   finder: FinderHandle;
 }) {
-  const { prefs, storage, documents } = useAppEnvironment();
+  const { prefs, storage, backend, documents } = useAppEnvironment();
   const { t } = useI18n();
 
   const editorExtensions = useMemo(
@@ -110,7 +110,7 @@ export default function Editor({
     if (!hintVisible) return;
     prefs.write({ versionHintSeen: true });
   }, [hintVisible, prefs]);
-  const { captureNow, saveVersion } = useVersionCapture({
+  const { captureNow, saveVersion, revision } = useVersionCapture({
     docId: session.docId,
     facts: currentFacts,
     onCaptured,
@@ -126,12 +126,13 @@ export default function Editor({
   const saveStatus: SaveStatus =
     saveFeedback && saveFeedback.raw === currentFacts.raw ? saveFeedback.status : "idle";
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [storageError, setStorageError] = useState(false);
   const setStarred = useCallback(
-    (next: boolean) => {
+    async (next: boolean) => {
       // the shortcut can fire while the document is empty; it must not index it
       if (!currentFacts.hasLetters) return;
       const already = saved;
-      const ok = documents.setStarred(session.docId, next);
+      const ok = await documents.setStarred(session.docId, next);
       if (ok) setSaved(next);
       setSaveFeedback({
         raw: currentFacts.raw,
@@ -144,8 +145,12 @@ export default function Editor({
   );
   // The button is the collection toggle; the shortcut only ever saves, so a
   // stray ⌘/Ctrl+S can never remove a document from the library.
-  const toggleSaved = useCallback(() => setStarred(!saved), [setStarred, saved]);
-  const saveShortcut = useCallback(() => setStarred(true), [setStarred]);
+  const toggleSaved = useCallback(() => {
+    void setStarred(!saved);
+  }, [setStarred, saved]);
+  const saveShortcut = useCallback(() => {
+    void setStarred(true);
+  }, [setStarred]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const toggleHistory = useCallback(() => {
@@ -188,12 +193,19 @@ export default function Editor({
     editor?.commands.toggleMirrorEditing();
   }, [editor]);
 
+  const onPersisted = useCallback(() => {
+    setStorageError(false);
+    onSaved();
+  }, [onSaved]);
+  const onPersistenceError = useCallback(() => setStorageError(true), []);
   const { conflict, resolveConflict } = useEditorPersistence(editor, {
+    backend,
     storage,
     schema,
     docId: session.docId,
     getText,
-    onSaved,
+    onSaved: onPersisted,
+    onSaveError: onPersistenceError,
   });
 
   if (!editor) return null;
@@ -203,6 +215,14 @@ export default function Editor({
       <div className="mt-5 overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_20px_50px_-20px_rgba(0,0,0,0.18)] md:mt-8">
         {conflict && <ConflictNotice onResolve={resolveConflict} />}
         <EditorContent editor={editor} />
+        {storageError && (
+          <p
+            role="alert"
+            className="border-t border-amber-100 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+          >
+            {t("save.failed")}
+          </p>
+        )}
         <StatusBar
           facts={currentFacts}
           origin={window.location.origin}
@@ -216,7 +236,7 @@ export default function Editor({
           saveDisabled={storage === null || !currentFacts.hasLetters}
           historyOpen={historyOpen}
           onToggleHistory={toggleHistory}
-          onShared={() => captureNow("share")}
+          onShared={() => void captureNow("share")}
         />
       </div>
 
@@ -249,6 +269,7 @@ export default function Editor({
         onClose={() => setHistoryOpen(false)}
         currentText={currentFacts.raw}
         onSaveVersion={saveVersion}
+        revision={revision}
         onRestore={(text) => {
           editor.commands.setContent(textToDoc(text));
           editor.commands.focus("end");

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Outlet, createRootRoute, createRoute, useRouterState } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
@@ -163,14 +163,16 @@ describe("the library", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
-      documents: DocumentMeta[];
-    };
-    expect(index.documents[0]?.starred).toBe(true);
+    await waitFor(() => {
+      const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+        documents: DocumentMeta[];
+      };
+      expect(index.documents[0]?.starred).toBe(true);
+    });
     // the row moved out of Drafts into Saved
-    expect(screen.queryByText("Level")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Level")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Saved" }));
-    expect(screen.getByRole("button", { name: "Remove from saved" })).not.toBeNull();
+    expect(await screen.findByRole("button", { name: "Remove from saved" })).not.toBeNull();
   });
 
   test("unstarring moves a document to drafts and can be undone", async () => {
@@ -178,15 +180,17 @@ describe("the library", () => {
     await renderLibrary();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove from saved" }));
-    expect(screen.getByText("Moved to drafts.")).not.toBeNull();
-    expect(screen.queryByText("Level")).toBeNull();
+    expect(await screen.findByText("Moved to drafts.")).not.toBeNull();
+    await waitFor(() => expect(screen.queryByText("Level")).toBeNull());
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.getByText("Level")).not.toBeNull();
-    const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
-      documents: DocumentMeta[];
-    };
-    expect(index.documents[0]?.starred).toBe(true);
+    expect(await screen.findByText("Level")).not.toBeNull();
+    await waitFor(() => {
+      const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+        documents: DocumentMeta[];
+      };
+      expect(index.documents[0]?.starred).toBe(true);
+    });
   });
 
   test("deleting twice keeps both documents undoable", async () => {
@@ -197,13 +201,14 @@ describe("the library", () => {
     await renderLibrary();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    expect(await screen.findByText("Deleted.")).not.toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
-    expect(screen.getByText("2 deleted.")).not.toBeNull();
+    expect(await screen.findByText("2 deleted.")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.getByText("Deleted.")).not.toBeNull();
+    expect(await screen.findByText("Deleted.")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.getByText("2 documents")).not.toBeNull();
+    expect(await screen.findByText("2 documents")).not.toBeNull();
   });
 
   test("Read opens the reader with the document's text and its source id", async () => {
@@ -240,11 +245,15 @@ describe("the library", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Back up" }));
 
-    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), expect.stringMatching(/\.json$/));
-    const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
-      lastBackupAt: string | null;
-    };
-    expect(index.lastBackupAt).not.toBeNull();
+    await waitFor(() =>
+      expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), expect.stringMatching(/\.json$/)),
+    );
+    await waitFor(() => {
+      const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+        lastBackupAt: string | null;
+      };
+      expect(index.lastBackupAt).not.toBeNull();
+    });
   });
 
   test("a backup imports its documents and reports the merge", async () => {
@@ -289,8 +298,8 @@ describe("the library", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset the library" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete every document?" }));
 
-    expect(screen.getByText(/No documents yet/)).not.toBeNull();
-    expect(localStorage.getItem(docKey("orphan"))).toBeNull();
+    expect(await screen.findByText(/No documents yet/)).not.toBeNull();
+    await waitFor(() => expect(localStorage.getItem(docKey("orphan"))).toBeNull());
   });
 
   test("a backup leaves out unreadable documents and says so", async () => {
@@ -301,7 +310,7 @@ describe("the library", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Back up" }));
 
-    expect(screen.getByText(/1 documents couldn’t be read/)).not.toBeNull();
+    expect(await screen.findByText(/1 documents couldn’t be read/)).not.toBeNull();
     const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
       lastBackupAt: string | null;
     };

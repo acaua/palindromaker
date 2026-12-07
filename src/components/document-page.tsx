@@ -10,6 +10,7 @@ import { useI18n } from "@/hooks/use-i18n";
 import { openDocumentSession } from "@/lib/editor-session";
 import type { DocumentSession } from "@/lib/editor-session";
 import { schema } from "@/lib/editor-schema";
+import { recoverJournal } from "@/lib/journal";
 import { sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
 
@@ -45,29 +46,68 @@ const DocumentNotFound = () => {
   );
 };
 
-function DocumentView({ id }: { id: string }) {
-  const { storage, prefs, documents, uiLanguage } = useAppEnvironment();
+const DocumentLoading = () => {
   const { t } = useI18n();
+  return (
+    <main className="flex flex-1 items-center justify-center bg-[#faf8f5] p-6">
+      <p role="status" className="text-sm text-gray-500">
+        {t("home.opening")}
+      </p>
+    </main>
+  );
+};
 
-  const [session] = useState<DocumentSession | null>(() => {
-    const resolved = openDocumentSession({ id, storage, schema, prefs });
-    if (resolved) return resolved;
-    if (storage === null) {
-      const preferences = prefs.read();
-      return {
-        docId: id,
-        content: textToDoc(sampleContent(uiLanguage)),
-        mirrorEnabled: preferences.mirrorEnabled,
-        finderOpen: preferences.finderOpen,
-        starred: false,
-      };
-    }
-    return null;
-  });
+// The document body is loaded from IndexedDB, so the page resolves the
+// session first; the title/finder state mounts only once there is a session.
+function DocumentView({ id }: { id: string }) {
+  const { storage, prefs, backend, uiLanguage } = useAppEnvironment();
+  const [session, setSession] = useState<DocumentSession | null | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      // a journal left by a save that could not finish belongs to the newest
+      // reading; recover it before reading the document
+      await recoverJournal(storage, backend);
+      if (cancelled) return;
+      const resolved = await openDocumentSession({ id, storage, schema, prefs, backend });
+      if (cancelled) return;
+      if (resolved) {
+        setSession(resolved);
+        return;
+      }
+      if (storage === null) {
+        // storage is blocked: the editor still works, in memory, from the sample
+        const preferences = prefs.read();
+        setSession({
+          docId: id,
+          content: textToDoc(sampleContent(uiLanguage)),
+          text: sampleContent(uiLanguage),
+          mirrorEnabled: preferences.mirrorEnabled,
+          finderOpen: preferences.finderOpen,
+          starred: false,
+        });
+        return;
+      }
+      setSession(null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, storage, backend, prefs, uiLanguage]);
+
+  if (session === undefined) return <DocumentLoading />;
+  if (session === null) return <DocumentNotFound />;
+  return <DocumentEditor key={id} id={id} session={session} />;
+}
+
+function DocumentEditor({ id, session }: { id: string; session: DocumentSession }) {
+  const { prefs, documents } = useAppEnvironment();
+  const { t } = useI18n();
 
   const [meta, setMeta] = useState(() => documents.meta(id));
   const [title, setTitle] = useState(meta?.title ?? "");
-  const [finderOpen, setFinderOpen] = useState(session?.finderOpen ?? true);
+  const [finderOpen, setFinderOpen] = useState(session.finderOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -96,8 +136,6 @@ function DocumentView({ id }: { id: string }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [finderOpen, closeFinder]);
 
-  if (!session) return <DocumentNotFound />;
-
   const finder: FinderHandle = {
     open: finderOpen,
     toggle: toggleFinder,
@@ -106,8 +144,9 @@ function DocumentView({ id }: { id: string }) {
   };
 
   const commitTitle = () => {
-    if (title.trim() === (meta?.title ?? "")) return;
-    const next = documents.rename(id, title);
+    const value = title;
+    if (value.trim() === (meta?.title ?? "")) return;
+    const next = documents.rename(id, value, session.text);
     // a blocked or failed write must not clear what the user typed
     if (!next) return;
     setMeta(next);

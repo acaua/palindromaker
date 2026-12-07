@@ -12,7 +12,7 @@ import type { Version } from "@/lib/versions";
 
 export const BACKUP_FORMAT = "palindromaker-documents";
 export const BACKUP_VERSION = 1;
-export const MAX_BACKUP_CHARS = 5_000_000;
+export const MAX_BACKUP_CHARS = 50_000_000;
 export const MAX_BACKUP_DOCUMENTS = 500;
 
 export interface BackupFile {

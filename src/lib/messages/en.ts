@@ -202,6 +202,7 @@ export const en = {
   "meta.saved": "My palindromes",
   "meta.editor": "Editor",
   "home.opening": "Opening your document…",
+  "home.failed": "Couldn’t open or create a document in this browser.",
   "editor.titleAria": "Document title",
   "editor.titlePlaceholder": "Add a title",
   "editor.autosaveHint":
@@ -227,6 +228,7 @@ export const en = {
   "saved.emptyPalindromes": "No document currently reads the same both ways.",
   "saved.emptySearch": "No matches.",
   "saved.viewDrafts": "View drafts",
+  "saved.showMore": "Show more",
   "saved.palindromeBadge": "palindrome",
   "saved.versionsOne": "{count} version",
   "saved.versionsMany": "{count} versions",
@@ -271,6 +273,7 @@ export const en = {
   "save.removed": "Removed from your library",
   "save.already": "Already in your library",
   "save.unavailable": "This document can’t be saved.",
+  "save.failed": "Couldn’t save in this browser. Your latest changes may be lost.",
   "save.title": "Save to your library",
   "save.removeTitle": "Remove from your library",
   "history.open": "History",
@@ -278,6 +281,7 @@ export const en = {
   "history.hint":
     "Versions are kept automatically when the text holds still; you can also save one now.",
   "history.empty": "No versions yet.",
+  "history.loading": "Loading versions…",
   "history.corrupt": "The version history couldn’t be read.",
   "history.clear": "Clear history",
   "history.restore": "Restore",

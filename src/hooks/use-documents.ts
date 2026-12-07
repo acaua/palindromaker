@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useSyncExternalStore } from "react";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import { DOCS_INDEX_KEY } from "@/lib/documents";
 import type { DocumentsIndex } from "@/lib/documents";
 import { schema } from "@/lib/editor-schema";
+import { recoverJournal } from "@/lib/journal";
 import { migrateStorage } from "@/lib/migrate";
+import { onIndexChanged } from "@/lib/store-events";
+import { readRaw } from "@/lib/storage";
 
-// The library's data: the index, read on mount and after every mutation,
-// following the other tab's saves through the storage event.
+// The library's data: the index, read during render and watched through both
+// the cross-tab storage event and the same-tab store event. useSyncExternalStore
+// closes the gap between a render and its subscription, so an index write that
+// lands while the page is mounting is never missed.
 export interface DocumentsView {
   index: DocumentsIndex;
   corrupt: boolean;
@@ -16,26 +21,42 @@ export interface DocumentsView {
 }
 
 export const useDocuments = (): DocumentsView => {
-  const { documents, storage } = useAppEnvironment();
-  // the index is read during render; the revision is what re-renders after a
-  // mutation, a storage event, or the migration
-  const [, bump] = useReducer((value: number, _action: void) => value + 1, 0);
+  const { documents, storage, backend } = useAppEnvironment();
+  const [, bump] = useReducer((value: number) => value + 1, 0);
   const refresh = useCallback(() => bump(), [bump]);
 
-  // a direct load of /saved must migrate too, not only the home launcher
-  useEffect(() => {
-    const result = migrateStorage(storage, schema);
-    if (result.migrated) bump();
-  }, [storage, bump]);
-
-  useEffect(() => {
+  const subscribe = useCallback((onChange: () => void) => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === DOCS_INDEX_KEY) refresh();
+      if (event.key === null || event.key === DOCS_INDEX_KEY) onChange();
     };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [refresh]);
+    const unsubscribe = onIndexChanged(onChange);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      unsubscribe();
+    };
+  }, []);
 
+  const getSnapshot = useCallback(() => readRaw(storage, DOCS_INDEX_KEY), [storage]);
+  useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+
+  // a direct load of /saved must recover and migrate too, not only the home
+  // launcher
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      await recoverJournal(storage, backend);
+      const result = await migrateStorage(storage, schema, backend);
+      if (!cancelled && result.migrated) bump();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [storage, backend, bump]);
+
+  // raw is read by useSyncExternalStore, so an index change (same tab or
+  // another) re-renders here; the read itself is cheap and brings the parsed
+  // view up to date
   const view = documents.index();
   return { index: view.index, corrupt: view.corrupt, raw: view.raw, refresh };
 };

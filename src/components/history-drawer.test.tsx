@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 
 import { AppEnvironmentProvider } from "@/components/app-environment-context";
@@ -13,9 +13,13 @@ const renderDrawer = (
   storage: MemoryStorage,
   {
     open = true,
-    onSaveVersion = () => {},
+    onSaveVersion = async () => true,
     onRestore = () => {},
-  }: { open?: boolean; onSaveVersion?: () => void; onRestore?: (text: string) => void } = {},
+  }: {
+    open?: boolean;
+    onSaveVersion?: () => Promise<boolean>;
+    onRestore?: (text: string) => void;
+  } = {},
 ) => {
   const environment = openAppEnvironment({ storage, detectedLanguages: null });
   return render(
@@ -40,7 +44,7 @@ describe("HistoryDrawer", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  test("lists the timeline newest first and restores a version", () => {
+  test("lists the timeline newest first and restores a version", async () => {
     const storage = new MemoryStorage();
     storage.setItem(
       versionsKey("doc"),
@@ -55,30 +59,33 @@ describe("HistoryDrawer", () => {
     const onRestore = vi.fn();
     renderDrawer(storage, { onRestore });
 
-    expect(screen.getByRole("region", { name: "Version history" })).not.toBeNull();
+    expect(await screen.findByRole("region", { name: "Version history" })).not.toBeNull();
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(2));
     fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]!);
 
-    expect(onRestore).toHaveBeenCalledWith("guitar solo");
+    await waitFor(() => expect(onRestore).toHaveBeenCalledWith("guitar solo"));
   });
 
-  test("Save version asks the editor to record the current text", () => {
-    const onSaveVersion = vi.fn();
+  test("Save version asks the editor to record the current text", async () => {
+    const onSaveVersion = vi.fn(async () => true);
     renderDrawer(new MemoryStorage(), { onSaveVersion });
 
     fireEvent.click(screen.getByRole("button", { name: "Save version" }));
 
-    expect(onSaveVersion).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onSaveVersion).toHaveBeenCalledTimes(1));
   });
 
-  test("a corrupt timeline explains itself and can be cleared", () => {
+  test("a corrupt timeline explains itself and can be cleared", async () => {
     const storage = new MemoryStorage();
     storage.setItem(versionsKey("doc"), "{broken");
     renderDrawer(storage);
 
-    expect(screen.getByText(/couldn’t be read/)).not.toBeNull();
+    expect(await screen.findByText(/couldn’t be read/)).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Clear history" }));
 
-    expect(screen.getByText("No versions yet.")).not.toBeNull();
-    expect(storage.getItem(versionsKey("doc"))).toBe('{"version":1,"entries":[]}');
+    expect(await screen.findByText("No versions yet.")).not.toBeNull();
+    await waitFor(() =>
+      expect(storage.getItem(versionsKey("doc"))).toBe('{"version":1,"entries":[]}'),
+    );
   });
 });

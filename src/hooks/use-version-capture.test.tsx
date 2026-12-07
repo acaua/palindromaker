@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import { useVersionCapture } from "@/hooks/use-version-capture";
 import { openAppEnvironment } from "@/lib/app-environment";
+import { localBackend } from "@/lib/content-backend";
 import type { EditorFacts } from "@/lib/editor-facts";
 import { letterCountOf, readsBothWays } from "@/lib/letters";
 import { versionsFor } from "@/lib/versions";
-import { MAX_DOCUMENT_TEXT } from "@/lib/versions";
+import { MAX_VERSION_TEXT } from "@/lib/versions";
 import { MemoryStorage } from "@/test/storages";
 
 const facts = (raw: string): EditorFacts => ({
@@ -15,7 +16,7 @@ const facts = (raw: string): EditorFacts => ({
   isPalindrome: readsBothWays(raw),
   mirrorEnabled: false,
   raw,
-  overLimit: raw.length > MAX_DOCUMENT_TEXT,
+  overLimit: raw.length > MAX_VERSION_TEXT,
   shareable: false,
 });
 
@@ -44,7 +45,7 @@ const Harness = ({
 const setup = (initial: EditorFacts, docId = "doc-1") => {
   const storage = new MemoryStorage();
   const environment = openAppEnvironment({ storage, detectedLanguages: null });
-  const versions = versionsFor(storage);
+  const versions = versionsFor(localBackend(storage));
   const onCaptured = vi.fn();
   const tree = (value: EditorFacts) => (
     <AppEnvironmentProvider environment={environment}>
@@ -56,14 +57,20 @@ const setup = (initial: EditorFacts, docId = "doc-1") => {
     ...view,
     onCaptured,
     update: (value: EditorFacts) => view.rerender(tree(value)),
-    entries: () => versions.read(docId).state.entries,
+    entries: async () => (await versions.read(docId)).state.entries,
   };
 };
 
-const idle = (ms: number) =>
-  act(() => {
+const settle = async () => {
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+};
+
+const idle = async (ms: number) => {
+  await act(async () => {
     vi.advanceTimersByTime(ms);
+    await settle();
   });
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -75,79 +82,92 @@ afterEach(() => {
 });
 
 describe("useVersionCapture", () => {
-  test("the mounted text is a baseline, never a version", () => {
+  test("the mounted text is a baseline, never a version", async () => {
     const view = setup(facts("spoon"));
 
-    idle(10_000);
+    await idle(10_000);
 
-    expect(view.entries()).toEqual([]);
+    expect(await view.entries()).toEqual([]);
     expect(view.onCaptured).not.toHaveBeenCalled();
   });
 
-  test("stable text becomes an automatic version", () => {
+  test("stable text becomes an automatic version", async () => {
     const view = setup(facts(""));
     view.update(facts("guitar"));
 
-    idle(4999);
-    expect(view.entries()).toEqual([]);
+    await idle(4999);
+    expect(await view.entries()).toEqual([]);
 
-    idle(1);
-    expect(view.entries().map((entry) => entry.text)).toEqual(["guitar"]);
-    expect(view.entries()[0]?.kind).toBe("auto");
+    await idle(1);
+    expect((await view.entries()).map((entry) => entry.text)).toEqual(["guitar"]);
+    expect((await view.entries())[0]?.kind).toBe("auto");
     expect(view.onCaptured).toHaveBeenCalledWith("auto");
   });
 
-  test("a share records the text immediately", () => {
+  test("a share records the text immediately", async () => {
     const view = setup(facts(""));
     view.update(facts("guitar"));
 
-    fireEvent.click(screen.getByRole("button", { name: "share" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "share" }));
+      await settle();
+    });
 
-    expect(view.entries().map((entry) => entry.text)).toEqual(["guitar"]);
-    expect(view.entries()[0]?.kind).toBe("share");
+    expect((await view.entries()).map((entry) => entry.text)).toEqual(["guitar"]);
+    expect((await view.entries())[0]?.kind).toBe("share");
   });
 
-  test("Save version records the current text", () => {
+  test("Save version records the current text", async () => {
     const view = setup(facts(""));
     view.update(facts("piano"));
 
-    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "save" }));
+      await settle();
+    });
 
-    expect(view.entries().map((entry) => entry.text)).toEqual(["piano"]);
-    expect(view.entries()[0]?.kind).toBe("manual");
+    expect((await view.entries()).map((entry) => entry.text)).toEqual(["piano"]);
+    expect((await view.entries())[0]?.kind).toBe("manual");
   });
 
-  test("replacing the document keeps the text that was there", () => {
+  test("replacing the document keeps the text that was there", async () => {
     const view = setup(facts("spoon"));
     view.update(facts("completely new text"));
+    await settle();
 
-    expect(view.entries().map((entry) => entry.text)).toEqual(["spoon"]);
+    expect((await view.entries()).map((entry) => entry.text)).toEqual(["spoon"]);
   });
 
-  test("leaving the editor flushes the current text", () => {
+  test("leaving the editor flushes the current text", async () => {
     const view = setup(facts(""));
     view.update(facts("still writing"));
 
-    view.unmount();
+    await act(async () => {
+      view.unmount();
+      await settle();
+    });
 
-    expect(view.entries().map((entry) => entry.text)).toEqual(["still writing"]);
+    expect((await view.entries()).map((entry) => entry.text)).toEqual(["still writing"]);
   });
 
-  test("texts past the storage cap are not versioned", () => {
+  test("texts past the storage cap are not versioned", async () => {
     const view = setup(facts(""));
-    view.update(facts("a".repeat(MAX_DOCUMENT_TEXT + 1)));
+    view.update(facts("a".repeat(MAX_VERSION_TEXT + 1)));
 
-    idle(10_000);
+    await idle(10_000);
 
-    expect(view.entries()).toEqual([]);
+    expect(await view.entries()).toEqual([]);
   });
 
-  test("the same text is recorded once", () => {
+  test("the same text is recorded once", async () => {
     const view = setup(facts(""));
     view.update(facts("guitar"));
-    idle(5000);
-    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await idle(5000);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "save" }));
+      await settle();
+    });
 
-    expect(view.entries()).toHaveLength(1);
+    expect(await view.entries()).toHaveLength(1);
   });
 });

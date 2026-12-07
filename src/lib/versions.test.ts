@@ -3,6 +3,7 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   MAX_VERSIONS,
   MAX_VERSION_BYTES,
+  MAX_VERSION_TEXT,
   appendVersion,
   emptyVersions,
   versionsBytes,
@@ -12,6 +13,7 @@ import {
   versionsFor,
   versionsKey,
 } from "@/lib/versions";
+import { localBackend } from "@/lib/content-backend";
 import { MemoryStorage } from "@/test/storages";
 
 const AT = "2026-12-07T10:00:00.000Z";
@@ -24,21 +26,21 @@ const entry = (text: string, at = AT, id = `id-${text}`) => ({
 });
 
 describe("readVersions", () => {
-  test("nothing stored is empty and healthy", () => {
-    expect(readVersions(new MemoryStorage(), "doc")).toEqual({
+  test("nothing stored is empty and healthy", async () => {
+    expect(await readVersions(localBackend(new MemoryStorage()), "doc")).toEqual({
       state: emptyVersions(),
       corrupt: false,
       raw: null,
     });
   });
 
-  test("malformed storage is corrupt", () => {
+  test("malformed storage is corrupt", async () => {
     const storage = new MemoryStorage();
     storage.setItem(versionsKey("doc"), "{");
-    expect(readVersions(storage, "doc")).toMatchObject({ corrupt: true });
+    expect(await readVersions(localBackend(storage), "doc")).toMatchObject({ corrupt: true });
   });
 
-  test("drops invalid entries and keeps the rest", () => {
+  test("drops invalid entries and keeps the rest", async () => {
     const storage = new MemoryStorage();
     storage.setItem(
       versionsKey("doc"),
@@ -49,12 +51,14 @@ describe("readVersions", () => {
           { id: "bad", text: "", at: AT, kind: "auto" },
           { id: "bad-date", text: "two", at: "nope", kind: "auto" },
           { id: "bad-kind", text: "three", at: AT, kind: "nope" },
-          { id: "long", text: "x".repeat(20_001), at: AT, kind: "auto" },
+          { id: "long", text: "x".repeat(MAX_VERSION_TEXT + 1), at: AT, kind: "auto" },
         ],
       }),
     );
 
-    expect(readVersions(storage, "doc").state.entries.map((item) => item.text)).toEqual(["one"]);
+    expect(
+      (await readVersions(localBackend(storage), "doc")).state.entries.map((item) => item.text),
+    ).toEqual(["one"]);
   });
 });
 
@@ -72,7 +76,8 @@ describe("appendVersion", () => {
     expect(appendVersion(state, { text: "   ", at: LATER, kind: "auto" }).appended).toBe(false);
     expect(appendVersion(state, { text: "ab", at: LATER, kind: "auto" }).appended).toBe(false);
     expect(
-      appendVersion(state, { text: `abc ${"x".repeat(20_000)}`, at: LATER, kind: "auto" }).appended,
+      appendVersion(state, { text: `abc ${"x".repeat(MAX_VERSION_TEXT)}`, at: LATER, kind: "auto" })
+        .appended,
     ).toBe(false);
     expect(appendVersion(state, { text: "spoon", at: LATER, kind: "auto" }).appended).toBe(false);
   });
@@ -108,42 +113,42 @@ describe("mergeVersions", () => {
 });
 
 describe("versionsFor", () => {
-  test("appends and reports the counts", () => {
+  test("appends and reports the counts", async () => {
     const storage = new MemoryStorage();
-    const store = versionsFor(storage);
+    const store = versionsFor(localBackend(storage));
 
-    expect(store.append("doc", { text: "spoon", at: AT, kind: "auto" })).toMatchObject({
+    expect(await store.append("doc", { text: "spoon", at: AT, kind: "auto" })).toMatchObject({
       appended: true,
       count: 1,
     });
-    expect(readVersions(storage, "doc").state.entries[0]?.text).toBe("spoon");
+    expect((await readVersions(localBackend(storage), "doc")).state.entries[0]?.text).toBe("spoon");
   });
 
-  test("a failed write is not reported as a captured version", () => {
+  test("a failed write is not reported as a captured version", async () => {
     const storage = new MemoryStorage();
+    const local = localBackend(storage);
     const store = versionsFor({
-      getItem: (key) => storage.getItem(key),
-      setItem: () => {
-        throw new Error("quota exceeded");
-      },
-      removeItem: (key) => storage.removeItem(key),
+      ...local,
+      writeVersions: async () => false,
     });
 
-    expect(store.append("doc", { text: "spoon", at: AT, kind: "auto" })).toEqual({
+    expect(await store.append("doc", { text: "spoon", at: AT, kind: "auto" })).toEqual({
       appended: false,
       count: 0,
       bytes: 0,
     });
   });
 
-  test("a corrupt timeline refuses appends but can be cleared", () => {
+  test("a corrupt timeline refuses appends but can be cleared", async () => {
     const storage = new MemoryStorage();
     storage.setItem(versionsKey("doc"), "{broken");
-    const store = versionsFor(storage);
+    const store = versionsFor(localBackend(storage));
 
-    expect(store.append("doc", { text: "spoon", at: AT, kind: "auto" }).appended).toBe(false);
-    expect(store.clear("doc")).toBe(true);
-    expect(readVersions(storage, "doc")).toMatchObject({
+    expect((await store.append("doc", { text: "spoon", at: AT, kind: "auto" })).appended).toBe(
+      false,
+    );
+    expect(await store.clear("doc")).toBe(true);
+    expect(await readVersions(localBackend(storage), "doc")).toMatchObject({
       state: emptyVersions(),
       corrupt: false,
     });

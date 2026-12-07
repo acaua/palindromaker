@@ -211,6 +211,7 @@ export const de: Table = {
   "meta.saved": "Meine Palindrome",
   "meta.editor": "Editor",
   "home.opening": "Dein Dokument wird geöffnet…",
+  "home.failed": "Dokument konnte in diesem Browser nicht geöffnet oder erstellt werden.",
   "editor.titleAria": "Dokumenttitel",
   "editor.titlePlaceholder": "Titel hinzufügen",
   "editor.autosaveHint":
@@ -237,6 +238,7 @@ export const de: Table = {
   "saved.emptyPalindromes": "Kein Dokument liest sich gerade in beide Richtungen gleich.",
   "saved.emptySearch": "Keine Treffer.",
   "saved.viewDrafts": "Entwürfe ansehen",
+  "saved.showMore": "Mehr anzeigen",
   "saved.palindromeBadge": "Palindrom",
   "saved.versionsOne": "{count} Version",
   "saved.versionsMany": "{count} Versionen",
@@ -284,6 +286,8 @@ export const de: Table = {
   "save.removed": "Aus deiner Bibliothek entfernt",
   "save.already": "Ist schon in deiner Bibliothek",
   "save.unavailable": "Dieses Dokument kann nicht gespeichert werden.",
+  "save.failed":
+    "Speichern in diesem Browser fehlgeschlagen. Die letzten Änderungen können verloren gehen.",
   "save.title": "In deiner Bibliothek speichern",
   "save.removeTitle": "Aus deiner Bibliothek entfernen",
   "history.open": "Verlauf",
@@ -291,6 +295,7 @@ export const de: Table = {
   "history.hint":
     "Versionen werden automatisch gespeichert, wenn der Text stillsteht; du kannst auch jetzt eine speichern.",
   "history.empty": "Noch keine Versionen.",
+  "history.loading": "Versionen werden geladen…",
   "history.corrupt": "Der Versionsverlauf konnte nicht gelesen werden.",
   "history.clear": "Verlauf löschen",
   "history.restore": "Wiederherstellen",

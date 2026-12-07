@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 
+import type { ContentBackend } from "@/lib/content-backend";
 import { documentsFor } from "@/lib/documents";
 import type { StoreContext } from "@/lib/persistence";
 import type { PrefsStore } from "@/lib/prefs";
@@ -10,28 +11,34 @@ import type { PrefsStore } from "@/lib/prefs";
 export interface DocumentSession {
   docId: string;
   content: JSONContent;
+  // the reading at mount: a pending document's title can index an accurate
+  // meta without waiting on IndexedDB
+  text: string;
   mirrorEnabled: boolean;
   finderOpen: boolean;
   starred: boolean;
 }
 
-export const openDocumentSession = ({
+export const openDocumentSession = async ({
   id,
   storage,
   schema,
   prefs,
+  backend,
 }: {
   id: string;
   prefs: PrefsStore;
-} & StoreContext): DocumentSession | null => {
-  const documents = documentsFor(storage);
-  const stored = documents.read(id, schema);
+  backend: ContentBackend;
+} & StoreContext): Promise<DocumentSession | null> => {
+  const documents = documentsFor(storage, backend);
+  const stored = await documents.read(id, schema);
   if (!stored) return null;
   const preferences = prefs.read();
   const meta = documents.meta(id);
   return {
     docId: id,
     content: stored.doc,
+    text: stored.text,
     mirrorEnabled: preferences.mirrorEnabled,
     finderOpen: preferences.finderOpen,
     starred: meta?.starred ?? false,

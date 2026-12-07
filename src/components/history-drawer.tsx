@@ -1,14 +1,16 @@
-import { useId, useReducer } from "react";
+import { useEffect, useId, useState } from "react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import { useI18n } from "@/hooks/use-i18n";
 import { formatRelativeTime } from "@/lib/relative-time";
-import { emptyVersions } from "@/lib/versions";
+import type { VersionsRead } from "@/lib/versions";
 
 // The open document's timeline: an inline panel under the card, the same
 // disclosure shape as the word finder, so it never collides with the fixed
-// finder on desktop. Restore keeps the current text as a version first.
+// finder on desktop. Restore keeps the current text as a version first. The
+// timeline is in IndexedDB, so it is read when the panel opens and after every
+// explicit save/restore; `revision` catches an automatic capture too.
 export default function HistoryDrawer({
   docId,
   open,
@@ -16,24 +18,52 @@ export default function HistoryDrawer({
   currentText,
   onSaveVersion,
   onRestore,
+  revision = 0,
 }: {
   docId: string;
   open: boolean;
   onClose: () => void;
   currentText: string;
-  onSaveVersion: () => void;
+  onSaveVersion: () => Promise<boolean>;
   onRestore: (text: string) => void;
+  revision?: number;
 }) {
   const { versions } = useAppEnvironment();
   const { lang, t } = useI18n();
   const headingId = useId();
-  // the timeline is read on every render (a local storage read); the reducer
-  // is what re-renders after a save or restore
-  const [, bump] = useReducer((value: number) => value + 1, 0);
-  const read = open ? versions.read(docId) : { state: emptyVersions(), corrupt: false };
-  const entries = [...read.state.entries].reverse();
+  const [loaded, setLoaded] = useState<{ key: string; read: VersionsRead } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const readKey = `${docId}|${revision}|${reloadKey}`;
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void versions.read(docId).then((result) => {
+      if (!cancelled) setLoaded({ key: readKey, read: result });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, docId, versions, readKey]);
 
   if (!open) return null;
+
+  // a different document/revision is loading; the previous timeline is only
+  // shown while the same key is being refreshed
+  const read = loaded?.key === readKey ? loaded.read : null;
+  const entries = read ? [...read.state.entries].reverse() : [];
+
+  const save = () => {
+    void onSaveVersion().then(() => setReloadKey((value) => value + 1));
+  };
+
+  const restore = (text: string) => {
+    void (async () => {
+      if (currentText !== text) await onSaveVersion();
+      onRestore(text);
+      setReloadKey((value) => value + 1);
+    })();
+  };
 
   return (
     <section
@@ -60,17 +90,18 @@ export default function HistoryDrawer({
         <p className="text-sm text-gray-600">{t("history.hint")}</p>
         <button
           type="button"
-          onClick={() => {
-            onSaveVersion();
-            bump();
-          }}
+          onClick={save}
           className="rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700 max-md:min-h-11"
         >
           {t("history.save")}
         </button>
       </div>
 
-      {read.corrupt ? (
+      {read === null ? (
+        <p role="status" className="mt-4 text-sm text-gray-500">
+          {t("history.loading")}
+        </p>
+      ) : read.corrupt ? (
         <div className="mt-3 rounded-lg bg-amber-50 p-3">
           <p role="alert" className="text-sm text-amber-900">
             {t("history.corrupt")}
@@ -78,8 +109,7 @@ export default function HistoryDrawer({
           <button
             type="button"
             onClick={() => {
-              versions.clear(docId);
-              bump();
+              void versions.clear(docId).then(() => setReloadKey((value) => value + 1));
             }}
             className="mt-2 rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
           >
@@ -101,12 +131,7 @@ export default function HistoryDrawer({
                 <span className="text-xs text-gray-500">{formatRelativeTime(entry.at, lang)}</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    // keep what is on screen before loading the old version
-                    if (currentText !== entry.text) onSaveVersion();
-                    onRestore(entry.text);
-                    bump();
-                  }}
+                  onClick={() => restore(entry.text)}
                   className="rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11"
                 >
                   {t("history.restore")}
