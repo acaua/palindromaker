@@ -31,7 +31,10 @@ export const DEFAULT_PREFS = {
   lang: "pt-br",
   langChosen: false,
   mirrorEnabled: false,
-  finderOpen: true,
+  // The finder is an invitation, not the opening state: a first visit should
+  // land in the editor, not beside a 400px dock that is still empty. The
+  // "Find words" control is the way in.
+  finderOpen: false,
 } as const;
 
 export interface DefaultedPrefs extends Prefs {

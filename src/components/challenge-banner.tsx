@@ -1,3 +1,4 @@
+import { eyebrowClass } from "@/components/ui";
 import type { Challenge, ChallengeStatus } from "@/lib/challenge";
 import { formatCount, interpolate } from "@/lib/i18n";
 import type { MessageKey, UiLanguage } from "@/lib/i18n";
@@ -85,10 +86,7 @@ export default function ChallengeBanner({
       className={`mt-5 rounded-xl border px-4 py-3 ${tone}`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p
-          id="challenge-banner-label"
-          className={`text-xs font-semibold tracking-wide uppercase ${labelClass}`}
-        >
+        <p id="challenge-banner-label" className={`${eyebrowClass} ${labelClass}`}>
           {counts ? t("challenge.today") : t("challenge.practice")}
         </p>
         {counts && streak > 0 && (

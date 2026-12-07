@@ -22,6 +22,7 @@ import { useEditorPersistence } from "@/hooks/use-editor-persistence";
 import { useVersionCapture } from "@/hooks/use-version-capture";
 import ConflictNotice from "@/components/conflict-notice";
 import { EditorLegend } from "@/components/legend";
+import { raisedCardClass } from "@/components/ui";
 import StatusBar from "@/components/status-bar";
 import type { SaveStatus } from "@/components/status-bar";
 import WordFinder from "@/components/word-finder";
@@ -262,7 +263,7 @@ export default function Editor({
         />
       )}
       <div
-        className={`overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_20px_50px_-20px_rgba(0,0,0,0.18)] ${
+        className={`overflow-hidden ${raisedCardClass} ${
           challenge ? "mt-3 md:mt-4" : "mt-5 md:mt-8"
         }`}
       >

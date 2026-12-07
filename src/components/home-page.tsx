@@ -91,7 +91,7 @@ export default function HomePage() {
   }, [environment, navigate]);
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-[#faf8f5] p-6">
+    <main className="flex flex-1 items-center justify-center bg-paper p-6">
       <p role={failed ? "alert" : "status"} className="text-sm text-gray-500">
         {failed ? t("home.failed") : t("home.opening")}
       </p>

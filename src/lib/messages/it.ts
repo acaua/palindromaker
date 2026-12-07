@@ -100,6 +100,7 @@ export const it: Table = {
   "reader.stepNext": "Coppia successiva",
   "reader.stepCenter": "Centro",
   "reader.pairLabel": "Coppia {n} di {m}",
+  "reader.stepperIdle": "Scegli una coppia",
   "reader.centerPair": "Coppia centrale",
   "reader.legendMirror": "coppia speculare attuale",
   "reader.legendAria": "legenda del lettore",
@@ -219,6 +220,7 @@ export const it: Table = {
   "editor.notFoundTitle": "Documento non trovato",
   "editor.notFound": "Questo documento non è disponibile in questo browser.",
   "saved.title": "I miei palindromi",
+  "saved.filterAria": "Filtra i documenti",
   "saved.hint":
     "Le bozze vengono salvate automaticamente in questo browser. I palindromi salvati restano e non vengono mai ripuliti; fai un backup di tutto così cancellare i dati del sito non li elimina.",
   "saved.new": "Nuovo documento",

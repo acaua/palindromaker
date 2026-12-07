@@ -12,7 +12,9 @@ import { Link } from "@tanstack/react-router";
 import CopyButton from "@/components/copy-button";
 import { ReaderLegend } from "@/components/legend";
 import PageHeading from "@/components/page-heading";
+import PalindromeStatus from "@/components/palindrome-status";
 import ReaderStepper from "@/components/reader-stepper";
+import { buttonClass, raisedCardClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { useSwipeStep } from "@/hooks/use-swipe-step";
 import { analyzeReaderText } from "@/lib/reader-analysis";
@@ -139,7 +141,7 @@ export default function Reader({
   };
 
   return (
-    <div ref={rootRef} className="m-auto w-full max-w-3xl">
+    <div ref={rootRef} className="w-full max-w-3xl md:m-auto">
       <PageHeading>{title ?? t("reader.title")}</PageHeading>
       <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
         {hint ?? t("reader.hint")}
@@ -148,23 +150,17 @@ export default function Reader({
         {t("reader.normalizationHint")}
         {hasSteps && ` ${t("reader.tapHint")}`}
       </p>
-      <p
-        role="status"
-        className={`mt-2 text-sm font-medium ${
-          !analysis.hasLetters
-            ? "text-gray-500"
-            : analysis.isPalindrome
-              ? "text-green-700"
-              : "text-red-700"
-        }`}
-      >
-        {!analysis.hasLetters
-          ? t("reader.noLetters")
-          : analysis.isPalindrome
-            ? t("status.palindrome")
-            : t("status.notPalindrome")}
-      </p>
-      <div className="mt-5 overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_20px_50px_-20px_rgba(0,0,0,0.18)] md:mt-8">
+      <PalindromeStatus
+        hasLetters={analysis.hasLetters}
+        isPalindrome={analysis.isPalindrome}
+        className="mt-2"
+        labels={{
+          empty: "reader.noLetters",
+          palindrome: "status.palindrome",
+          notPalindrome: "status.notPalindrome",
+        }}
+      />
+      <div className={`mt-5 overflow-hidden md:mt-8 ${raisedCardClass}`}>
         <div
           ref={surfaceRef}
           role="region"
@@ -204,7 +200,7 @@ export default function Reader({
               <Link
                 to="/d/$id"
                 params={{ id: sourceDocId }}
-                className="inline-flex max-md:min-h-11 items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100"
+                className={buttonClass({ variant: "link", size: "sm" })}
               >
                 {t("reader.edit")}
               </Link>
@@ -212,7 +208,7 @@ export default function Reader({
               <Link
                 to="/"
                 hash={textHash(text)}
-                className="inline-flex max-md:min-h-11 items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100"
+                className={buttonClass({ variant: "link", size: "sm" })}
               >
                 {t("reader.edit")}
               </Link>

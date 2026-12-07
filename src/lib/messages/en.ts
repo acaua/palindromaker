@@ -95,6 +95,7 @@ export const en = {
   "reader.stepNext": "Next pair",
   "reader.stepCenter": "Center",
   "reader.pairLabel": "Pair {n} of {m}",
+  "reader.stepperIdle": "Choose a pair",
   "reader.centerPair": "Center pair",
   "reader.legendMirror": "current mirror pair",
   "reader.legendAria": "reader legend",
@@ -213,6 +214,7 @@ export const en = {
   "editor.notFoundTitle": "Document not found",
   "editor.notFound": "That document isn’t available in this browser.",
   "saved.title": "My palindromes",
+  "saved.filterAria": "Filter documents",
   "saved.hint":
     "Drafts autosave in this browser. Saved palindromes are kept and never cleaned up; back everything up so clearing site data can’t erase it.",
   "saved.new": "New document",

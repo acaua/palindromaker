@@ -95,7 +95,11 @@ describe("the library", () => {
     await renderLibrary();
 
     expect(screen.getByText(/No documents yet/)).not.toBeNull();
-    expect(screen.getByText("Not backed up yet.")).not.toBeNull();
+    // no meaningless "Back up" control before there is anything to back up,
+    // but starting and restoring another library are both one click away
+    expect(screen.queryByRole("button", { name: "Back up" })).toBeNull();
+    expect(screen.getByRole("button", { name: "New document" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Import" })).not.toBeNull();
   });
 
   test("lists the saved collection by default, with drafts one tab away", async () => {

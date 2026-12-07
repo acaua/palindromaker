@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 
 import { FinderLegend } from "@/components/legend";
+import { iconButtonClass } from "@/components/ui";
 import WordFinderControls from "@/components/word-finder-controls";
 import WordFinderResults from "@/components/word-finder-results";
 import { useAppEnvironment } from "@/components/app-environment-context";
@@ -21,6 +22,9 @@ import { dictionaryKey } from "@/queries/query-keys";
 
 const SEARCH_DELAY = 150;
 
+// keep in step with the Tailwind `xl` breakpoint and the panel's dock classes
+const DOCKED_QUERY = "(min-width: 80rem)";
+
 // what a click on a result will do, said before the click rather than
 // discovered after it
 const insertHintKeys: Record<WordInsertMode, MessageKey> = {
@@ -35,13 +39,14 @@ const FinderNote = ({ children }: { children: ReactNode }) => (
   <p className="px-4 pb-4 text-sm text-gray-500">{children}</p>
 );
 
-// The finder panel. On phones it is an ordinary block in the page flow,
+// The finder panel. Below xl it is an ordinary block in the page flow,
 // rendered below the editor card, so it never covers the editor and the user
-// scrolls down to reach it. From md up it becomes a floating panel docked
-// beside the editor: the md top offset clears the sticky site header
-// (h-14 + gap), which would otherwise swallow the panel's top edge. Whether
-// it is shown at all is the app's finderOpen state — closed here means
-// rendered as nothing.
+// scrolls down to reach it. From xl up the editor and the 25rem panel fit
+// side by side, so it becomes a floating panel docked beside the editor: the
+// top offset clears the sticky site header (h-14 + gap), which would
+// otherwise swallow the panel's top edge. Docking any earlier squeezed the
+// editor to ~350px on tablets. Whether it is shown at all is the app's
+// finderOpen state — closed here means rendered as nothing.
 export default function WordFinder({
   open,
   onClose,
@@ -62,12 +67,36 @@ export default function WordFinder({
   });
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<SearchMode>("starts");
-  // The panel is visible immediately on desktop but sits below the editor on
-  // phones, so a first load should not pay for a dictionary the user has not
-  // reached. Save-Data skips the preload entirely and waits for an interaction.
+  // The panel sits below the editor until xl, so a first load should not pay
+  // for a dictionary the user has not reached. Save-Data skips the preload
+  // entirely and waits for an interaction.
   const [interacted, setInteracted] = useState(false);
   const [reducedData] = useState(prefersReducedData);
   const panelRef = useRef<HTMLElement>(null);
+  // Opening the panel below the dock breakpoint used to change only
+  // aria-expanded: the panel was just off-screen, so a tap looked like it did
+  // nothing. Scroll it under the sticky header, but only for a user-opened
+  // panel (a persisted open panel must not move the page on load).
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    const opening = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!opening) return;
+    // On a mouse/trackpad the search is the obvious next place for the caret.
+    // preventScroll keeps the explicit scroll below in charge, and a coarse
+    // pointer skips this so the phone does not pop its keyboard.
+    if (window.matchMedia("(pointer: fine)").matches) {
+      panelRef.current
+        ?.querySelector<HTMLInputElement>('input[type="text"]')
+        ?.focus({ preventScroll: true });
+    }
+    if (window.matchMedia(DOCKED_QUERY).matches) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    panelRef.current?.scrollIntoView?.({
+      block: "start",
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }, [open]);
   const inView = useInView(panelRef, { enabled: open });
   const enabled = open && (interacted || (inView && !reducedData));
   const state = useDictionary(language, enabled);
@@ -104,6 +133,10 @@ export default function WordFinder({
   );
 
   const hasQuery = search.trim() !== "";
+  // The dock only fills the viewport once it has rows to show. Before that it
+  // is a compact card — an empty 788px column was the panel's least polished
+  // state.
+  const dockedWithResults = dictionary !== null && hasQuery && results.length > 0;
 
   if (!open) return null;
 
@@ -114,7 +147,9 @@ export default function WordFinder({
       ref={panelRef}
       id="word-finder-panel"
       aria-label={t("finder.aria")}
-      className="z-20 mt-5 flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200/60 md:fixed md:top-16 md:right-[4.5rem] md:bottom-12 md:mt-0 md:w-[23rem] xl:right-20 xl:w-[25rem]"
+      className={`z-20 mt-5 flex scroll-mt-16 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200/60 xl:fixed xl:top-16 xl:right-20 xl:mt-0 xl:w-[25rem] ${
+        dockedWithResults ? "xl:bottom-12" : "xl:bottom-auto xl:max-h-[calc(100dvh-5rem)]"
+      }`}
     >
       <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-5 py-3.5">
         <span className="font-semibold text-gray-900">{t("findWords")}</span>
@@ -122,7 +157,7 @@ export default function WordFinder({
           type="button"
           aria-label={t("finder.close")}
           onClick={onClose}
-          className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-gray-400 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
+          className={iconButtonClass}
         >
           <XMarkIcon aria-hidden="true" className="h-4 w-4" />
         </button>

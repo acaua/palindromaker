@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { RetryLine, ThrottledRetry } from "@/components/retry-line";
+import { buttonClass, cardClass } from "@/components/ui";
 import { useBlueskyThread } from "@/hooks/use-bluesky-thread";
 import { useI18n } from "@/hooks/use-i18n";
 import { useInView } from "@/hooks/use-in-view";
@@ -97,7 +98,7 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
             <button
               type="button"
               onClick={() => setRequested(true)}
-              className="mt-2 inline-flex cursor-pointer items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11"
+              className={`mt-2 ${buttonClass({ variant: "link", size: "sm" })}`}
             >
               {t("thread.load")}
             </button>
@@ -153,10 +154,7 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
                 <>
                   <ul className="mt-3 list-none space-y-2 p-0">
                     {rows.items.map((item) => (
-                      <li
-                        key={item.post.uri}
-                        className="rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
-                      >
+                      <li key={item.post.uri} className={`p-3 ${cardClass}`}>
                         <p className="font-mono text-sm break-words text-emerald-950">
                           {item.view.palindrome}
                         </p>
@@ -202,7 +200,7 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
                     <button
                       type="button"
                       onClick={() => setShowAll(!showAll)}
-                      className="mt-2 inline-flex cursor-pointer items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11"
+                      className={`mt-2 ${buttonClass({ variant: "link", size: "sm" })}`}
                     >
                       {showAll
                         ? t("thread.showFewer")

@@ -10,6 +10,7 @@ import PostLinkForm from "@/components/post-link-form";
 import PostSkeletonGrid from "@/components/post-skeleton-grid";
 import ReaderMain from "@/components/reader-main";
 import { RetryLine, ThrottledRetry } from "@/components/retry-line";
+import { buttonClass, cardClass, segmentedItemClass, segmentedTrackClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { useOpenPost } from "@/hooks/use-open-post";
 import { useBlueskySearch } from "@/hooks/use-bluesky-search";
@@ -46,10 +47,9 @@ const ExploreSearchMode = () => {
         {t("explore.hint")}
       </p>
 
-      <div className="mt-5 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)] md:mt-6">
+      <div className={`mt-5 p-4 md:mt-6 ${cardClass}`}>
         <PostLinkForm onSubmitUrl={openPost} />
-      </div>
-      <div className="mt-4 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)] md:mt-5">
+        <div aria-hidden="true" className="my-4 h-px bg-gray-100" />
         <AccountForm
           onSubmitAccount={(account) => {
             void navigate({ to: "/explore", search: { account } });
@@ -60,11 +60,7 @@ const ExploreSearchMode = () => {
       <DailyPalindrome state={dailyState} />
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="group"
-          aria-label={t("explore.filter")}
-          className="inline-flex rounded-lg bg-white p-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
-        >
+        <div role="group" aria-label={t("explore.filter")} className={segmentedTrackClass}>
           {([false, true] as const).map((option) => (
             <button
               key={String(option)}
@@ -72,30 +68,20 @@ const ExploreSearchMode = () => {
               type="button"
               aria-pressed={palindromeOnly === option}
               onClick={() => setPalindromeOnly(option)}
-              className={`cursor-pointer rounded-md px-3 py-2 text-sm font-medium transition max-md:min-h-11 ${
-                palindromeOnly === option
-                  ? "bg-violet-600 text-white"
-                  : "text-gray-700 hover:bg-gray-100"
-              }`}
+              className={segmentedItemClass(palindromeOnly === option)}
             >
               {option ? t("explore.filterPalindrome") : t("explore.filterAll")}
             </button>
           ))}
         </div>
-        <div
-          role="group"
-          aria-label={t("explore.sort")}
-          className="inline-flex rounded-lg bg-white p-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
-        >
+        <div role="group" aria-label={t("explore.sort")} className={segmentedTrackClass}>
           {(["top", "latest"] as const).map((option) => (
             <button
               key={option}
               type="button"
               aria-pressed={sort === option}
               onClick={() => setSort(option)}
-              className={`cursor-pointer rounded-md px-4 py-2 text-sm font-medium transition max-md:min-h-11 ${
-                sort === option ? "bg-violet-600 text-white" : "text-gray-700 hover:bg-gray-100"
-              }`}
+              className={segmentedItemClass(sort === option)}
             >
               {option === "top" ? t("explore.sortTop") : t("explore.sortRecent")}
             </button>
@@ -114,10 +100,7 @@ const ExploreSearchMode = () => {
 
       <div className="mt-4">
         {state.status === "loading" && (
-          <PostSkeletonGrid
-            label={t("explore.loading")}
-            itemClassName="h-36 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
-          />
+          <PostSkeletonGrid label={t("explore.loading")} itemClassName="h-36 shadow-card" />
         )}
 
         {state.status === "ready" && state.items.length === 0 && (
@@ -132,7 +115,7 @@ const ExploreSearchMode = () => {
             <button
               type="button"
               onClick={showAll}
-              className="mt-1 inline-flex items-center cursor-pointer font-medium text-violet-700 hover:text-violet-900 max-md:min-h-11"
+              className={`mt-1 ${buttonClass({ variant: "link", size: "sm" })}`}
             >
               {t("explore.showAll")}
             </button>

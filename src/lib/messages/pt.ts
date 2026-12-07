@@ -98,6 +98,7 @@ export const pt: Table = {
   "reader.stepNext": "Par seguinte",
   "reader.stepCenter": "Centro",
   "reader.pairLabel": "Par {n} de {m}",
+  "reader.stepperIdle": "Escolha um par",
   "reader.centerPair": "Par central",
   "reader.legendMirror": "par espelhado atual",
   "reader.legendAria": "legenda do leitor",
@@ -217,6 +218,7 @@ export const pt: Table = {
   "editor.notFoundTitle": "Documento não encontrado",
   "editor.notFound": "Esse documento não está disponível neste navegador.",
   "saved.title": "Meus palíndromos",
+  "saved.filterAria": "Filtrar documentos",
   "saved.hint":
     "Os rascunhos são salvos automaticamente neste navegador. Os palíndromos salvos ficam guardados e nunca são limpos; faça backup de tudo para que limpar os dados do site não apague nada.",
   "saved.new": "Novo documento",

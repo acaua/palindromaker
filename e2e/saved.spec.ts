@@ -232,14 +232,47 @@ test("a backup downloads, survives cleared storage and imports with its stars", 
   await page.goto("/saved");
   await expect(page.getByText(/No documents yet/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Import" }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  // the native dialog needs its auto margins restored: preflight zeroes them
+  const dialogBox = await dialog.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(dialogBox).not.toBeNull();
+  expect(Math.abs(dialogBox!.x + dialogBox!.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(2);
+  expect(Math.abs(dialogBox!.y + dialogBox!.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(
+    2,
+  );
   await dialog.getByRole("textbox").fill(backup);
   await dialog.getByRole("button", { name: "Import" }).click();
 
   await expect(page.getByText(/Imported/)).toBeVisible();
-  await expect(page.getByText(PALINDROME)).toBeVisible();
+  // the import dialog may still be closing, and its textarea holds the same
+  // text; the library row's link is the unambiguous assertion
+  await expect(page.getByRole("link", { name: PALINDROME })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove from saved" })).toBeVisible();
+});
+
+test("the import dialog is centered and scrolls on a short phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 320 });
+  await page.goto("/saved");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const box = await dialog.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(320);
+  expect(Math.abs(box!.x + box!.width / 2 - 375 / 2)).toBeLessThanOrEqual(2);
+
+  const body = await dialog.evaluate((element) => ({
+    client: element.clientHeight,
+    scroll: element.scrollHeight,
+  }));
+  expect(body.scroll).toBeGreaterThan(body.client);
 });
 
 test.describe("on a phone", () => {

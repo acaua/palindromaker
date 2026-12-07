@@ -7,6 +7,8 @@ describe("readPrefs", () => {
   test("returns the defaults when storage is unavailable or key is absent", () => {
     expect(readPrefs(null)).toEqual(DEFAULT_PREFS);
     expect(readPrefs(new MemoryStorage())).toEqual(DEFAULT_PREFS);
+    // the finder is an invitation, not the opening state
+    expect(DEFAULT_PREFS.finderOpen).toBe(false);
   });
 
   test("returns the stored prefs", () => {

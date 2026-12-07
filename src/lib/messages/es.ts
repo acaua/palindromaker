@@ -99,6 +99,7 @@ export const es: Table = {
   "reader.stepNext": "Par siguiente",
   "reader.stepCenter": "Centro",
   "reader.pairLabel": "Par {n} de {m}",
+  "reader.stepperIdle": "Elige un par",
   "reader.centerPair": "Par central",
   "reader.legendMirror": "par espejo actual",
   "reader.legendAria": "leyenda del lector",
@@ -221,6 +222,7 @@ export const es: Table = {
   "editor.notFoundTitle": "Documento no encontrado",
   "editor.notFound": "Ese documento no está disponible en este navegador.",
   "saved.title": "Mis palíndromos",
+  "saved.filterAria": "Filtrar documentos",
   "saved.hint":
     "Los borradores se guardan automáticamente en este navegador. Los palíndromos guardados se conservan y nunca se limpian; haz una copia de todo para que borrar los datos del sitio no los elimine.",
   "saved.new": "Nuevo documento",

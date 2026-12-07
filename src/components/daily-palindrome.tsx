@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import type { BlueskySearchState } from "@/hooks/use-bluesky-search";
 import { useDailyPalindrome } from "@/hooks/use-daily-palindrome";
+import { eyebrowClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { postHash } from "@/lib/bluesky-post";
 
@@ -19,10 +20,7 @@ export default function DailyPalindrome({ state }: { state: BlueskySearchState }
       aria-labelledby="daily-palindrome"
       className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 md:mt-5"
     >
-      <h2
-        id="daily-palindrome"
-        className="text-xs font-semibold tracking-wide text-emerald-800 uppercase"
-      >
+      <h2 id="daily-palindrome" className={`${eyebrowClass} text-emerald-800`}>
         {t("daily.title")}
       </h2>
       <p className="mt-2 font-mono text-sm leading-6 break-words text-emerald-950 md:text-base">

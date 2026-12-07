@@ -35,7 +35,7 @@ export default function ReaderStepper({
           m: formatCount(lang, steps.filter((candidate) => !candidate.loneCenter).length),
         });
       })()
-    : "";
+    : t("reader.stepperIdle");
 
   const button =
     "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-3 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent";
@@ -53,7 +53,11 @@ export default function ReaderStepper({
       >
         <ChevronLeftIcon aria-hidden="true" className="h-5 w-5" />
       </button>
-      <span aria-live="polite" className="min-w-28 text-center text-sm text-gray-600">
+      <span
+        id="reader-step-label"
+        aria-live="polite"
+        className="min-w-28 text-center text-sm text-gray-600"
+      >
         {label}
       </span>
       <button

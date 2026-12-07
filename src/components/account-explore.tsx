@@ -5,6 +5,7 @@ import BlueskyPostList from "@/components/bluesky-post-list";
 import PageHeading from "@/components/page-heading";
 import PostSkeletonGrid from "@/components/post-skeleton-grid";
 import { RetryLine, ThrottledRetry } from "@/components/retry-line";
+import { buttonClass, cardClass, eyebrowClass } from "@/components/ui";
 import { useBlueskyAuthorFeed } from "@/hooks/use-bluesky-author-feed";
 import { useI18n } from "@/hooks/use-i18n";
 import { isDidAccount, normalizeAccount } from "@/lib/bluesky-account";
@@ -46,8 +47,8 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
   return (
     <>
       {stats.count > 0 && stats.longest !== null && (
-        <div className="mb-4 rounded-xl bg-white px-4 py-3 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-          <p className="text-xs font-medium tracking-wide text-gray-500 uppercase">
+        <div className={`mb-4 px-4 py-3 ${cardClass}`}>
+          <p className={`${eyebrowClass} text-gray-500`}>
             {interpolate(t("account.stats"), { count: formatCount(lang, stats.count) })}
           </p>
           <p className="mt-1 line-clamp-2 font-mono text-sm break-words text-gray-900">
@@ -109,10 +110,7 @@ export default function AccountExplore({ input }: { input: string }) {
         {t("account.hint")}
       </p>
       <div className="mt-5">
-        <Link
-          to="/explore"
-          className="text-sm font-medium text-violet-700 hover:text-violet-900 max-md:inline-flex max-md:min-h-11 max-md:items-center"
-        >
+        <Link to="/explore" className={buttonClass({ variant: "link", size: "sm" })}>
           {t("account.back")}
         </Link>
       </div>

@@ -3,6 +3,7 @@ import type { MouseEvent } from "react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { ArrowDownTrayIcon, ClipboardDocumentIcon } from "@heroicons/react/24/solid";
 
+import { buttonClass, eyebrowClass, iconButtonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { copyImage, imageClipboardOrNull } from "@/lib/clipboard";
 import { interpolate } from "@/lib/i18n";
@@ -187,7 +188,7 @@ export default function ShareCardDialog({
             onClick={close}
             aria-label={t("share.close")}
             title={t("share.close")}
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
+            className={iconButtonClass}
           >
             <XMarkIcon aria-hidden="true" className="h-5 w-5" />
           </button>
@@ -202,9 +203,7 @@ export default function ShareCardDialog({
           />
 
           <fieldset className="mt-4">
-            <legend className="text-xs font-medium tracking-wide text-gray-500 uppercase">
-              {t("share.imageRatio")}
-            </legend>
+            <legend className={`${eyebrowClass} text-gray-500`}>{t("share.imageRatio")}</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {(["portrait", "landscape"] as const).map((value) => {
                 const selected = format === value;
@@ -248,12 +247,7 @@ export default function ShareCardDialog({
         </div>
 
         <footer className="flex flex-wrap items-center gap-2 border-t border-gray-100 bg-gray-50/50 px-4 py-3">
-          <button
-            type="button"
-            onClick={download}
-            disabled={failed}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:bg-gray-300 max-md:min-h-11"
-          >
+          <button type="button" onClick={download} disabled={failed} className={buttonClass()}>
             <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4" />
             {t("share.imageDownload")}
           </button>
@@ -262,7 +256,7 @@ export default function ShareCardDialog({
               type="button"
               onClick={copy}
               disabled={failed}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-400 max-md:min-h-11"
+              className={buttonClass({ variant: "secondary" })}
             >
               <ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
               {copyState === "copied" ? t("share.imageCopied") : t("share.imageCopy")}

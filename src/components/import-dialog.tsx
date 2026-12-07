@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 
+import { buttonClass, fieldClass, fieldClassXs, iconButtonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 
 // The import dialog: a native modal <dialog> (top layer, focus trap, Escape
@@ -78,7 +79,7 @@ export default function ImportDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="w-[min(36rem,calc(100vw-2rem))] rounded-xl bg-white p-5 text-gray-900 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.4)] backdrop:bg-black/30"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-xl bg-white p-5 text-gray-900 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.4)] backdrop:bg-black/30"
     >
       <div className="flex items-start justify-between gap-3">
         <h2
@@ -93,7 +94,7 @@ export default function ImportDialog({
           type="button"
           onClick={close}
           title={t("saved.importClose")}
-          className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
+          className={iconButtonClass}
         >
           <XMarkIcon aria-hidden="true" className="h-5 w-5" />
           <span className="sr-only">{t("saved.importClose")}</span>
@@ -108,7 +109,7 @@ export default function ImportDialog({
           type="file"
           accept=".json,application/json"
           onChange={(event) => void readFile(event.target.files?.[0])}
-          className="mt-1 block w-full cursor-pointer rounded-lg border border-gray-200 p-2 text-sm max-md:min-h-11"
+          className={`${fieldClass} mt-1 block w-full cursor-pointer`}
         />
       </label>
       {fileName && <p className="mt-1 truncate text-xs text-gray-500">{fileName}</p>}
@@ -122,7 +123,7 @@ export default function ImportDialog({
             setError(null);
           }}
           rows={6}
-          className="mt-1 block w-full rounded-lg border border-gray-200 p-2 font-mono text-xs"
+          className={`${fieldClassXs} mt-1 block w-full font-mono`}
         />
       </label>
 
@@ -133,22 +134,14 @@ export default function ImportDialog({
       )}
 
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button
-          type="button"
-          onClick={close}
-          className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 max-md:min-h-11"
-        >
+        <button type="button" onClick={close} className={buttonClass({ variant: "ghost" })}>
           {t("saved.cancel")}
         </button>
         <button
           type="button"
           disabled={busy || text.trim() === ""}
           onClick={submit}
-          className={`rounded-lg px-3 py-2 text-sm font-medium text-white max-md:min-h-11 ${
-            busy || text.trim() === ""
-              ? "cursor-not-allowed bg-violet-300"
-              : "cursor-pointer bg-violet-600 hover:bg-violet-700"
-          }`}
+          className={buttonClass()}
         >
           {t("saved.importButton")}
         </button>

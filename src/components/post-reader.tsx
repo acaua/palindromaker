@@ -8,6 +8,7 @@ import CopyButton from "@/components/copy-button";
 import PageHeading from "@/components/page-heading";
 import Reader from "@/components/reader";
 import ThreadPalindromes from "@/components/thread-palindromes";
+import { buttonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { useBlueskyPost } from "@/hooks/use-bluesky-post";
 import { surfaceView } from "@/lib/bluesky-surface";
@@ -92,11 +93,7 @@ export default function PostReader({
           {message}
         </p>
         {failed && (
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-4 cursor-pointer rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700 max-md:min-h-11"
-          >
+          <button type="button" onClick={retry} className={`mt-4 ${buttonClass({ size: "lg" })}`}>
             {t("post.retry")}
           </button>
         )}
@@ -118,7 +115,7 @@ export default function PostReader({
       <Link
         to="/explore"
         search={{ account: post.author.did }}
-        className="inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11"
+        className={buttonClass({ variant: "link", size: "sm" })}
       >
         {interpolate(t("post.moreByAuthor"), { handle: post.author.handle })}
       </Link>
@@ -127,7 +124,7 @@ export default function PostReader({
           href={pageUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11"
+          className={buttonClass({ variant: "link", size: "sm" })}
         >
           {t("post.viewOnBluesky")}
         </a>
