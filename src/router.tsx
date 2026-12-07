@@ -27,10 +27,12 @@ type Page = LazyExoticComponent<ComponentType> & { preload: () => Promise<PageMo
 const lazyPage = (load: () => Promise<PageModule>): Page =>
   Object.assign(lazy(load), { preload: load });
 
-const EditorPage = lazyPage(() => import("@/components/editor-page"));
+const HomePage = lazyPage(() => import("@/components/home-page"));
+const DocumentPage = lazyPage(() => import("@/components/document-page"));
 const ReaderPage = lazyPage(() => import("@/components/reader-page"));
 const AboutPage = lazyPage(() => import("@/components/about-page"));
 const ExplorePage = lazyPage(() => import("@/components/explore-page"));
+const SavedPage = lazyPage(() => import("@/components/saved-page"));
 
 // The route swap now happens after a lazy chunk resolves, so the old
 // pathname effect would focus before the new page's h1 existed. This mounts
@@ -85,7 +87,13 @@ const rootRoute = createRootRoute({ component: RootLayout });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: withFocus(EditorPage),
+  component: withFocus(HomePage),
+});
+
+const documentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/d/$id",
+  component: withFocus(DocumentPage),
 });
 
 const readerRoute = createRoute({
@@ -109,7 +117,20 @@ const exploreRoute = createRoute({
   validateSearch: validateExploreSearch,
 });
 
-export const routeTree = rootRoute.addChildren([indexRoute, readerRoute, aboutRoute, exploreRoute]);
+const savedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/saved",
+  component: withFocus(SavedPage),
+});
+
+export const routeTree = rootRoute.addChildren([
+  indexRoute,
+  documentRoute,
+  readerRoute,
+  aboutRoute,
+  exploreRoute,
+  savedRoute,
+]);
 
 // One factory keeps the app and the tests on the same defaults. Intent
 // preload makes a hovered/touched link's chunk ready before the click, so

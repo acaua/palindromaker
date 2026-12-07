@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 
 import Editor from "@/components/editor";
 import type { FinderHandle } from "@/components/editor";
-import type { EditorSession } from "@/lib/editor-session";
+import { DOCS_INDEX_KEY, docKey } from "@/lib/documents";
+import type { DocumentSession } from "@/lib/editor-session";
 import { readPrefs } from "@/lib/prefs";
 import { textToDoc } from "@/lib/share-link";
 import { renderWithQuery } from "@/test/query-client";
@@ -23,10 +24,13 @@ beforeEach(() => {
 
 // the editor is seeded from one resolved session and one finder handle — the
 // two props the page hands it; writes go through the shared prefs store
-const makeSession = (overrides: Partial<EditorSession> = {}): EditorSession => ({
+const makeSession = (overrides: Partial<DocumentSession> = {}): DocumentSession => ({
+  docId: "test-doc",
   content: textToDoc("A b, b a"),
+  text: "A b, b a",
   mirrorEnabled: false,
   finderOpen: false,
+  starred: false,
   ...overrides,
 });
 
@@ -37,7 +41,7 @@ const makeFinder = (open = false): FinderHandle => ({
   triggerRef: { current: null } as RefObject<HTMLButtonElement | null>,
 });
 
-const renderEditor = (session: EditorSession, finder = makeFinder()) => {
+const renderEditor = (session: DocumentSession, finder = makeFinder()) => {
   renderWithQuery(<Editor session={session} finder={finder} />);
   return finder;
 };
@@ -81,6 +85,77 @@ describe("Editor", () => {
 
     await waitFor(() => expect(readPrefs(localStorage).mirrorEnabled).toBe(true));
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  test("a document past the share cap can still be saved", async () => {
+    const long = "a".repeat(2001);
+    localStorage.setItem(
+      docKey("test-doc"),
+      JSON.stringify({ version: 1, text: long, doc: textToDoc(long) }),
+    );
+    renderEditor(makeSession({ content: textToDoc(long) }));
+
+    const save = await screen.findByRole("button", { name: "Save" });
+    expect(save.getAttribute("disabled")).toBeNull();
+    fireEvent.click(save);
+
+    await waitFor(() => {
+      const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+        documents: Array<{ id: string; starred: boolean }>;
+      };
+      expect(index.documents[0]).toMatchObject({ id: "test-doc", starred: true });
+    });
+  });
+
+  test("a saved document can be removed from the collection", async () => {
+    localStorage.setItem(
+      DOCS_INDEX_KEY,
+      JSON.stringify({
+        version: 1,
+        documents: [
+          {
+            id: "test-doc",
+            title: null,
+            preview: "A b, b a",
+            isPalindrome: true,
+            letterCount: 5,
+            textLength: 8,
+            createdAt: "2026-12-07T10:00:00.000Z",
+            updatedAt: "2026-12-07T10:00:00.000Z",
+            starred: true,
+            versionCount: 0,
+            versionBytes: 0,
+          },
+        ],
+        lastBackupAt: null,
+      }),
+    );
+    renderEditor(makeSession({ starred: true }));
+
+    const saved = await screen.findByRole("button", { name: "Saved" });
+    expect(saved.getAttribute("aria-pressed")).toBe("true");
+    expect(saved.getAttribute("title")).toBe("Remove from your library");
+
+    fireEvent.click(saved);
+
+    expect(await screen.findByRole("button", { name: "Save" })).not.toBeNull();
+    expect(screen.getByText("Removed from your library")).not.toBeNull();
+    await waitFor(() => {
+      const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+        documents: Array<{ id: string; starred: boolean }>;
+      };
+      expect(index.documents[0]).toMatchObject({ id: "test-doc", starred: false });
+    });
+  });
+
+  test("the save shortcut does not index an empty document", async () => {
+    renderEditor(makeSession({ content: textToDoc("") }));
+
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    textbox.focus();
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+
+    expect(localStorage.getItem(DOCS_INDEX_KEY)).toBeNull();
   });
 
   test("the finder trigger asks the page to toggle the panel", async () => {

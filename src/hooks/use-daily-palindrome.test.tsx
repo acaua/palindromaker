@@ -17,6 +17,9 @@ const fakeStorage = (): StorageLike => {
     setItem: (key, value) => {
       map.set(key, value);
     },
+    removeItem: (key) => {
+      map.delete(key);
+    },
   };
 };
 

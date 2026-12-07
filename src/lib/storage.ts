@@ -3,7 +3,39 @@
 // reaching for the global itself, so tests can inject their own — and so a
 // browser that blocks site storage cannot take the app down before it
 // renders.
-export type StorageLike = Pick<Storage, "getItem" | "setItem">;
+// The minimal read/write surface, plus optional enumeration: localStorage has
+// length/key, while the in-memory test doubles may not. Callers that need to
+// find orphaned keys (a library reset) use `storageKeys()` and get an empty
+// list when the storage cannot enumerate.
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+  readonly length?: number;
+  key?: (index: number) => string | null;
+}
+
+// every key in the storage, or [] when it cannot enumerate; used by the
+// document model to remove per-document keys a corrupt index can no longer name
+export const storageKeys = (storage: StorageLike | null): string[] => {
+  if (!storage) return [];
+  try {
+    const { length, key } = storage;
+    if (typeof length !== "number" || typeof key !== "function") return [];
+    const keys: string[] = [];
+    for (let index = 0; index < length; index += 1) {
+      try {
+        const value = key.call(storage, index);
+        if (value !== null) keys.push(value);
+      } catch {
+        return keys;
+      }
+    }
+    return keys;
+  } catch {
+    return [];
+  }
+};
 
 // the browser's localStorage, or null when it cannot be used. Reading
 // window.localStorage *throws* (rather than returning null) when the

@@ -1,23 +1,26 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
+import HistoryDrawer from "@/components/history-drawer";
+import { useI18n } from "@/hooks/use-i18n";
 import { EMPTY_FACTS, editorFacts } from "@/lib/editor-facts";
 import { extensions, schema } from "@/lib/editor-schema";
-import type { EditorSession } from "@/lib/editor-session";
+import type { DocumentSession } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
+import { textToDoc } from "@/lib/share-link";
+import type { VersionKind } from "@/lib/versions";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { useEditorPersistence } from "@/hooks/use-editor-persistence";
+import { useVersionCapture } from "@/hooks/use-version-capture";
 import ConflictNotice from "@/components/conflict-notice";
 import { EditorLegend } from "@/components/legend";
 import StatusBar from "@/components/status-bar";
+import type { SaveStatus } from "@/components/status-bar";
 import WordFinder from "@/components/word-finder";
 
-// the finder disclosure, owned by the page (which reads `open` for its
-// layout reservation) and handed to the editor as one prop; the editor
-// forwards it to the status bar's trigger and the panel
 export interface FinderHandle {
   open: boolean;
   toggle: () => void;
@@ -25,28 +28,18 @@ export interface FinderHandle {
   triggerRef: RefObject<HTMLButtonElement | null>;
 }
 
-// The TipTap view. It is seeded from the one EditorSession the page
-// resolved, so it never parses storage or prefs itself; the UI language is
-// mount-time too, since App has run initUiLanguage by now and the editor is
-// never recreated. Toggle writes go through the app session's store.
+const FEEDBACK_MS = 2600;
+
 export default function Editor({
   session,
   finder,
 }: {
-  session: EditorSession;
+  session: DocumentSession;
   finder: FinderHandle;
 }) {
-  const { prefs, storage } = useAppEnvironment();
+  const { prefs, storage, backend, documents } = useAppEnvironment();
+  const { t } = useI18n();
 
-  // TipTap compares these options on every render and rebuilds its state
-  // when the extension instances change identity, so inline literals would
-  // push the same options through editor.setOptions on every
-  // doc-changing keystroke. Both are mount-time values anyway — the
-  // session is resolved once by the page and the prefs store is created
-  // once per page load — so the extensions are rebuilt only when the
-  // mirror seed or the store does, and the editor attributes never (the
-  // UI language is mount-time too: App has run initUiLanguage by now and
-  // the editor is never recreated).
   const editorExtensions = useMemo(
     () =>
       extensions({
@@ -61,8 +54,6 @@ export default function Editor({
         "aria-label": translate(getUiLanguage(), "editor.ariaLabel"),
         "aria-multiline": "true",
         role: "textbox",
-        // a palindrome is misspelled by definition: the squiggles would
-        // underline the whole document and fight the gap highlight
         spellcheck: "false",
         class: [
           "min-h-32 p-6 pb-5 outline-none md:min-h-40 md:p-10 md:pb-8",
@@ -81,21 +72,119 @@ export default function Editor({
     editorProps,
   });
 
-  // what clicking a word in the finder will do. The selector reads only the
-  // mode — not the share fields — so keystrokes that leave it unchanged
-  // never re-render the finder and its result list. The rule stays
-  // single-owned in wordInsertMode, whose pre-mount answer is the default.
   const insertMode = useEditorState({
     editor,
     selector: ({ editor }) =>
       editor ? wordInsertMode(editor.state, mirrorEnabled(editor.state)) : DEFAULT_WORD_INSERT_MODE,
   });
 
-  // everything the footer shows, through the one EditorFacts interface
   const facts = useEditorState({
     editor,
     selector: ({ editor }) => (editor ? editorFacts(editor.state) : EMPTY_FACTS),
   });
+  const currentFacts = facts ?? (editor ? editorFacts(editor.state) : EMPTY_FACTS);
+
+  const getText = useCallback(() => (editor ? editorFacts(editor.state).raw : ""), [editor]);
+  const onSaved = useCallback(() => {
+    if (!editor) return;
+    const value = editorFacts(editor.state);
+    documents.updateFromEditor(session.docId, {
+      text: value.raw,
+      isPalindrome: value.isPalindrome,
+    });
+  }, [documents, editor, session.docId]);
+
+  // a first automatic version is worth telling the user about once. The pref
+  // is written when the hint is actually rendered, not when it is captured:
+  // leaving the editor flushes a version on unmount, and that must not consume
+  // the one-time hint unseen.
+  const [hintVisible, setHintVisible] = useState(false);
+  const onCaptured = useCallback(
+    (kind: VersionKind) => {
+      if (kind !== "auto") return;
+      if (prefs.read().versionHintSeen === true) return;
+      setHintVisible(true);
+    },
+    [prefs],
+  );
+  useEffect(() => {
+    if (!hintVisible) return;
+    prefs.write({ versionHintSeen: true });
+  }, [hintVisible, prefs]);
+  const [storageError, setStorageError] = useState(false);
+  const onStorageProblem = useCallback(() => setStorageError(true), []);
+  const { captureNow, saveVersion, revision } = useVersionCapture({
+    docId: session.docId,
+    facts: currentFacts,
+    onCaptured,
+    onFailed: onStorageProblem,
+  });
+
+  // the star is the document's "saved" state; the confirmation is tied to the
+  // text it was about, so editing hides it without an effect
+  const [saved, setSaved] = useState(session.starred);
+  const [saveFeedback, setSaveFeedback] = useState<{
+    raw: string;
+    status: SaveStatus;
+  } | null>(null);
+  const saveStatus: SaveStatus =
+    saveFeedback && saveFeedback.raw === currentFacts.raw ? saveFeedback.status : "idle";
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setStarred = useCallback(
+    async (next: boolean) => {
+      // the shortcut can fire while the document is empty; it must not index it
+      if (!currentFacts.hasLetters) return;
+      const already = saved;
+      const ok = await documents.setStarred(session.docId, next);
+      if (ok) setSaved(next);
+      setSaveFeedback({
+        raw: currentFacts.raw,
+        status: ok ? (next ? (already ? "already" : "saved") : "removed") : "unavailable",
+      });
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => setSaveFeedback(null), FEEDBACK_MS);
+    },
+    [documents, session.docId, saved, currentFacts.raw, currentFacts.hasLetters],
+  );
+  // The button is the collection toggle; the shortcut only ever saves, so a
+  // stray ⌘/Ctrl+S can never remove a document from the library.
+  const toggleSaved = useCallback(() => {
+    void setStarred(!saved);
+  }, [setStarred, saved]);
+  const saveShortcut = useCallback(() => {
+    void setStarred(true);
+  }, [setStarred]);
+
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyRef = useRef<HTMLButtonElement>(null);
+  const toggleHistory = useCallback(() => {
+    setHistoryOpen((open) => !open);
+    setHintVisible(false);
+  }, []);
+  const openHistory = useCallback(() => {
+    setHistoryOpen(true);
+    setHintVisible(false);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!editor) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (event.key.toLowerCase() !== "s") return;
+      if (!editor.view.dom.contains(document.activeElement)) return;
+      event.preventDefault();
+      saveShortcut();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editor, saveShortcut]);
 
   const insertWord = useCallback(
     (word: string) => {
@@ -108,19 +197,35 @@ export default function Editor({
     editor?.commands.toggleMirrorEditing();
   }, [editor]);
 
-  // another tab saved a different palindrome while this one had edits of
-  // its own; until the user answers, this tab holds off on saving
-  const { conflict, resolveConflict } = useEditorPersistence(editor, { storage, schema });
+  const onPersisted = useCallback(() => {
+    setStorageError(false);
+    onSaved();
+  }, [onSaved]);
+  const { conflict, resolveConflict } = useEditorPersistence(editor, {
+    backend,
+    storage,
+    schema,
+    docId: session.docId,
+    getText,
+    onSaved: onPersisted,
+    onSaveError: onStorageProblem,
+  });
 
   if (!editor) return null;
-  // the selector's fallback covers only the pre-mount render
-  const currentFacts = facts ?? editorFacts(editor.state);
 
   return (
     <>
       <div className="mt-5 overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_20px_50px_-20px_rgba(0,0,0,0.18)] md:mt-8">
         {conflict && <ConflictNotice onResolve={resolveConflict} />}
         <EditorContent editor={editor} />
+        {storageError && (
+          <p
+            role="alert"
+            className="border-t border-amber-100 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+          >
+            {t("save.failed")}
+          </p>
+        )}
         <StatusBar
           facts={currentFacts}
           origin={window.location.origin}
@@ -128,8 +233,56 @@ export default function Editor({
           finderOpen={finder.open}
           onToggleFinder={finder.toggle}
           triggerRef={finder.triggerRef}
+          onSave={toggleSaved}
+          saved={saved}
+          saveStatus={saveStatus}
+          saveDisabled={storage === null || !currentFacts.hasLetters}
+          historyOpen={historyOpen}
+          onToggleHistory={toggleHistory}
+          historyTriggerRef={historyRef}
+          onShared={() => void captureNow("share")}
         />
       </div>
+
+      {hintVisible && (
+        <p
+          role="status"
+          className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900"
+        >
+          {t("versionHint.message")}
+          <button
+            type="button"
+            onClick={openHistory}
+            className="font-medium underline max-md:min-h-11"
+          >
+            {t("versionHint.open")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setHintVisible(false)}
+            className="font-medium underline max-md:min-h-11"
+          >
+            {t("versionHint.dismiss")}
+          </button>
+        </p>
+      )}
+
+      <HistoryDrawer
+        docId={session.docId}
+        open={historyOpen}
+        onClose={() => {
+          setHistoryOpen(false);
+          historyRef.current?.focus();
+        }}
+        currentText={currentFacts.raw}
+        onSaveVersion={saveVersion}
+        revision={revision}
+        onRestore={(text) => {
+          editor.commands.setContent(textToDoc(text));
+          editor.commands.focus("end");
+        }}
+      />
+
       <EditorLegend />
       <WordFinder
         open={finder.open}

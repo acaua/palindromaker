@@ -21,6 +21,9 @@ const fakeStorage = (): StorageLike & { map: Map<string, string> } => {
     setItem: (key, value) => {
       map.set(key, value);
     },
+    removeItem: (key) => {
+      map.delete(key);
+    },
   };
 };
 
@@ -97,6 +100,9 @@ describe("daily pick storage", () => {
     const failing: StorageLike = {
       getItem: () => null,
       setItem: () => {
+        throw new Error("quota");
+      },
+      removeItem: () => {
         throw new Error("quota");
       },
     };

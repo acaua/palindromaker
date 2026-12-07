@@ -1,3 +1,9 @@
+import { openContentBackend } from "@/lib/content-backend";
+import type { ContentBackend } from "@/lib/content-backend";
+import { documentsFor } from "@/lib/documents";
+import { versionsFor } from "@/lib/versions";
+import type { VersionsStore } from "@/lib/versions";
+import type { DocumentsStore } from "@/lib/documents";
 import { detectUiLanguage, resolveUiLanguage } from "@/lib/i18n";
 import type { UiLanguage } from "@/lib/i18n";
 import { prefsFor } from "@/lib/prefs";
@@ -16,18 +22,34 @@ export interface AppEnvironment {
   storage: StorageLike | null;
   prefs: PrefsStore;
   uiLanguage: UiLanguage;
+  // Document bodies and timelines live in IndexedDB (localStorage is the
+  // fallback and the legacy read path); the index and preferences stay in
+  // localStorage so the library can render synchronously.
+  backend: ContentBackend;
+  documents: DocumentsStore;
+  versions: VersionsStore;
 }
 
 export const openAppEnvironment = ({
   storage = localStorageOrNull(),
   detectedLanguages = detectUiLanguage(),
+  backend,
 }: {
   storage?: StorageLike | null;
   detectedLanguages?: readonly string[] | null;
+  backend?: ContentBackend;
 } = {}): AppEnvironment => {
   const prefs = prefsFor(storage);
   // the UI language is a page-load decision: a stored choice, else the
   // browser's, else the app default
   const uiLanguage = resolveUiLanguage(prefs.read().uiLang, detectedLanguages);
-  return { storage, prefs, uiLanguage };
+  const content = backend ?? openContentBackend({ storage });
+  return {
+    storage,
+    prefs,
+    uiLanguage,
+    backend: content,
+    documents: documentsFor(storage, content),
+    versions: versionsFor(content),
+  };
 };

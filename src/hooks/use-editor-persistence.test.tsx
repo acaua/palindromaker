@@ -3,23 +3,21 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import type { JSONContent } from "@tiptap/core";
 
 import { useEditorPersistence } from "@/hooks/use-editor-persistence";
-import { DOC_STORAGE_KEY } from "@/lib/persistence";
+import { localBackend } from "@/lib/content-backend";
+import { docKey } from "@/lib/documents";
 import type { PersistenceEditor } from "@/lib/persistence";
 import { testSchema } from "@/test/schema";
 import { MemoryStorage } from "@/test/storages";
 
 type Handler = () => void;
 
-// the slice of the editor createPersistence touches, without TipTap
 class StubEditor implements PersistenceEditor {
   doc: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
-  applied: JSONContent[] = [];
   private listeners = new Map<string, Set<Handler>>();
 
   commands = {
     setContent: (content: JSONContent): boolean => {
       this.doc = content;
-      this.applied.push(content);
       return true;
     },
   };
@@ -44,19 +42,19 @@ class StubEditor implements PersistenceEditor {
   }
 
   emit(event: string): void {
-    // copy so a handler mutating the listener set during emit cannot skip
-    // ones already queued to fire
     // oxlint-disable-next-line unicorn/no-useless-spread
     for (const handler of [...(this.listeners.get(event) ?? [])]) handler();
   }
 }
 
-const otherDoc = (text: string): JSONContent => ({
-  type: "doc",
-  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-});
+const settle = async () => {
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+};
 
-const storageEvent = () => Object.assign(new Event("storage"), { key: DOC_STORAGE_KEY });
+const savedValue = (storage: MemoryStorage, docId: string) => {
+  const raw = storage.getItem(docKey(docId));
+  return raw === null ? null : (JSON.parse(raw) as { text: string });
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -69,58 +67,97 @@ afterEach(() => {
 describe("useEditorPersistence", () => {
   test("does nothing with a null editor", () => {
     const { result } = renderHook(() =>
-      useEditorPersistence(null, { storage: new MemoryStorage(), schema: testSchema }),
+      useEditorPersistence(null, {
+        backend: localBackend(new MemoryStorage()),
+        storage: new MemoryStorage(),
+        schema: testSchema,
+        docId: "doc-1",
+        getText: () => "Ab, ba",
+      }),
     );
 
     expect(result.current.conflict).toBe(false);
   });
 
-  test("saves edits through the editor", () => {
+  test("saves to the document's own key and reports it", async () => {
     const storage = new MemoryStorage();
     const editor = new StubEditor();
+    const onSaved = vi.fn();
     const { unmount } = renderHook(() =>
-      useEditorPersistence(editor, { storage, schema: testSchema }),
+      useEditorPersistence(editor, {
+        backend: localBackend(storage),
+        storage,
+        schema: testSchema,
+        docId: "doc-1",
+        getText: () => "Ab, ba",
+        onSaved,
+      }),
     );
 
-    editor.emit("update");
-    vi.advanceTimersByTime(500);
+    await act(async () => {
+      editor.emit("update");
+      vi.advanceTimersByTime(500);
+      await settle();
+    });
 
-    expect(storage.getItem(DOC_STORAGE_KEY)).toBe(JSON.stringify(editor.doc));
+    expect(savedValue(storage, "doc-1")).toMatchObject({ text: "Ab, ba" });
+    expect(onSaved).toHaveBeenCalledTimes(1);
     unmount();
+  });
+
+  test("two documents never share a key", async () => {
+    const storage = new MemoryStorage();
+    const first = new StubEditor();
+    const second = new StubEditor();
+    const { unmount: unmountFirst } = renderHook(() =>
+      useEditorPersistence(first, {
+        backend: localBackend(storage),
+        storage,
+        schema: testSchema,
+        docId: "doc-1",
+        getText: () => "one",
+      }),
+    );
+    const { unmount: unmountSecond } = renderHook(() =>
+      useEditorPersistence(second, {
+        backend: localBackend(storage),
+        storage,
+        schema: testSchema,
+        docId: "doc-2",
+        getText: () => "two",
+      }),
+    );
+
+    await act(async () => {
+      first.emit("update");
+      second.emit("update");
+      vi.advanceTimersByTime(500);
+      await settle();
+    });
+
+    expect(savedValue(storage, "doc-1")).toMatchObject({ text: "one" });
+    expect(savedValue(storage, "doc-2")).toMatchObject({ text: "two" });
+    unmountFirst();
+    unmountSecond();
   });
 
   test("stops listening when unmounted", () => {
     const storage = new MemoryStorage();
     const editor = new StubEditor();
     const { unmount } = renderHook(() =>
-      useEditorPersistence(editor, { storage, schema: testSchema }),
+      useEditorPersistence(editor, {
+        backend: localBackend(storage),
+        storage,
+        schema: testSchema,
+        docId: "doc-1",
+        getText: () => "Ab, ba",
+      }),
     );
 
     unmount();
     editor.emit("update");
     vi.advanceTimersByTime(500);
 
-    expect(storage.getItem(DOC_STORAGE_KEY)).toBeNull();
-  });
-
-  test("raises a conflict and clears it when resolved", () => {
-    const storage = new MemoryStorage();
-    const editor = new StubEditor();
-    const { result } = renderHook(() =>
-      useEditorPersistence(editor, { storage, schema: testSchema }),
-    );
-
-    // this tab edited, then another tab wrote
-    editor.emit("update");
-    storage.setItem(DOC_STORAGE_KEY, JSON.stringify(otherDoc("racecar")));
-    act(() => {
-      window.dispatchEvent(storageEvent());
-    });
-
-    expect(result.current.conflict).toBe(true);
-
-    act(() => result.current.resolveConflict("theirs"));
-    expect(result.current.conflict).toBe(false);
-    expect(editor.applied).toEqual([otherDoc("racecar")]);
+    expect(storage.getItem(docKey("doc-1"))).toBeNull();
   });
 });

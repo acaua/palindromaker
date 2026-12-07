@@ -31,12 +31,20 @@ export default function Reader({
   text,
   extraFooter,
   hint,
+  sourceDocId,
+  title,
 }: {
   text: string;
   // the post view adds Copy link / View on Bluesky to the same footer
   extraFooter?: ReactNode;
   // the post view swaps the shared-link line for its own
   hint?: string;
+  // when the reader was opened from the library, Edit this returns to that
+  // document instead of creating a duplicate from the fragment
+  sourceDocId?: string;
+  // the local document reader uses its own heading; a shared link keeps the
+  // default "A shared palindrome"
+  title?: string;
 }) {
   const { t } = useI18n();
   const analysis = useMemo(() => analyzeReaderText(text), [text]);
@@ -132,7 +140,7 @@ export default function Reader({
 
   return (
     <div ref={rootRef} className="m-auto w-full max-w-3xl">
-      <PageHeading>{t("reader.title")}</PageHeading>
+      <PageHeading>{title ?? t("reader.title")}</PageHeading>
       <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
         {hint ?? t("reader.hint")}
       </p>
@@ -160,7 +168,7 @@ export default function Reader({
         <div
           ref={surfaceRef}
           role="region"
-          aria-label={t("reader.ariaLabel")}
+          aria-label={title ?? t("reader.ariaLabel")}
           onClick={onSurfaceClick}
           className="min-h-32 p-6 pb-5 font-mono text-base leading-7 tracking-wide break-words whitespace-pre-wrap text-gray-900 outline-none md:min-h-40 md:p-10 md:pb-8 md:text-xl md:leading-10"
         >
@@ -188,17 +196,27 @@ export default function Reader({
             icon={<ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
             getText={() => text}
           />
-          {/* the silent replace: / takes the same #t= fragment as its
-              initial content, and the first edit there replaces the local
-              doc — accepted (see editor.tsx) */}
+          {/* A library read knows the source document and returns to it
+              directly; a shared link has no source and the launcher creates
+              a new document from the fragment. */}
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/"
-              hash={textHash(text)}
-              className="inline-flex max-md:min-h-11 items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100"
-            >
-              {t("reader.edit")}
-            </Link>
+            {sourceDocId ? (
+              <Link
+                to="/d/$id"
+                params={{ id: sourceDocId }}
+                className="inline-flex max-md:min-h-11 items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100"
+              >
+                {t("reader.edit")}
+              </Link>
+            ) : (
+              <Link
+                to="/"
+                hash={textHash(text)}
+                className="inline-flex max-md:min-h-11 items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100"
+              >
+                {t("reader.edit")}
+              </Link>
+            )}
             {extraFooter}
           </div>
         </footer>

@@ -26,7 +26,25 @@ const facts = (overrides: Partial<EditorFacts> = {}): EditorFacts => ({
 
 // StatusBar is presentational: the editor state arrives as facts, so the
 // test needs no ProseMirror harness
-const Harness = ({ value }: { value: EditorFacts }) => {
+const Harness = ({
+  value,
+  onSave = () => {},
+  saved = false,
+  saveStatus = "idle",
+  saveDisabled = false,
+  historyOpen = false,
+  onToggleHistory = () => {},
+  onShared = () => {},
+}: {
+  value: EditorFacts;
+  onSave?: () => void;
+  saved?: boolean;
+  saveStatus?: "idle" | "saved" | "already" | "unavailable";
+  saveDisabled?: boolean;
+  historyOpen?: boolean;
+  onToggleHistory?: () => void;
+  onShared?: () => void;
+}) => {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   return (
     <StatusBar
@@ -36,6 +54,13 @@ const Harness = ({ value }: { value: EditorFacts }) => {
       finderOpen={false}
       onToggleFinder={() => {}}
       triggerRef={triggerRef}
+      onSave={onSave}
+      saved={saved}
+      saveStatus={saveStatus}
+      saveDisabled={saveDisabled}
+      historyOpen={historyOpen}
+      onToggleHistory={onToggleHistory}
+      onShared={onShared}
     />
   );
 };
@@ -50,7 +75,65 @@ const openMenu = async () => {
   return trigger;
 };
 
+describe("StatusBar save", () => {
+  test("the Save button saves the current document", () => {
+    const onSave = vi.fn();
+    render(<Harness value={facts()} onSave={onSave} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  test("disabled when there is nothing savable", () => {
+    render(<Harness value={facts({ hasLetters: false })} saveDisabled />);
+
+    expect(screen.getByRole("button", { name: "Save" }).getAttribute("disabled")).toBe("");
+  });
+
+  test("a saved text swaps the label and announces it", () => {
+    const { container } = render(<Harness value={facts()} saved saveStatus="saved" />);
+
+    expect(screen.getByRole("button", { name: "Saved" })).not.toBeNull();
+    expect(container.querySelector('span[role="status"].sr-only')?.textContent).toContain(
+      "Saved to your library",
+    );
+  });
+
+  test("an unavailable save explains itself", () => {
+    render(<Harness value={facts()} saveStatus="unavailable" />);
+
+    const messages = screen.getAllByRole("status").map((node) => node.textContent ?? "");
+    expect(messages.some((text) => text.includes("This document can’t be saved"))).toBe(true);
+  });
+
+  test("the History button toggles the timeline", () => {
+    const onToggleHistory = vi.fn();
+    render(<Harness value={facts()} onToggleHistory={onToggleHistory} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+
+    expect(onToggleHistory).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "History" }).getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+});
+
 describe("StatusBar share menu", () => {
+  test("a share action captures the text first", async () => {
+    stubClipboard(async () => {});
+    const onShared = vi.fn();
+    render(<Harness value={facts()} onShared={onShared} />);
+    await openMenu();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy text" }));
+    });
+
+    expect(onShared).toHaveBeenCalledTimes(1);
+  });
+
   test("copies the text from the menu and flashes the trigger", async () => {
     const written: string[] = [];
     stubClipboard(async (text) => {

@@ -11,12 +11,13 @@ export const useCopyFeedback = () => {
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
-  const copy = useCallback((text: string) => {
+  const copy = useCallback((text: string, onSuccess?: () => void) => {
     void copyText(clipboardOrNull(), text).then((ok) => {
       if (!ok) return;
       setCopied(true);
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setCopied(false), 2000);
+      onSuccess?.();
     });
   }, []);
 

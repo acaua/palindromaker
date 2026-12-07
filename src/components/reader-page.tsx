@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 
+import { useAppEnvironment } from "@/components/app-environment-context";
 import PageHeading from "@/components/page-heading";
 import PostLinkForm from "@/components/post-link-form";
 import PostReader from "@/components/post-reader";
@@ -10,6 +11,7 @@ import { useI18n } from "@/hooks/use-i18n";
 import { useOpenPost } from "@/hooks/use-open-post";
 import { readPostRef } from "@/lib/bluesky-post";
 import { readShareText } from "@/lib/share-link";
+import { readDocParam, readFromParam } from "@/lib/source-doc";
 
 // The /p route: a destination reached through shared links. Two payloads
 // live here — #t= (the text itself) and #b= (a Bluesky post to fetch and
@@ -19,8 +21,11 @@ import { readShareText } from "@/lib/share-link";
 export default function ReaderPage() {
   const { t } = useI18n();
   const hash = useRouterState({ select: ({ location }) => location.hash });
+  const search = useRouterState({ select: ({ location }) => location.searchStr });
   const postRef = useMemo(() => readPostRef(hash), [hash]);
   const shared = useMemo(() => readShareText(hash), [hash]);
+  const sourceDocId = useMemo(() => readFromParam(search), [search]);
+  const docId = useMemo(() => readDocParam(search), [search]);
   const openPost = useOpenPost();
 
   // The fragment this page mounted with, held as a mount-time snapshot: a
@@ -40,6 +45,8 @@ export default function ReaderPage() {
       </ReaderMain>
     );
   }
+
+  if (docId) return <LocalDocReader id={docId} />;
 
   if (!shared) {
     return (
@@ -67,7 +74,75 @@ export default function ReaderPage() {
 
   return (
     <ReaderMain>
-      <Reader text={shared} />
+      <Reader text={shared} sourceDocId={sourceDocId ?? undefined} />
+    </ReaderMain>
+  );
+}
+
+// The library's Read opens the local document by id, so a document longer
+// than the share-link cap can be read without putting its text in the URL.
+// The reader loads from IndexedDB and "Edit this" returns to the document.
+function LocalDocReader({ id }: { id: string }) {
+  const { documents } = useAppEnvironment();
+  const { t } = useI18n();
+  const [text, setText] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    void documents
+      .readText(id)
+      .then((value) => {
+        if (!cancelled) setText(value);
+      })
+      .catch(() => {
+        if (!cancelled) setText(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [documents, id]);
+
+  if (text === undefined) {
+    return (
+      <ReaderMain>
+        <div className="mx-auto w-full max-w-3xl">
+          <p role="status" className="mt-6 text-sm text-gray-500">
+            {t("home.opening")}
+          </p>
+        </div>
+      </ReaderMain>
+    );
+  }
+
+  if (text === null) {
+    return (
+      <ReaderMain>
+        <div className="mx-auto w-full max-w-3xl">
+          <PageHeading>{t("editor.notFoundTitle")}</PageHeading>
+          <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+            {t("editor.notFound")}
+          </p>
+          <p className="mt-6">
+            <Link
+              to="/saved"
+              className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700 max-md:inline-flex max-md:min-h-11 max-md:items-center"
+            >
+              {t("nav.saved")}
+            </Link>
+          </p>
+        </div>
+      </ReaderMain>
+    );
+  }
+
+  return (
+    <ReaderMain>
+      <Reader
+        text={text}
+        sourceDocId={id}
+        title={t("reader.localTitle")}
+        hint={t("reader.localHint")}
+      />
     </ReaderMain>
   );
 }

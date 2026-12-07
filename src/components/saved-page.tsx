@@ -1,0 +1,657 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  ArrowDownTrayIcon,
+  ArrowUpTrayIcon,
+  PlusIcon,
+  StarIcon,
+  TrashIcon,
+} from "@heroicons/react/24/solid";
+import { StarIcon as StarIconOutline } from "@heroicons/react/24/outline";
+
+import { useAppEnvironment } from "@/components/app-environment-context";
+import CopyButton from "@/components/copy-button";
+import ImportDialog from "@/components/import-dialog";
+import PageHeading from "@/components/page-heading";
+import ReaderMain from "@/components/reader-main";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useStorageEstimate } from "@/hooks/use-storage-estimate";
+import { useDocuments } from "@/hooks/use-documents";
+import { useI18n } from "@/hooks/use-i18n";
+import {
+  buildBackup,
+  estimateBackupChars,
+  mergeDocuments,
+  parseBackup,
+  pruneModels,
+  serializeBackup,
+  MAX_BACKUP_CHARS,
+  MAX_COPY_BACKUP_CHARS,
+} from "@/lib/backup";
+import { normalizeText } from "@/lib/check-palindrome";
+import { dayKey } from "@/lib/daily-palindrome";
+import { MAX_DOCUMENTS } from "@/lib/documents";
+import type { DocumentMeta, DocumentSnapshot } from "@/lib/documents";
+import { downloadBlob } from "@/lib/download";
+import { formatBytes } from "@/lib/format-bytes";
+import { formatCount, interpolate, UI_LANGUAGE_LOCALES } from "@/lib/i18n";
+import { createLocalDocument } from "@/lib/open-document";
+import { formatRelativeTime } from "@/lib/relative-time";
+
+// The library has two collections: drafts (autosaved, cleaned up at the cap)
+// and saved (the permanent collection). Palindrome status cuts across both.
+type Filter = "saved" | "drafts" | "palindromes";
+
+const PAGE_SIZE = 50;
+
+const ACTION =
+  "inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11";
+
+// The library: the saved collection by default, the drafts beside it, and the
+// finished palindromes across both. The backup controls live here because
+// this is the one page that lists data which exists nowhere else.
+export default function SavedPage() {
+  const environment = useAppEnvironment();
+  const { storage, documents, prefs } = environment;
+  const { lang, t } = useI18n();
+  const navigate = useNavigate();
+  const view = useDocuments();
+  const storageEstimate = useStorageEstimate(view.raw);
+  const [filter, setFilter] = useState<Filter>("saved");
+  const [query, setQuery] = useState("");
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const [searchMatches, setSearchMatches] = useState<{
+    needle: string;
+    ids: Set<string>;
+  } | null>(null);
+  const [removed, setRemoved] = useState<DocumentSnapshot[]>([]);
+  const [unstarred, setUnstarred] = useState<DocumentMeta | null>(null);
+  const [unreadable, setUnreadable] = useState(0);
+  const [importOpen, setImportOpen] = useState(false);
+  const [report, setReport] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [backupTooLarge, setBackupTooLarge] = useState(false);
+  const missingRef = useRef(0);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const unstarRef = useRef<HTMLButtonElement>(null);
+  const importRef = useRef<HTMLButtonElement>(null);
+
+  const needle = normalizeText(query.trim());
+  const debouncedNeedle = useDebouncedValue(needle, 200);
+
+  useEffect(() => {
+    if (debouncedNeedle === "") return;
+    let cancelled = false;
+    void documents
+      .search(debouncedNeedle)
+      .then((ids) => {
+        if (!cancelled) setSearchMatches({ needle: debouncedNeedle, ids });
+      })
+      .catch(() => {
+        if (!cancelled) setSearchMatches({ needle: debouncedNeedle, ids: new Set() });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [documents, debouncedNeedle]);
+
+  // title and the 120-char preview are synchronous; the full-text scan adds
+  // the rest of the document after the debounce
+  const fullTextIds = needle !== "" && searchMatches?.needle === needle ? searchMatches.ids : null;
+  const searching = needle !== "" && searchMatches?.needle !== needle;
+  const documentsList = useMemo(
+    () =>
+      [...view.index.documents]
+        .filter((meta) => {
+          if (filter === "saved" && !meta.starred) return false;
+          if (filter === "drafts" && meta.starred) return false;
+          if (filter === "palindromes" && !meta.isPalindrome) return false;
+          if (needle === "") return true;
+          const title = meta.title ?? "";
+          return (
+            normalizeText(`${title} ${meta.preview}`).includes(needle) ||
+            fullTextIds?.has(meta.id) === true
+          );
+        })
+        .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt)),
+    [view.index.documents, filter, needle, fullTextIds],
+  );
+
+  const titleOf = (meta: DocumentMeta): string =>
+    meta.title ?? (meta.preview || t("editor.untitled"));
+  const filtering = needle !== "";
+  const count =
+    documentsList.length === 1
+      ? interpolate(t(filtering ? "saved.matchOne" : "saved.docOne"), {
+          count: formatCount(lang, documentsList.length),
+        })
+      : interpolate(t(filtering ? "saved.matchMany" : "saved.docMany"), {
+          count: formatCount(lang, documentsList.length),
+        });
+  const draftsCount = view.index.documents.filter((meta) => !meta.starred).length;
+  const copyTooLarge = estimateBackupChars(view.index.documents) > MAX_COPY_BACKUP_CHARS;
+  const visibleDocuments = documentsList.slice(0, visible);
+
+  const fullOfSaved =
+    view.index.documents.length >= MAX_DOCUMENTS &&
+    view.index.documents.every((meta) => meta.starred);
+
+  const changes = view.index.lastBackupAt
+    ? view.index.documents.filter(
+        (meta) => Date.parse(meta.updatedAt) > Date.parse(view.index.lastBackupAt!),
+      ).length
+    : 0;
+  const backupLine = view.index.lastBackupAt
+    ? `${interpolate(t("saved.lastBackup"), {
+        when: formatRelativeTime(view.index.lastBackupAt, lang),
+      })}${
+        changes > 0
+          ? ` · ${interpolate(t("saved.changesSince"), {
+              count: formatCount(lang, changes),
+            })}`
+          : ""
+      }`
+    : t("saved.neverBackedUp");
+
+  // Built lazily on a backup action: listModels reads every document and
+  // timeline, and its length against the index is the only way to notice a
+  // document whose key can no longer be read.
+  const backupJson = async (): Promise<string | null> => {
+    const models = await documents.listModels();
+    const missing = Math.max(0, view.index.documents.length - models.length);
+    missingRef.current = missing;
+    setUnreadable(missing);
+    const json = serializeBackup(buildBackup({ documents: models, at: new Date().toISOString() }));
+    if (json.length > MAX_BACKUP_CHARS) {
+      // do not hand out a file the import would refuse
+      setBackupTooLarge(true);
+      return null;
+    }
+    setBackupTooLarge(false);
+    return json;
+  };
+
+  const markBackedUp = () => {
+    // a partial backup is not the durable copy; leave the timestamp alone so
+    // the library still says it needs one
+    if (missingRef.current > 0) return;
+    documents.markBackedUp(new Date().toISOString());
+    view.refresh();
+  };
+
+  const backUp = async () => {
+    const json = await backupJson();
+    if (!json) return;
+    downloadBlob(
+      new Blob([json], { type: "application/json" }),
+      `palindromaker-documents-${dayKey(new Date())}.json`,
+    );
+    markBackedUp();
+  };
+
+  const copyBackup = async () => (await backupJson()) ?? "";
+
+  const importBackup = async (text: string): Promise<{ ok: boolean; message: string }> => {
+    const parsed = parseBackup(text);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        message:
+          parsed.reason === "tooLarge"
+            ? t("saved.importTooLarge")
+            : parsed.reason === "version"
+              ? t("saved.importVersion")
+              : t("saved.importInvalid"),
+      };
+    }
+    if (view.corrupt) return { ok: false, message: t("saved.importInvalid") };
+    const current = await documents.listModels();
+    const merged = mergeDocuments(current, parsed.value);
+    const pruned = pruneModels(merged.documents);
+    const prunedCount = merged.documents.length - pruned.length;
+    // an import can add a document while the page is at the cap; keep the
+    // document the user is about to return to
+    if (!(await documents.importAll(pruned, new Date().toISOString(), prefs.read().lastDocId))) {
+      return { ok: false, message: t("saved.importInvalid") };
+    }
+    view.refresh();
+    setReport(
+      interpolate(t("saved.importAdded"), {
+        added: formatCount(lang, merged.added),
+        updated: formatCount(lang, merged.updated),
+        skipped: formatCount(lang, merged.skipped),
+      }) +
+        (prunedCount > 0
+          ? ` ${interpolate(
+              t(prunedCount === 1 ? "saved.importPrunedOne" : "saved.importPrunedMany"),
+              { count: formatCount(lang, prunedCount) },
+            )}`
+          : ""),
+    );
+    return { ok: true, message: "" };
+  };
+
+  const toggleStar = async (meta: DocumentMeta) => {
+    const next = !meta.starred;
+    if (!(await documents.setStarred(meta.id, next))) return;
+    setUnstarred(next ? null : meta);
+    view.refresh();
+  };
+
+  const undoUnstar = async () => {
+    if (!unstarred) return;
+    if (!(await documents.setStarred(unstarred.id, true))) return;
+    setUnstarred(null);
+    view.refresh();
+  };
+
+  const remove = async (id: string) => {
+    const snapshot = await documents.remove(id);
+    if (!snapshot) return;
+    if (prefs.read().lastDocId === id) prefs.write({ lastDocId: "" });
+    if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
+    setRemoved((previous) => [...previous, snapshot]);
+    view.refresh();
+  };
+
+  const undo = async () => {
+    const snapshot = removed[removed.length - 1];
+    if (!snapshot) return;
+    if (!(await documents.restore(snapshot))) return;
+    setRemoved((previous) => previous.slice(0, -1));
+    view.refresh();
+  };
+
+  // focus the one control that can undo the row that just disappeared
+  const removedCount = removed.length;
+  useEffect(() => {
+    if (removedCount > 0) undoRef.current?.focus();
+  }, [removedCount]);
+  useEffect(() => {
+    if (unstarred) unstarRef.current?.focus();
+  }, [unstarred]);
+
+  // The reader loads the document by id, so a long document can be read
+  // without putting its text in the URL or hitting the share-length cap.
+  const read = (meta: DocumentMeta) => {
+    void navigate({ to: "/p", search: { doc: meta.id } });
+  };
+
+  const newDocument = async () => {
+    const id = await createLocalDocument(environment, "");
+    if (id) void navigate({ to: "/d/$id", params: { id } });
+  };
+
+  const emptyMessage =
+    view.index.documents.length === 0
+      ? t("saved.empty")
+      : searching
+        ? t("saved.searching")
+        : needle !== ""
+          ? t("saved.emptySearch")
+          : filter === "palindromes"
+            ? t("saved.emptyPalindromes")
+            : filter === "saved"
+              ? t("saved.emptySavedWithDrafts")
+              : t("saved.emptyDrafts");
+
+  return (
+    <ReaderMain>
+      <div className="mx-auto w-full max-w-3xl">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <PageHeading>{t("saved.title")}</PageHeading>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+              {t("saved.hint")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void newDocument()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700 max-md:min-h-11"
+          >
+            <PlusIcon aria-hidden="true" className="h-4 w-4" />
+            {t("saved.new")}
+          </button>
+        </div>
+
+        {!storage ? (
+          <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+            {t("saved.storageUnavailable")}
+          </p>
+        ) : view.corrupt ? (
+          <section className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <p role="alert" className="text-sm text-amber-900">
+              {t("saved.corrupt")}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  downloadBlob(
+                    new Blob([view.raw ?? ""], { type: "text/plain" }),
+                    "palindromaker-documents-raw.txt",
+                  )
+                }
+                className={ACTION}
+              >
+                {t("saved.exportRaw")}
+              </button>
+              {confirmReset ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void documents.clear().then(() => {
+                        setConfirmReset(false);
+                        view.refresh();
+                      });
+                    }}
+                    className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700 max-md:min-h-11"
+                  >
+                    {t("saved.resetConfirm")}
+                  </button>
+                  <button type="button" onClick={() => setConfirmReset(false)} className={ACTION}>
+                    {t("saved.cancel")}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 max-md:min-h-11"
+                >
+                  {t("saved.reset")}
+                </button>
+              )}
+            </div>
+          </section>
+        ) : (
+          <>
+            <section className="mt-5 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm text-gray-700">{backupLine}</p>
+                  <p className="mt-0.5 text-xs text-gray-500">{t("saved.backupHint")}</p>
+                  {storageEstimate && (
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {interpolate(
+                        t(
+                          storageEstimate.quota > 0
+                            ? "saved.storageUsage"
+                            : "saved.storageUsageNoQuota",
+                        ),
+                        {
+                          used: formatBytes(storageEstimate.usage, UI_LANGUAGE_LOCALES[lang]),
+                          quota: formatBytes(storageEstimate.quota, UI_LANGUAGE_LOCALES[lang]),
+                        },
+                      )}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void backUp()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700 max-md:min-h-11"
+                  >
+                    <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4" />
+                    {t("saved.backup")}
+                  </button>
+                  <CopyButton
+                    label={t("saved.copyBackup")}
+                    title={copyTooLarge ? t("saved.copyTooLarge") : t("saved.copyBackup")}
+                    copiedLabel={t("share.copied")}
+                    getText={copyBackup}
+                    onCopied={markBackedUp}
+                    disabled={copyTooLarge}
+                    icon={<ArrowUpTrayIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
+                    className="max-md:min-h-11"
+                  />
+                  <button
+                    ref={importRef}
+                    type="button"
+                    onClick={() => {
+                      setImportOpen(true);
+                      setReport(null);
+                    }}
+                    className={ACTION}
+                  >
+                    {t("saved.import")}
+                  </button>
+                </div>
+              </div>
+              {unreadable > 0 && (
+                <p role="alert" className="mt-2 text-sm text-amber-800">
+                  {interpolate(
+                    t(
+                      unreadable === 1 ? "saved.unreadableBackupOne" : "saved.unreadableBackupMany",
+                    ),
+                    { count: formatCount(lang, unreadable) },
+                  )}
+                </p>
+              )}
+              {backupTooLarge && (
+                <p role="alert" className="mt-2 text-sm text-amber-800">
+                  {t("saved.backupTooLarge")}
+                </p>
+              )}
+              {report && (
+                <p role="status" className="mt-2 text-sm text-green-800">
+                  {report}
+                </p>
+              )}
+              {fullOfSaved && (
+                <p role="status" className="mt-2 text-sm text-amber-800">
+                  {t("saved.fullNotice")}
+                </p>
+              )}
+            </section>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="group"
+                aria-label={t("saved.title")}
+                className="inline-flex rounded-lg bg-white p-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
+              >
+                {(["saved", "drafts", "palindromes"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={filter === option}
+                    onClick={() => {
+                      setFilter(option);
+                      setVisible(PAGE_SIZE);
+                    }}
+                    className={`cursor-pointer rounded-md px-3 py-2 text-sm font-medium max-md:min-h-11 ${
+                      filter === option
+                        ? "bg-violet-600 text-white"
+                        : "text-gray-700 hover:bg-gray-100"
+                    }`}
+                  >
+                    {option === "saved"
+                      ? t("saved.filterSaved")
+                      : option === "drafts"
+                        ? t("saved.filterDrafts")
+                        : t("saved.filterPalindromes")}
+                  </button>
+                ))}
+              </div>
+              <p role="status" className="text-sm text-gray-600">
+                {count}
+              </p>
+            </div>
+
+            <label className="mt-3 block">
+              <span className="sr-only">{t("saved.search")}</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setVisible(PAGE_SIZE);
+                }}
+                placeholder={t("saved.search")}
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm max-md:min-h-11"
+              />
+            </label>
+            {searching && documentsList.length > 0 && (
+              <p role="status" className="mt-1 text-xs text-gray-500">
+                {t("saved.searching")}
+              </p>
+            )}
+
+            {unstarred && (
+              <p
+                role="status"
+                className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
+              >
+                {t("saved.movedToDrafts")}
+                <button
+                  ref={unstarRef}
+                  type="button"
+                  onClick={() => void undoUnstar()}
+                  className={ACTION}
+                >
+                  {t("saved.undo")}
+                </button>
+              </p>
+            )}
+
+            {documentsList.length === 0 ? (
+              <div className="mt-6">
+                <p role="status" className="text-sm text-gray-500">
+                  {emptyMessage}
+                </p>
+                {filter === "saved" && draftsCount > 0 && needle === "" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilter("drafts");
+                      setVisible(PAGE_SIZE);
+                    }}
+                    className={`mt-2 ${ACTION}`}
+                  >
+                    {t("saved.viewDrafts")}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <ul className="mt-3 list-none space-y-2 p-0">
+                {visibleDocuments.map((meta) => (
+                  <li
+                    key={meta.id}
+                    className="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <Link
+                          to="/d/$id"
+                          params={{ id: meta.id }}
+                          className="line-clamp-2 break-words text-sm font-semibold text-gray-900 hover:text-violet-700"
+                        >
+                          {titleOf(meta)}
+                        </Link>
+                        {meta.title !== null && meta.preview !== "" && (
+                          <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-xs text-gray-600">
+                            {meta.preview}
+                          </p>
+                        )}
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                          <span>{formatRelativeTime(meta.updatedAt, lang)}</span>
+                          {meta.isPalindrome && (
+                            <span className="rounded-full bg-green-100 px-2 py-0.5 font-medium text-green-800">
+                              {t("saved.palindromeBadge")}
+                            </span>
+                          )}
+                          <span>
+                            {meta.versionCount === 1
+                              ? interpolate(t("saved.versionsOne"), {
+                                  count: formatCount(lang, meta.versionCount),
+                                })
+                              : interpolate(t("saved.versionsMany"), {
+                                  count: formatCount(lang, meta.versionCount),
+                                })}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-pressed={meta.starred}
+                        aria-label={meta.starred ? t("saved.unstar") : t("saved.star")}
+                        title={meta.starred ? t("saved.unstar") : t("saved.star")}
+                        onClick={() => void toggleStar(meta)}
+                        className="rounded-lg p-1.5 text-amber-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
+                      >
+                        {meta.starred ? (
+                          <StarIcon aria-hidden="true" className="h-5 w-5" />
+                        ) : (
+                          <StarIconOutline aria-hidden="true" className="h-5 w-5" />
+                        )}
+                      </button>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1">
+                      {meta.letterCount > 0 && (
+                        <button type="button" onClick={() => read(meta)} className={ACTION}>
+                          {t("saved.read")}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void remove(meta.id)}
+                        className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 max-md:min-h-11"
+                      >
+                        <TrashIcon aria-hidden="true" className="h-4 w-4" />
+                        {t("saved.delete")}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {documentsList.length > visible && (
+              <p className="mt-3">
+                <button
+                  type="button"
+                  onClick={() => setVisible((value) => value + PAGE_SIZE)}
+                  className={ACTION}
+                >
+                  {t("saved.showMore")}
+                </button>
+              </p>
+            )}
+
+            {removed.length > 0 && (
+              <p
+                role="status"
+                className="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
+              >
+                {removed.length === 1
+                  ? t("saved.deleted")
+                  : interpolate(t("saved.deletedMany"), {
+                      count: formatCount(lang, removed.length),
+                    })}
+                <button ref={undoRef} type="button" onClick={() => void undo()} className={ACTION}>
+                  {t("saved.undo")}
+                </button>
+              </p>
+            )}
+          </>
+        )}
+      </div>
+
+      {importOpen && (
+        <ImportDialog
+          onClose={() => {
+            setImportOpen(false);
+            // after the modal has closed and the dialog has unmounted, return
+            // focus to the control that opened it
+            window.setTimeout(() => importRef.current?.focus(), 0);
+          }}
+          onImport={importBackup}
+        />
+      )}
+    </ReaderMain>
+  );
+}

@@ -1,10 +1,16 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Schema } from "@tiptap/pm/model";
 
-import { readJson, readRaw } from "@/lib/storage";
+import type { ContentBackend } from "@/lib/content-backend";
+import { docRevisionKey } from "@/lib/content-keys";
+import { clearJournal, clearJournalIfMatches, readJournal, writeJournal } from "@/lib/journal";
+import { localId } from "@/lib/local-id";
+import { readRaw } from "@/lib/storage";
 import type { StorageLike } from "@/lib/storage";
 
-export const DOC_STORAGE_KEY = "palindromaker:doc:v1";
+// The legacy single-document key, read once by the migration and left alone
+// afterwards as a rollback path.
+export const LEGACY_DOC_KEY = "palindromaker:doc:v1";
 
 export interface PersistenceEditor {
   getJSON: () => JSONContent;
@@ -15,122 +21,150 @@ export interface PersistenceEditor {
   off: (event: "update" | "destroy", handler: () => void) => unknown;
 }
 
-// which version wins when two tabs have both moved on
+export interface StoredDocument {
+  version: 1;
+  text: string;
+  doc: JSONContent;
+}
+
 export type ConflictChoice = "theirs" | "mine";
 
-// the doc store every editor surface is injected with: the storage to read
-// and write, and the schema stored docs are validated against
 export interface StoreContext {
   storage: StorageLike | null;
-  // validates documents written by other tabs, exactly like the initial load
   schema: Schema;
 }
 
 interface PersistenceOptions extends StoreContext {
+  backend: ContentBackend;
+  docId: string;
+  // the raw reading at save time; the document store keeps both the text the
+  // reader/library use and the TipTap JSON the editor needs
+  getText: () => string;
   delay?: number;
-  // another tab saved a document this one cannot silently take: the app
-  // asks the user and calls resolveConflict(). Fires once per conflict.
   onConflict?: () => void;
-  // where storage events arrive; injectable like `storage` itself, so tests
-  // can drive them without a browser
+  onSaved?: () => void;
+  onSaveError?: () => void;
   storageEvents?: EventTarget | null;
 }
 
 export interface Persistence {
-  // flushes any pending save and stops listening (React effect cleanup)
   detach: () => void;
-  // answers the question raised by onConflict
   resolveConflict: (choice: ConflictChoice) => void;
 }
 
-// the stored doc is always written by editor.getJSON(), so requiring a
-// non-empty content array keeps corrupt or foreign data out; anything
-// else falls back to the sample content
-const isStoredDoc = (value: unknown): value is JSONContent => {
+const isStoredDocument = (value: unknown): value is StoredDocument => {
   if (typeof value !== "object" || value === null) return false;
-  const { type, content } = value as { type?: unknown; content?: unknown };
-  return type === "doc" && Array.isArray(content) && content.length > 0;
+  const stored = value as { version?: unknown; text?: unknown; doc?: unknown };
+  if (stored.version !== 1 || typeof stored.text !== "string") return false;
+  const doc = stored.doc as { type?: unknown; content?: unknown } | null;
+  return !!doc && doc.type === "doc" && Array.isArray(doc.content);
 };
 
-export const readStoredDoc = (
-  storage: Pick<Storage, "getItem"> | null,
+export const readStoredDocument = async (
+  backend: ContentBackend,
   schema: Schema,
-): JSONContent | null => {
-  const parsed = readJson(storage, DOC_STORAGE_KEY);
-  if (!isStoredDoc(parsed)) return null;
+  id: string,
+): Promise<StoredDocument | null> => {
+  const raw = await backend.readDoc(id);
+  if (raw === null) return null;
+  let parsed: unknown;
   try {
-    // parseable JSON that the editor's schema cannot represent (unknown
-    // node/mark types, broken structure) would crash nodeFromJSON during
-    // render and take the whole app down on every reload; reject it here
-    schema.nodeFromJSON(parsed).check();
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isStoredDocument(parsed)) return null;
+  try {
+    // parseable JSON that the schema cannot represent would crash render
+    schema.nodeFromJSON(parsed.doc).check();
   } catch {
     return null;
   }
   return parsed;
 };
 
-// Saves the editor doc to storage: debounced on updates, flushed when the
-// editor is destroyed, the page unloads, or the tab is hidden.
-//
-// The stored doc is shared by every tab on this origin, so saving blindly
-// means the last tab to type wins and the other tab's work disappears with
-// no warning. Two rules keep that from happening:
-//
-//   - a tab the user has not edited takes another tab's version silently:
-//     there is nothing of theirs to lose, and a background tab left open
-//     yesterday should not go on showing a stale palindrome;
-//   - a tab the user *has* edited never overwrites a version it has not
-//     seen. Storage events are the fast path; comparing what is in storage
-//     against what we last wrote is the guarantee, since a frozen or
-//     discarded background tab can miss events entirely.
+// Saves one document through the content backend: debounced on updates,
+// flushed on destroy/unload/tab-hide. Cross-tab rules are the same as the old
+// single document: an untouched tab adopts silently; an edited tab never
+// overwrites a revision it has not seen. The localStorage journal is written
+// synchronously before the IndexedDB write so a page that goes away mid-write
+// can recover the last save.
 export const createPersistence = (
   editor: PersistenceEditor,
   {
+    backend,
+    docId,
     storage,
     schema,
+    getText,
     delay = 500,
     onConflict,
+    onSaved,
+    onSaveError,
     storageEvents = typeof window === "undefined" ? null : window,
   }: PersistenceOptions,
 ): Persistence => {
   if (!storage) return { detach: () => {}, resolveConflict: () => {} };
-
+  const revisionKey = docRevisionKey(docId);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // the exact stored string this tab is in sync with; anything else in
-  // storage means another tab wrote while we were not looking
-  let syncedWith = readRaw(storage, DOC_STORAGE_KEY);
-  // has the user changed the document in *this* tab? stays true once they
-  // have, since adopting another version would discard visible work
+  let syncedWith = readRaw(storage, revisionKey);
   let editedHere = false;
   let conflicted = false;
+  let sequence = 0;
 
   const raiseConflict = () => {
-    if (conflicted) return; // one question per unresolved conflict
+    if (conflicted) return;
     conflicted = true;
     onConflict?.();
   };
 
-  const adopt = (doc: JSONContent) => {
-    // emitUpdate: false — the content now matches storage, so this must not
-    // look like a local edit and schedule a save of what we just read
-    editor.commands.setContent(doc, { emitUpdate: false });
-    syncedWith = readRaw(storage, DOC_STORAGE_KEY);
+  const adopt = (stored: StoredDocument) => {
+    // emitUpdate: false — the content now matches storage
+    editor.commands.setContent(stored.doc, { emitUpdate: false });
+    syncedWith = readRaw(storage, revisionKey);
     editedHere = false;
     conflicted = false;
+    if (readJournal(storage, docId)) clearJournal(storage, docId);
   };
 
   const save = () => {
-    if (readRaw(storage, DOC_STORAGE_KEY) !== syncedWith) {
+    if (readRaw(storage, revisionKey) !== syncedWith) {
       raiseConflict();
       return;
     }
-    const json = JSON.stringify(editor.getJSON());
-    try {
-      storage.setItem(DOC_STORAGE_KEY, json);
-      syncedWith = json;
-    } catch {
-      // storage full or blocked: best effort, keep editing
-    }
+    const at = new Date().toISOString();
+    const stored: StoredDocument = {
+      version: 1,
+      text: getText(),
+      doc: editor.getJSON(),
+    };
+    const json = JSON.stringify(stored);
+    const base = syncedWith;
+    const next = localId();
+    // synchronous, before any await: this is what survives the tab closing
+    writeJournal(storage, docId, { id: docId, at, base, next, stored });
+    const current = ++sequence;
+    void backend
+      .writeDoc(docId, json)
+      .then((ok) => {
+        if (!ok) {
+          onSaveError?.();
+          return;
+        }
+        // a newer save owns the revision and the journal now
+        if (current !== sequence) return;
+        try {
+          if (!storage) return;
+          storage.setItem(revisionKey, next);
+        } catch {
+          onSaveError?.();
+          return;
+        }
+        syncedWith = next;
+        clearJournalIfMatches(storage, docId, at);
+        onSaved?.();
+      })
+      .catch(() => onSaveError?.());
   };
 
   const flush = () => {
@@ -147,26 +181,26 @@ export const createPersistence = (
   };
 
   const handleStorage = (event: Event) => {
-    if ((event as StorageEvent).key !== DOC_STORAGE_KEY) return;
-    const incoming = readStoredDoc(storage, schema);
-    // cleared, foreign or unrenderable: leave this tab alone
-    if (!incoming) return;
+    if ((event as StorageEvent).key !== revisionKey) return;
     if (editedHere) {
       raiseConflict();
       return;
     }
-    adopt(incoming);
+    void readStoredDocument(backend, schema, docId).then((incoming) => {
+      if (incoming) adopt(incoming);
+    });
   };
 
   const resolveConflict = (choice: ConflictChoice) => {
     conflicted = false;
     if (choice === "theirs") {
-      const incoming = readStoredDoc(storage, schema);
-      if (incoming) adopt(incoming);
+      clearJournal(storage, docId);
+      void readStoredDocument(backend, schema, docId).then((incoming) => {
+        if (incoming) adopt(incoming);
+      });
       return;
     }
-    // "mine": treat their version as the one we are knowingly replacing
-    syncedWith = readRaw(storage, DOC_STORAGE_KEY);
+    syncedWith = readRaw(storage, revisionKey);
     scheduleSave();
   };
 

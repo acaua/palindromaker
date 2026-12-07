@@ -169,15 +169,13 @@ test("edit this carries the fragment into the editor and saves the first edit", 
   await page.goto(shareUrl(SAMPLE_CONTENT));
   await page.getByRole("link", { name: "Edit this" }).click();
 
-  // the same fragment rides along into the home editor, and the hash is
-  // consumed right after reading — reloads fall back to storage
+  // the shared text becomes its own document, and the fragment is consumed
   await expect(editor(page)).toContainText(SAMPLE_CONTENT);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/d\/[^/]+$/);
   expect(page.url()).not.toContain("t=");
   await expect(greenStatus(page)).toBeVisible();
 
-  // editing the shared text saves it over the local doc (accepted
-  // trade-off of the silent replace)
+  // editing the shared text persists in that document
   await typeText(page, "!");
   await saved(page, "!");
   await page.reload();
