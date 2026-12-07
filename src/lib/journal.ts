@@ -1,8 +1,9 @@
 import type { ContentBackend } from "@/lib/content-backend";
-import { docRevisionKey, JOURNAL_KEY } from "@/lib/content-keys";
-import type { StoredDocument } from "@/lib/documents";
+import { docRevisionKey, journalKey, JOURNAL_PREFIX } from "@/lib/content-keys";
+import type { DocumentsStore, StoredDocument } from "@/lib/documents";
 import { asRecord, asString } from "@/lib/json";
-import { readRaw } from "@/lib/storage";
+import { readsBothWays } from "@/lib/letters";
+import { readRaw, storageKeys } from "@/lib/storage";
 import type { StorageLike } from "@/lib/storage";
 
 // The synchronous safety net around an asynchronous IndexedDB write. Every
@@ -10,6 +11,8 @@ import type { StorageLike } from "@/lib/storage";
 // it. If the page goes away in between, the next load writes the journal's
 // document back and the edit is not lost. The revision fields make a crashed
 // tab's journal harmless when another tab has written the document since.
+// The key is per document: two tabs editing different documents cannot
+// overwrite each other's recovery.
 
 export interface Journal {
   id: string;
@@ -42,30 +45,34 @@ const parseJournal = (raw: string | null): Journal | null => {
   }
 };
 
-export const readJournal = (storage: StorageLike | null): Journal | null =>
-  parseJournal(readRaw(storage, JOURNAL_KEY));
+export const readJournal = (storage: StorageLike | null, id: string): Journal | null =>
+  parseJournal(readRaw(storage, journalKey(id)));
 
-export const writeJournal = (storage: StorageLike | null, journal: Journal): void => {
+export const writeJournal = (storage: StorageLike | null, id: string, journal: Journal): void => {
   if (!storage) return;
   try {
-    storage.setItem(JOURNAL_KEY, JSON.stringify(journal));
+    storage.setItem(journalKey(id), JSON.stringify(journal));
   } catch {
     // the journal is best effort; the IndexedDB write is the primary path
   }
 };
 
-export const clearJournal = (storage: StorageLike | null): void => {
+export const clearJournal = (storage: StorageLike | null, id: string): void => {
   if (!storage) return;
   try {
-    storage.removeItem(JOURNAL_KEY);
+    storage.removeItem(journalKey(id));
   } catch {
     // nothing else can be done
   }
 };
 
-export const clearJournalIfMatches = (storage: StorageLike | null, at: string): void => {
-  const journal = readJournal(storage);
-  if (journal?.at === at) clearJournal(storage);
+export const clearJournalIfMatches = (
+  storage: StorageLike | null,
+  id: string,
+  at: string,
+): void => {
+  const journal = readJournal(storage, id);
+  if (journal?.at === at) clearJournal(storage, id);
 };
 
 // A journal is recoverable when another tab has not advanced the revision
@@ -77,25 +84,46 @@ const canRecover = (storage: StorageLike | null, journal: Journal): boolean => {
   return current === journal.base || current === journal.next;
 };
 
-export const recoverJournal = async (
+// Recover every journal left by an interrupted save. Writing the document is
+// only half of the sequence: the metadata index is updated too, so a first
+// edit whose save never finished still appears in the library (and is not
+// treated as an unindexed pending document by the next New).
+export const recoverJournals = async (
   storage: StorageLike | null,
   backend: ContentBackend,
-): Promise<Journal | null> => {
-  const journal = readJournal(storage);
-  if (!journal) return null;
-  if (!canRecover(storage, journal)) {
-    // another tab owns a newer revision; the journal is stale
-    clearJournal(storage);
-    return null;
+  documents: DocumentsStore,
+): Promise<Journal[]> => {
+  const recovered: Journal[] = [];
+  for (const key of storageKeys(storage)) {
+    if (!key.startsWith(JOURNAL_PREFIX)) continue;
+    const journal = parseJournal(readRaw(storage, key));
+    if (!journal) {
+      try {
+        storage?.removeItem(key);
+      } catch {
+        // best effort
+      }
+      continue;
+    }
+    if (!canRecover(storage, journal)) {
+      // another tab owns a newer revision; the journal is stale
+      clearJournal(storage, journal.id);
+      continue;
+    }
+    if (!(await backend.writeDoc(journal.id, JSON.stringify(journal.stored)))) continue;
+    // finish the sequence the interrupted save would have completed: the new
+    // revision lets any other open tab notice the recovered content
+    try {
+      if (storage) storage.setItem(docRevisionKey(journal.id), journal.next);
+    } catch {
+      // the journal still carries the text; the content backend already has it
+    }
+    documents.updateFromEditor(journal.id, {
+      text: journal.stored.text,
+      isPalindrome: readsBothWays(journal.stored.text),
+    });
+    clearJournalIfMatches(storage, journal.id, journal.at);
+    recovered.push(journal);
   }
-  if (!(await backend.writeDoc(journal.id, JSON.stringify(journal.stored)))) return null;
-  // finish the sequence the interrupted save would have completed: the new
-  // revision lets any other open tab notice the recovered content
-  try {
-    if (storage) storage.setItem(docRevisionKey(journal.id), journal.next);
-  } catch {
-    // the journal still carries the text; the content backend already has it
-  }
-  clearJournalIfMatches(storage, journal.at);
-  return journal;
+  return recovered;
 };

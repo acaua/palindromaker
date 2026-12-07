@@ -310,12 +310,21 @@ describe("the library", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Back up" }));
 
-    expect(await screen.findByText(/1 documents couldn’t be read/)).not.toBeNull();
+    expect(await screen.findByText(/1 document couldn’t be read/)).not.toBeNull();
     const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
       lastBackupAt: string | null;
     };
     // a partial backup is not a completed backup
     expect(index.lastBackupAt).toBeNull();
+  });
+
+  test("Copy backup is disabled when the library is too large for the clipboard", async () => {
+    seed([meta("one", "Level", { starred: true, versionBytes: 6_000_000 })], { one: "Level" });
+    await renderLibrary();
+
+    const copy = screen.getByRole("button", { name: "Copy backup" });
+    expect((copy as HTMLButtonElement).disabled).toBe(true);
+    expect(copy.getAttribute("title")).toBe("Too large to copy; download the backup instead.");
   });
 
   test("a document's versions are readable from its stored timeline", async () => {

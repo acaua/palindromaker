@@ -3,7 +3,7 @@ import type { Schema } from "@tiptap/pm/model";
 
 import { localBackend } from "@/lib/content-backend";
 import type { ContentBackend, ContentWrite } from "@/lib/content-backend";
-import { docKey, docRevisionKey, JOURNAL_KEY } from "@/lib/content-keys";
+import { docKey, docRevisionKey, JOURNAL_PREFIX } from "@/lib/content-keys";
 import { asRecord, asString } from "@/lib/json";
 import { letterCountOf, readsBothWays } from "@/lib/letters";
 import { localId } from "@/lib/local-id";
@@ -591,12 +591,11 @@ export const documentsFor = (
     },
     async clear() {
       if (!storage) return false;
-      const writes: Record<string, string | null> = {
-        [DOCS_INDEX_KEY]: null,
-        [JOURNAL_KEY]: null,
-      };
+      const writes: Record<string, string | null> = { [DOCS_INDEX_KEY]: null };
       for (const key of storageKeys(storage)) {
-        if (key.startsWith("palindromaker:docrev:")) writes[key] = null;
+        if (key.startsWith("palindromaker:docrev:") || key.startsWith(JOURNAL_PREFIX)) {
+          writes[key] = null;
+        }
       }
       // drop the index first: if the content clear then fails, the documents
       // are orphaned rather than listed without content

@@ -257,8 +257,14 @@ export const en = {
   "saved.importButton": "Import",
   "saved.importClose": "Close",
   "saved.importAdded": "Imported {added} new and updated {updated}; skipped {skipped}.",
-  "saved.importPruned": "{count} over the limit were not imported.",
-  "saved.unreadableBackup": "{count} documents couldn’t be read and were left out of the backup.",
+  "saved.importPrunedOne": "1 document over the limit was not imported.",
+  "saved.importPrunedMany": "{count} documents over the limit were not imported.",
+  "saved.unreadableBackupOne": "1 document couldn’t be read and was left out of the backup.",
+  "saved.unreadableBackupMany":
+    "{count} documents couldn’t be read and were left out of the backup.",
+  "saved.backupTooLarge":
+    "The backup is too large to download as one file. Remove some documents or versions first.",
+  "saved.copyTooLarge": "Too large to copy; download the backup instead.",
   "saved.importInvalid": "That isn’t a Palindromaker backup.",
   "saved.importTooLarge": "That backup is too large.",
   "saved.importVersion": "That backup comes from a newer version.",

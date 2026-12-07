@@ -268,9 +268,14 @@ export const de: Table = {
   "saved.importButton": "Importieren",
   "saved.importClose": "Schließen",
   "saved.importAdded": "{added} neu importiert, {updated} aktualisiert, {skipped} übersprungen.",
-  "saved.importPruned": "{count} über dem Limit wurden nicht importiert.",
-  "saved.unreadableBackup":
+  "saved.importPrunedOne": "1 Dokument über dem Limit wurde nicht importiert.",
+  "saved.importPrunedMany": "{count} Dokumente über dem Limit wurden nicht importiert.",
+  "saved.unreadableBackupOne": "1 Dokument konnte nicht gelesen werden und fehlt in der Sicherung.",
+  "saved.unreadableBackupMany":
     "{count} Dokumente konnten nicht gelesen werden und fehlen in der Sicherung.",
+  "saved.backupTooLarge":
+    "Die Sicherung ist zu groß für eine einzelne Datei. Entferne zuerst einige Dokumente oder Versionen.",
+  "saved.copyTooLarge": "Zu groß zum Kopieren; lade die Sicherung stattdessen herunter.",
   "saved.importInvalid": "Das ist keine Palindromaker-Sicherung.",
   "saved.importTooLarge": "Diese Sicherung ist zu groß.",
   "saved.importVersion": "Diese Sicherung stammt aus einer neueren Version.",

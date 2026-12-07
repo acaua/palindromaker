@@ -17,11 +17,14 @@ import ReaderMain from "@/components/reader-main";
 import { useDocuments } from "@/hooks/use-documents";
 import { useI18n } from "@/hooks/use-i18n";
 import {
+  buildBackup,
+  estimateBackupChars,
   mergeDocuments,
   parseBackup,
   pruneModels,
   serializeBackup,
-  buildBackup,
+  MAX_BACKUP_CHARS,
+  MAX_COPY_BACKUP_CHARS,
 } from "@/lib/backup";
 import { normalizeText } from "@/lib/check-palindrome";
 import { dayKey } from "@/lib/daily-palindrome";
@@ -60,6 +63,7 @@ export default function SavedPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [report, setReport] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [backupTooLarge, setBackupTooLarge] = useState(false);
   const missingRef = useRef(0);
   const undoRef = useRef<HTMLButtonElement>(null);
   const unstarRef = useRef<HTMLButtonElement>(null);
@@ -92,6 +96,7 @@ export default function SavedPage() {
           count: formatCount(lang, documentsList.length),
         });
   const draftsCount = view.index.documents.filter((meta) => !meta.starred).length;
+  const copyTooLarge = estimateBackupChars(view.index.documents) > MAX_COPY_BACKUP_CHARS;
   const visibleDocuments = documentsList.slice(0, visible);
 
   const fullOfSaved =
@@ -118,12 +123,19 @@ export default function SavedPage() {
   // Built lazily on a backup action: listModels reads every document and
   // timeline, and its length against the index is the only way to notice a
   // document whose key can no longer be read.
-  const backupJson = async () => {
+  const backupJson = async (): Promise<string | null> => {
     const models = await documents.listModels();
     const missing = Math.max(0, view.index.documents.length - models.length);
     missingRef.current = missing;
     setUnreadable(missing);
-    return serializeBackup(buildBackup({ documents: models, at: new Date().toISOString() }));
+    const json = serializeBackup(buildBackup({ documents: models, at: new Date().toISOString() }));
+    if (json.length > MAX_BACKUP_CHARS) {
+      // do not hand out a file the import would refuse
+      setBackupTooLarge(true);
+      return null;
+    }
+    setBackupTooLarge(false);
+    return json;
   };
 
   const markBackedUp = () => {
@@ -136,6 +148,7 @@ export default function SavedPage() {
 
   const backUp = async () => {
     const json = await backupJson();
+    if (!json) return;
     downloadBlob(
       new Blob([json], { type: "application/json" }),
       `palindromaker-documents-${dayKey(new Date())}.json`,
@@ -143,7 +156,7 @@ export default function SavedPage() {
     markBackedUp();
   };
 
-  const copyBackup = async () => backupJson();
+  const copyBackup = async () => (await backupJson()) ?? "";
 
   const importBackup = async (text: string): Promise<{ ok: boolean; message: string }> => {
     const parsed = parseBackup(text);
@@ -176,9 +189,10 @@ export default function SavedPage() {
         skipped: formatCount(lang, merged.skipped),
       }) +
         (prunedCount > 0
-          ? ` ${interpolate(t("saved.importPruned"), {
-              count: formatCount(lang, prunedCount),
-            })}`
+          ? ` ${interpolate(
+              t(prunedCount === 1 ? "saved.importPrunedOne" : "saved.importPrunedMany"),
+              { count: formatCount(lang, prunedCount) },
+            )}`
           : ""),
     );
     return { ok: true, message: "" };
@@ -342,10 +356,11 @@ export default function SavedPage() {
                   </button>
                   <CopyButton
                     label={t("saved.copyBackup")}
-                    title={t("saved.copyBackup")}
+                    title={copyTooLarge ? t("saved.copyTooLarge") : t("saved.copyBackup")}
                     copiedLabel={t("share.copied")}
                     getText={copyBackup}
                     onCopied={markBackedUp}
+                    disabled={copyTooLarge}
                     icon={<ArrowUpTrayIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
                     className="max-md:min-h-11"
                   />
@@ -363,9 +378,17 @@ export default function SavedPage() {
               </div>
               {unreadable > 0 && (
                 <p role="alert" className="mt-2 text-sm text-amber-800">
-                  {interpolate(t("saved.unreadableBackup"), {
-                    count: formatCount(lang, unreadable),
-                  })}
+                  {interpolate(
+                    t(
+                      unreadable === 1 ? "saved.unreadableBackupOne" : "saved.unreadableBackupMany",
+                    ),
+                    { count: formatCount(lang, unreadable) },
+                  )}
+                </p>
+              )}
+              {backupTooLarge && (
+                <p role="alert" className="mt-2 text-sm text-amber-800">
+                  {t("saved.backupTooLarge")}
                 </p>
               )}
               {report && (

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import type { JSONContent } from "@tiptap/core";
 
 import { localBackend } from "@/lib/content-backend";
-import { docKey, docRevisionKey, JOURNAL_KEY } from "@/lib/content-keys";
+import { docKey, docRevisionKey, journalKey } from "@/lib/content-keys";
 import { testSchema } from "@/test/schema";
 import { FailingStorage, MemoryStorage, ThrowingStorage } from "@/test/storages";
 import { createPersistence, readStoredDocument } from "./persistence";
@@ -147,7 +147,7 @@ describe("createPersistence", () => {
     // the revision and the journal are the per-document cross-tab/durability
     // markers, not part of the content
     expect(storage.getItem(REVISION)).not.toBeNull();
-    expect(storage.getItem(JOURNAL_KEY)).toBeNull();
+    expect(storage.getItem(journalKey(DOC_ID))).toBeNull();
   });
 
   test("a save that cannot finish leaves a recoverable journal", async () => {
@@ -168,7 +168,7 @@ describe("createPersistence", () => {
 
     expect(onSaveError).toHaveBeenCalledTimes(1);
     expect(storage.getItem(REVISION)).toBeNull();
-    const journal = JSON.parse(storage.getItem(JOURNAL_KEY) ?? "{}") as {
+    const journal = JSON.parse(storage.getItem(journalKey(DOC_ID)) ?? "{}") as {
       id?: string;
       stored?: { text?: string };
     };

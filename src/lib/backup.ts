@@ -12,8 +12,19 @@ import type { Version } from "@/lib/versions";
 
 export const BACKUP_FORMAT = "palindromaker-documents";
 export const BACKUP_VERSION = 1;
-export const MAX_BACKUP_CHARS = 50_000_000;
-export const MAX_BACKUP_DOCUMENTS = 500;
+// The import guard must cover the app's own library: 500 documents with a
+// 200k timeline each is ~100M of text before JSON overhead. Copying a backup
+// is separate: the clipboard is only comfortable with a few megabytes.
+export const MAX_BACKUP_CHARS = 150_000_000;
+export const MAX_BACKUP_DOCUMENTS = 2_000;
+export const MAX_COPY_BACKUP_CHARS = 5_000_000;
+
+// A cheap render-time estimate from the index metadata (no document reads);
+// used to disable Copy before the clipboard would choke.
+export const estimateBackupChars = (
+  documents: readonly { textLength: number; versionBytes: number }[],
+): number =>
+  documents.reduce((total, meta) => total + meta.textLength + meta.versionBytes + 400, 0);
 
 export interface BackupFile {
   format: typeof BACKUP_FORMAT;

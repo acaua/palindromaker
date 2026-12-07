@@ -10,7 +10,7 @@ import { useI18n } from "@/hooks/use-i18n";
 import { openDocumentSession } from "@/lib/editor-session";
 import type { DocumentSession } from "@/lib/editor-session";
 import { schema } from "@/lib/editor-schema";
-import { recoverJournal } from "@/lib/journal";
+import { recoverJournals } from "@/lib/journal";
 import { sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
 
@@ -60,41 +60,45 @@ const DocumentLoading = () => {
 // The document body is loaded from IndexedDB, so the page resolves the
 // session first; the title/finder state mounts only once there is a session.
 function DocumentView({ id }: { id: string }) {
-  const { storage, prefs, backend, uiLanguage } = useAppEnvironment();
+  const { storage, prefs, backend, uiLanguage, documents } = useAppEnvironment();
   const [session, setSession] = useState<DocumentSession | null | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      // a journal left by a save that could not finish belongs to the newest
-      // reading; recover it before reading the document
-      await recoverJournal(storage, backend);
-      if (cancelled) return;
-      const resolved = await openDocumentSession({ id, storage, schema, prefs, backend });
-      if (cancelled) return;
-      if (resolved) {
-        setSession(resolved);
-        return;
+      try {
+        // a journal left by a save that could not finish belongs to the
+        // newest reading; recover it (and its index) before reading the doc
+        await recoverJournals(storage, backend, documents);
+        if (cancelled) return;
+        const resolved = await openDocumentSession({ id, storage, schema, prefs, backend });
+        if (cancelled) return;
+        if (resolved) {
+          setSession(resolved);
+          return;
+        }
+        if (storage === null) {
+          // storage is blocked: the editor still works, in memory, from the sample
+          const preferences = prefs.read();
+          setSession({
+            docId: id,
+            content: textToDoc(sampleContent(uiLanguage)),
+            text: sampleContent(uiLanguage),
+            mirrorEnabled: preferences.mirrorEnabled,
+            finderOpen: preferences.finderOpen,
+            starred: false,
+          });
+          return;
+        }
+        setSession(null);
+      } catch {
+        if (!cancelled) setSession(null);
       }
-      if (storage === null) {
-        // storage is blocked: the editor still works, in memory, from the sample
-        const preferences = prefs.read();
-        setSession({
-          docId: id,
-          content: textToDoc(sampleContent(uiLanguage)),
-          text: sampleContent(uiLanguage),
-          mirrorEnabled: preferences.mirrorEnabled,
-          finderOpen: preferences.finderOpen,
-          starred: false,
-        });
-        return;
-      }
-      setSession(null);
     })();
     return () => {
       cancelled = true;
     };
-  }, [id, storage, backend, prefs, uiLanguage]);
+  }, [id, storage, backend, prefs, uiLanguage, documents]);
 
   if (session === undefined) return <DocumentLoading />;
   if (session === null) return <DocumentNotFound />;

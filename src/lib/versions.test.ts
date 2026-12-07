@@ -132,11 +132,26 @@ describe("versionsFor", () => {
       writeVersions: async () => false,
     });
 
-    expect(await store.append("doc", { text: "spoon", at: AT, kind: "auto" })).toEqual({
+    expect(await store.append("doc", { text: "spoon", at: AT, kind: "auto" })).toMatchObject({
       appended: false,
       count: 0,
-      bytes: 0,
+      failed: true,
     });
+  });
+
+  test("concurrent appends both land", async () => {
+    const storage = new MemoryStorage();
+    const store = versionsFor(localBackend(storage));
+
+    const [first, second] = await Promise.all([
+      store.append("doc", { text: "one", at: AT, kind: "auto" }),
+      store.append("doc", { text: "two", at: AT, kind: "auto" }),
+    ]);
+
+    expect(first.appended).toBe(true);
+    expect(second.appended).toBe(true);
+    const entries = (await readVersions(localBackend(storage), "doc")).state.entries;
+    expect(entries.map((entry) => entry.text).sort()).toEqual(["one", "two"]);
   });
 
   test("a corrupt timeline refuses appends but can be cleared", async () => {

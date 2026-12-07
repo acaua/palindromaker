@@ -124,7 +124,7 @@ export const createPersistence = (
     syncedWith = readRaw(storage, revisionKey);
     editedHere = false;
     conflicted = false;
-    if (readJournal(storage)?.id === docId) clearJournal(storage);
+    if (readJournal(storage, docId)) clearJournal(storage, docId);
   };
 
   const save = () => {
@@ -142,7 +142,7 @@ export const createPersistence = (
     const base = syncedWith;
     const next = localId();
     // synchronous, before any await: this is what survives the tab closing
-    writeJournal(storage, { id: docId, at, base, next, stored });
+    writeJournal(storage, docId, { id: docId, at, base, next, stored });
     const current = ++sequence;
     void backend
       .writeDoc(docId, json)
@@ -161,7 +161,7 @@ export const createPersistence = (
           return;
         }
         syncedWith = next;
-        clearJournalIfMatches(storage, at);
+        clearJournalIfMatches(storage, docId, at);
         onSaved?.();
       })
       .catch(() => onSaveError?.());
@@ -194,7 +194,7 @@ export const createPersistence = (
   const resolveConflict = (choice: ConflictChoice) => {
     conflicted = false;
     if (choice === "theirs") {
-      clearJournal(storage);
+      clearJournal(storage, docId);
       void readStoredDocument(backend, schema, docId).then((incoming) => {
         if (incoming) adopt(incoming);
       });

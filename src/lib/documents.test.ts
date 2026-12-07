@@ -16,7 +16,7 @@ import { textToDoc } from "@/lib/share-link";
 import { testSchema } from "@/test/schema";
 import { MemoryStorage } from "@/test/storages";
 import { versionsKey } from "@/lib/versions";
-import { docRevisionKey, JOURNAL_KEY } from "@/lib/content-keys";
+import { docRevisionKey, journalKey } from "@/lib/content-keys";
 
 const AT = "2026-12-07T10:00:00.000Z";
 
@@ -247,7 +247,8 @@ describe("documentsFor", () => {
     storage.setItem(docKey("orphan"), JSON.stringify({ version: 1, text: "Level" }));
     storage.setItem(versionsKey("orphan"), "{}");
     storage.setItem(docRevisionKey("orphan"), "rev");
-    storage.setItem(JOURNAL_KEY, "{}");
+    storage.setItem(journalKey("orphan"), "{}");
+    storage.setItem(journalKey("other"), "{}");
     storage.setItem("palindromaker:prefs:v1", "{}");
 
     expect(await documentsFor(storage).clear()).toBe(true);
@@ -255,7 +256,8 @@ describe("documentsFor", () => {
     expect(storage.getItem(docKey("orphan"))).toBeNull();
     expect(storage.getItem(versionsKey("orphan"))).toBeNull();
     expect(storage.getItem(docRevisionKey("orphan"))).toBeNull();
-    expect(storage.getItem(JOURNAL_KEY)).toBeNull();
+    expect(storage.getItem(journalKey("orphan"))).toBeNull();
+    expect(storage.getItem(journalKey("other"))).toBeNull();
     // preferences are not part of the library
     expect(storage.getItem("palindromaker:prefs:v1")).not.toBeNull();
   });

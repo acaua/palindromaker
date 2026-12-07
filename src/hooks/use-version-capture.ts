@@ -21,10 +21,12 @@ export const useVersionCapture = ({
   docId,
   facts,
   onCaptured,
+  onFailed,
 }: {
   docId: string;
   facts: EditorFacts;
   onCaptured?: (kind: VersionKind) => void;
+  onFailed?: () => void;
 }): VersionCapture => {
   const { documents, versions } = useAppEnvironment();
   const previousRef = useRef<string | null>(null);
@@ -40,13 +42,16 @@ export const useVersionCapture = ({
     async (text: string, kind: VersionKind) => {
       if (!shouldCaptureVersion(text)) return false;
       const result = await versions.append(docId, { text, kind });
-      if (!result.appended) return false;
+      if (!result.appended) {
+        if (result.failed && onFailed) onFailed();
+        return false;
+      }
       documents.updateVersionMeta(docId, { count: result.count, bytes: result.bytes });
       setRevision((value) => value + 1);
       onCaptured?.(kind);
       return true;
     },
-    [documents, versions, docId, onCaptured],
+    [documents, versions, docId, onCaptured, onFailed],
   );
 
   const captureNow = useCallback(

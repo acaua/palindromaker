@@ -264,9 +264,15 @@ export const it: Table = {
   "saved.importButton": "Importa",
   "saved.importClose": "Chiudi",
   "saved.importAdded": "Importati {added} nuovi e aggiornati {updated}; {skipped} ignorati.",
-  "saved.importPruned": "{count} oltre il limite non sono stati importati.",
-  "saved.unreadableBackup":
+  "saved.importPrunedOne": "1 documento oltre il limite non è stato importato.",
+  "saved.importPrunedMany": "{count} documenti oltre il limite non sono stati importati.",
+  "saved.unreadableBackupOne":
+    "Non è stato possibile leggere 1 documento; è rimasto fuori dal backup.",
+  "saved.unreadableBackupMany":
     "Non è stato possibile leggere {count} documenti; sono rimasti fuori dal backup.",
+  "saved.backupTooLarge":
+    "Il backup è troppo grande per un singolo file. Rimuovi prima alcuni documenti o versioni.",
+  "saved.copyTooLarge": "Troppo grande da copiare; scarica il backup.",
   "saved.importInvalid": "Non è un backup di Palindromaker.",
   "saved.importTooLarge": "Questo backup è troppo grande.",
   "saved.importVersion": "Questo backup viene da una versione più recente.",

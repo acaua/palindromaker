@@ -6,7 +6,10 @@ export const versionsKey = (id: string): string => `palindromaker:versions:${id}
 // The synchronous journal the persistence layer writes on every save. It
 // keeps the last reading safe when an IndexedDB write cannot finish before
 // the page goes away; recovery is the launcher's first job on the next load.
-export const JOURNAL_KEY = "palindromaker:journal:v1";
+// One key per document: two tabs editing different documents must not
+// overwrite each other's recovery.
+export const JOURNAL_PREFIX = "palindromaker:journal:";
+export const journalKey = (id: string): string => `${JOURNAL_PREFIX}${id}:v1`;
 
 // Per-document revision keys live in localStorage: IndexedDB has no storage
 // events, so a tiny synchronous revision is what tells another tab that a

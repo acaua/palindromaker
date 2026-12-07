@@ -5,7 +5,7 @@ import { useAppEnvironment } from "@/components/app-environment-context";
 import { useI18n } from "@/hooks/use-i18n";
 import { clearShareFragment } from "@/lib/editor-session";
 import { schema } from "@/lib/editor-schema";
-import { recoverJournal } from "@/lib/journal";
+import { recoverJournals } from "@/lib/journal";
 import { migrateStorage } from "@/lib/migrate";
 import { createLocalDocument } from "@/lib/open-document";
 import { sampleContent } from "@/lib/sample";
@@ -29,8 +29,9 @@ export default function HomePage() {
     startedRef.current = true;
     void (async () => {
       const { storage, prefs, uiLanguage, documents, backend } = environment;
-      // recover anything a save could not finish before choosing a document
-      await recoverJournal(storage, backend);
+      // recover anything a save could not finish before choosing a document;
+      // this updates the index too, so a recovered first edit is visible
+      await recoverJournals(storage, backend, documents);
       const migration = await migrateStorage(storage, schema, backend);
 
       const shared = readShareText(window.location.hash);

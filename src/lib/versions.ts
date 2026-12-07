@@ -132,41 +132,79 @@ export const mergeVersions = (
   return { version: 1, entries: prune(entries) };
 };
 
+export interface VersionAppend {
+  appended: boolean;
+  count: number;
+  bytes: number;
+  // true only when the timeline read or write failed; a duplicate or too-short
+  // reading is a normal skip and must not raise a storage warning
+  failed?: boolean;
+}
+
 export interface VersionsStore {
   read: (id: string) => Promise<VersionsRead>;
   append: (
     id: string,
     entry: { text: string; at?: string; kind: VersionKind },
-  ) => Promise<{ appended: boolean; count: number; bytes: number }>;
+  ) => Promise<VersionAppend>;
   replace: (id: string, state: VersionsState) => Promise<boolean>;
   clear: (id: string) => Promise<boolean>;
 }
 
-export const versionsFor = (backend: ContentBackend): VersionsStore => ({
-  read: (id) => readVersions(backend, id),
-  async append(id, { text, at = new Date().toISOString(), kind }) {
-    const { state, corrupt } = await readVersions(backend, id);
-    if (corrupt) return { appended: false, count: 0, bytes: 0 };
-    const next = appendVersion(state, { text, at, kind });
-    if (!next.appended) {
-      return { appended: false, count: state.entries.length, bytes: versionsBytes(state) };
-    }
-    // a failed write (quota) must not look like a captured version: the
-    // caller would move the index counts and show the hint for nothing
-    if (!(await writeVersions(backend, id, next.state))) {
-      return { appended: false, count: state.entries.length, bytes: versionsBytes(state) };
-    }
-    return {
-      appended: true,
-      count: next.state.entries.length,
-      bytes: versionsBytes(next.state),
-    };
-  },
-  async replace(id, state) {
-    const parsed = parseVersions(state);
-    return parsed ? writeVersions(backend, id, parsed) : false;
-  },
-  clear(id) {
-    return writeVersions(backend, id, emptyVersions());
-  },
-});
+export const versionsFor = (backend: ContentBackend): VersionsStore => {
+  // Same-tab appends (the idle timer, Save version, the unmount flush) are
+  // read-modify-write; serialize them per document so one cannot overwrite
+  // another. Cross-tab appends remain best effort.
+  const tails = new Map<string, Promise<void>>();
+  const serialized = <T>(id: string, task: () => Promise<T>): Promise<T> => {
+    const previous = tails.get(id) ?? Promise.resolve();
+    const run = previous.then(task, task);
+    const tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    tails.set(id, tail);
+    void tail.then(() => {
+      if (tails.get(id) === tail) tails.delete(id);
+    });
+    return run;
+  };
+
+  return {
+    read: (id) => readVersions(backend, id),
+    append(id, { text, at = new Date().toISOString(), kind }) {
+      return serialized(id, async () => {
+        const { state, corrupt } = await readVersions(backend, id);
+        if (corrupt) return { appended: false, count: 0, bytes: 0, failed: true };
+        const next = appendVersion(state, { text, at, kind });
+        if (!next.appended) {
+          return { appended: false, count: state.entries.length, bytes: versionsBytes(state) };
+        }
+        // a failed write (quota) must not look like a captured version: the
+        // caller would move the index counts and show the hint for nothing
+        if (!(await writeVersions(backend, id, next.state))) {
+          return {
+            appended: false,
+            count: state.entries.length,
+            bytes: versionsBytes(state),
+            failed: true,
+          };
+        }
+        return {
+          appended: true,
+          count: next.state.entries.length,
+          bytes: versionsBytes(next.state),
+        };
+      });
+    },
+    replace(id, state) {
+      return serialized(id, async () => {
+        const parsed = parseVersions(state);
+        return parsed ? writeVersions(backend, id, parsed) : false;
+      });
+    },
+    clear(id) {
+      return serialized(id, () => writeVersions(backend, id, emptyVersions()));
+    },
+  };
+};

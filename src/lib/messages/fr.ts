@@ -267,9 +267,14 @@ export const fr: Table = {
   "saved.importButton": "Importer",
   "saved.importClose": "Fermer",
   "saved.importAdded": "{added} ajoutés, {updated} mis à jour, {skipped} ignorés.",
-  "saved.importPruned": "{count} au-delà de la limite n’ont pas été importés.",
-  "saved.unreadableBackup":
+  "saved.importPrunedOne": "1 document au-delà de la limite n’a pas été importé.",
+  "saved.importPrunedMany": "{count} documents au-delà de la limite n’ont pas été importés.",
+  "saved.unreadableBackupOne": "1 document n’a pas pu être lu et manque dans la sauvegarde.",
+  "saved.unreadableBackupMany":
     "{count} documents n’ont pas pu être lus et manquent dans la sauvegarde.",
+  "saved.backupTooLarge":
+    "La sauvegarde est trop volumineuse pour un seul fichier. Retirez d’abord des documents ou des versions.",
+  "saved.copyTooLarge": "Trop volumineux pour être copié ; téléchargez la sauvegarde.",
   "saved.importInvalid": "Ce n’est pas une sauvegarde Palindromaker.",
   "saved.importTooLarge": "Cette sauvegarde est trop volumineuse.",
   "saved.importVersion": "Cette sauvegarde vient d’une version plus récente.",

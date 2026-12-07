@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useReducer, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from "react";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import { DOCS_INDEX_KEY } from "@/lib/documents";
 import type { DocumentsIndex } from "@/lib/documents";
 import { schema } from "@/lib/editor-schema";
-import { recoverJournal } from "@/lib/journal";
+import { recoverJournals } from "@/lib/journal";
 import { migrateStorage } from "@/lib/migrate";
 import { onIndexChanged } from "@/lib/store-events";
 import { readRaw } from "@/lib/storage";
@@ -22,6 +22,7 @@ export interface DocumentsView {
 
 export const useDocuments = (): DocumentsView => {
   const { documents, storage, backend } = useAppEnvironment();
+  const startedRef = useRef(false);
   const [, bump] = useReducer((value: number) => value + 1, 0);
   const refresh = useCallback(() => bump(), [bump]);
 
@@ -41,18 +42,18 @@ export const useDocuments = (): DocumentsView => {
   useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   // a direct load of /saved must recover and migrate too, not only the home
-  // launcher
+  // launcher. The ref guard keeps StrictMode's double effect (and a Home ->
+  // /saved navigation that overlaps the launcher's run) from starting a
+  // second migration; migrateStorage also has an in-flight lock.
   useEffect(() => {
-    let cancelled = false;
+    if (startedRef.current) return;
+    startedRef.current = true;
     void (async () => {
-      await recoverJournal(storage, backend);
+      await recoverJournals(storage, backend, documents);
       const result = await migrateStorage(storage, schema, backend);
-      if (!cancelled && result.migrated) bump();
+      if (result.migrated) bump();
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [storage, backend, bump]);
+  }, [storage, backend, documents, bump]);
 
   // raw is read by useSyncExternalStore, so an index change (same tab or
   // another) re-renders here; the read itself is cheap and brings the parsed

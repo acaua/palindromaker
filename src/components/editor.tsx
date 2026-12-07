@@ -110,10 +110,13 @@ export default function Editor({
     if (!hintVisible) return;
     prefs.write({ versionHintSeen: true });
   }, [hintVisible, prefs]);
+  const [storageError, setStorageError] = useState(false);
+  const onStorageProblem = useCallback(() => setStorageError(true), []);
   const { captureNow, saveVersion, revision } = useVersionCapture({
     docId: session.docId,
     facts: currentFacts,
     onCaptured,
+    onFailed: onStorageProblem,
   });
 
   // the star is the document's "saved" state; the confirmation is tied to the
@@ -126,7 +129,6 @@ export default function Editor({
   const saveStatus: SaveStatus =
     saveFeedback && saveFeedback.raw === currentFacts.raw ? saveFeedback.status : "idle";
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [storageError, setStorageError] = useState(false);
   const setStarred = useCallback(
     async (next: boolean) => {
       // the shortcut can fire while the document is empty; it must not index it
@@ -197,7 +199,6 @@ export default function Editor({
     setStorageError(false);
     onSaved();
   }, [onSaved]);
-  const onPersistenceError = useCallback(() => setStorageError(true), []);
   const { conflict, resolveConflict } = useEditorPersistence(editor, {
     backend,
     storage,
@@ -205,7 +206,7 @@ export default function Editor({
     docId: session.docId,
     getText,
     onSaved: onPersisted,
-    onSaveError: onPersistenceError,
+    onSaveError: onStorageProblem,
   });
 
   if (!editor) return null;

@@ -92,4 +92,37 @@ describe("migrateStorage", () => {
   test("without storage nothing is read or written", async () => {
     expect(await migrateStorage(null, testSchema)).toEqual({ migrated: false, firstDocId: null });
   });
+
+  test("a failed content write leaves the index absent and retries", async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(LEGACY_DOC_KEY, JSON.stringify(textToDoc("Level")));
+    const backend = localBackend(storage);
+
+    const failed = await migrateStorage(storage, testSchema, {
+      ...backend,
+      writeBatch: async () => false,
+    });
+
+    expect(failed).toEqual({ migrated: false, firstDocId: null });
+    expect(readIndex(storage).raw).toBeNull();
+
+    const retried = await migrateStorage(storage, testSchema, backend);
+    expect(retried.migrated).toBe(true);
+    expect(readIndex(storage).index.documents).toHaveLength(1);
+    expect(await documentsFor(storage, backend).readText(retried.firstDocId!)).toBe("Level");
+  });
+
+  test("concurrent callers share one migration", async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(LEGACY_DOC_KEY, JSON.stringify(textToDoc("Level")));
+    const backend = localBackend(storage);
+
+    const [first, second] = await Promise.all([
+      migrateStorage(storage, testSchema, backend),
+      migrateStorage(storage, testSchema, backend),
+    ]);
+
+    expect(second).toBe(first);
+    expect(readIndex(storage).index.documents).toHaveLength(1);
+  });
 });

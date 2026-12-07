@@ -85,6 +85,25 @@ describe("backup files", () => {
     expect(parsed.value[1]?.text).toHaveLength(20_001);
   });
 
+  test("a 501-document backup is accepted now that the guard covers the library", () => {
+    const documents = Array.from({ length: 501 }, (_, index) => ({
+      id: `doc-${index}`,
+      title: null,
+      createdAt: AT,
+      updatedAt: AT,
+      starred: false,
+      text: `note ${String.fromCharCode(97 + Math.floor(index / 26))}${String.fromCharCode(
+        97 + (index % 26),
+      )}`,
+      versions: [],
+    }));
+    const parsed = parseBackup(serializeBackup(buildBackup({ documents, at: AT })));
+
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value).toHaveLength(501);
+  });
+
   test("a document past the version cap still round-trips", () => {
     const text = "x".repeat(30_000);
     const parsed = parseBackup(serializeBackup(buildBackup({ documents: [model(text)], at: AT })));
