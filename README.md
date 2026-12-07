@@ -157,6 +157,25 @@ deploy. A production build defaults to `https://palindromaker.acaua.dev` for
 the canonical and OG tags; prefix `VITE_SITE_URL=…` only to build for a
 different origin.
 
+### Rollback
+
+This release moves document bodies into IndexedDB. That migration is one-way:
+a build from before the document model cannot read IndexedDB, so rolling the
+Worker back would not show documents created or edited after this release.
+
+Before rolling back:
+
+1. Export a backup from `/saved` (**Back up**). It is the portable copy.
+2. Do not clear site data.
+3. Roll the Worker version back, not the data.
+
+The legacy `palindromaker:doc:v1` and per-document localStorage keys remain,
+so an older build still shows the pre-migration document. Documents in
+IndexedDB are not deleted; redeploying this release restores access. Restore
+the backup only into a build that understands the document model.
+
+The release is tagged `documents-v1`; deploy that tag to restore access.
+
 ### CI setup (Workers Builds)
 
 1. Cloudflare dashboard → Workers & Pages → **Create → Workers → Import a
