@@ -61,10 +61,11 @@ The "find words" panel — docked beside the editor from `md` up and an
 in-flow block below the editor on phones, open on first load with the choice
 remembered as a pref (the status bar's "Find words" trigger toggles it) —
 searches a dictionary of words — by prefix, suffix, or substring,
-accent-insensitively — and shows each result's mirror (the reversed word). The
-language defaults to pt-BR and can be switched to english, español, deutsch,
-français, or italiano. Dictionaries are bundled as plain-text files in
-`public/dictionary/` and fetched when the panel first becomes visible
+accent-insensitively — and shows each result's mirror (the reversed word). It
+starts in your UI language until you choose a dictionary language — the same
+choice the daily challenge uses — and can be switched to português (BR),
+english, español, deutsch, français, or italiano. Dictionaries are bundled as
+plain-text files in `public/dictionary/` and fetched when the panel first becomes visible
 (immediately on desktop, when scrolled into view on phones), or on the first
 finder interaction when the browser asks sites to save data. Switching language
 drops the previous dictionary; only the active one stays in memory.
@@ -83,6 +84,25 @@ file yet, so all rights are reserved by default. The pt-BR list is GPL-2.0
 (br.ispell), which constrains the app license if the data ships with it — see
 [ADR-0007](docs/adr/0007-pt-br-dictionary-licensing.md) for the alternatives
 checked and the interim decision.
+
+## Daily challenge
+
+`/daily` offers one prompt a day from a hand-curated pool in each of the six
+dictionary languages: write a palindrome that contains a word, starts or ends
+a certain way, has a given center or length, or completes a known half. The
+day's pick is deterministic from the local date and language, and the page
+shows the current streak and longest run. Start writing creates a document
+with the prompt attached as a slim banner above the editor; the checker tells
+you when the prompt is met.
+
+The first prompt you complete sets the day; every other language's prompt is
+practice. A shared link to another prompt (`/daily?c=…`) is practice too: it
+is evaluated and marked complete, but it never writes to the streak. The page
+starts in your UI language until you choose a dictionary language; from then
+on the prompt and the word finder share that choice. Prompt text is written in
+the dictionary language while the rest of the interface follows the UI
+language. Everything — prompts, streaks, documents — stays in the browser;
+there is no account and no server.
 
 ## Share as image
 

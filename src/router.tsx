@@ -15,6 +15,7 @@ import RoutePending from "@/components/route-pending";
 import SiteHeader from "@/components/site-header";
 import { useRouteTitle } from "@/hooks/use-route-title";
 import { countRoute } from "@/lib/goatcounter";
+import { validateDailySearch, validateDocumentSearch } from "@/lib/challenge-search";
 import { validateExploreSearch } from "@/lib/explore-search";
 import { resetPageView } from "@/lib/page-focus";
 
@@ -28,6 +29,7 @@ const lazyPage = (load: () => Promise<PageModule>): Page =>
   Object.assign(lazy(load), { preload: load });
 
 const HomePage = lazyPage(() => import("@/components/home-page"));
+const DailyChallengePage = lazyPage(() => import("@/components/daily-challenge-page"));
 const DocumentPage = lazyPage(() => import("@/components/document-page"));
 const ReaderPage = lazyPage(() => import("@/components/reader-page"));
 const AboutPage = lazyPage(() => import("@/components/about-page"));
@@ -90,10 +92,18 @@ const indexRoute = createRoute({
   component: withFocus(HomePage),
 });
 
+const dailyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/daily",
+  component: withFocus(DailyChallengePage),
+  validateSearch: validateDailySearch,
+});
+
 const documentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/d/$id",
   component: withFocus(DocumentPage),
+  validateSearch: validateDocumentSearch,
 });
 
 const readerRoute = createRoute({
@@ -125,6 +135,7 @@ const savedRoute = createRoute({
 
 export const routeTree = rootRoute.addChildren([
   indexRoute,
+  dailyRoute,
   documentRoute,
   readerRoute,
   aboutRoute,

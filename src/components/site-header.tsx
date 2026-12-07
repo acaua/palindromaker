@@ -44,7 +44,7 @@ const NavLink = ({
   onClick?: () => void;
 }) => {
   const { t } = useI18n();
-  const active = pathname === entry.path;
+  const active = entry.activeWhen?.(pathname) ?? pathname === entry.path;
   return (
     <Link
       to={entry.path}

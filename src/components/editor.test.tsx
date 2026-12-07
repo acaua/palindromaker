@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 
 import Editor from "@/components/editor";
 import type { FinderHandle } from "@/components/editor";
+import type { AttachedChallenge } from "@/lib/challenge";
 import { DOCS_INDEX_KEY, docKey } from "@/lib/documents";
 import type { DocumentSession } from "@/lib/editor-session";
 import { readPrefs } from "@/lib/prefs";
@@ -41,8 +42,12 @@ const makeFinder = (open = false): FinderHandle => ({
   triggerRef: { current: null } as RefObject<HTMLButtonElement | null>,
 });
 
-const renderEditor = (session: DocumentSession, finder = makeFinder()) => {
-  renderWithQuery(<Editor session={session} finder={finder} />);
+const renderEditor = (
+  session: DocumentSession,
+  challenge: AttachedChallenge | null = null,
+  finder = makeFinder(),
+) => {
+  renderWithQuery(<Editor session={session} finder={finder} challenge={challenge} />);
   return finder;
 };
 
@@ -164,5 +169,63 @@ describe("Editor", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Find words" }));
 
     expect(finder.toggle).toHaveBeenCalledTimes(1);
+  });
+
+  test("a challenge banner reports the prompt and records today's completion once", async () => {
+    const attached: AttachedChallenge = {
+      challenge: {
+        id: "test-starts",
+        kind: "starts",
+        title: "Write a palindrome that starts with the letter “a”.",
+        word: "a",
+      },
+      counts: true,
+      today: "2026-12-08",
+    };
+    renderEditor(makeSession({ content: textToDoc("A b, b a") }), attached);
+
+    expect(await screen.findByText("Today’s challenge")).not.toBeNull();
+    expect(screen.getByText("Write a palindrome that starts with the letter “a”.")).not.toBeNull();
+    expect(await screen.findByText("Challenge complete — streak 1")).not.toBeNull();
+
+    const stored = JSON.parse(localStorage.getItem("palindromaker:challenge:v1") ?? "{}") as {
+      days?: string[];
+      completed?: { day?: string; id?: string };
+    };
+    expect(stored.days).toEqual(["2026-12-08"]);
+    expect(stored.completed).toEqual({ day: "2026-12-08", id: "test-starts" });
+  });
+
+  test("a practice challenge never writes to the streak", async () => {
+    const attached: AttachedChallenge = {
+      challenge: {
+        id: "test-starts",
+        kind: "starts",
+        title: "Write a palindrome that starts with the letter “a”.",
+        word: "a",
+      },
+      counts: false,
+      today: "2026-12-08",
+    };
+    renderEditor(makeSession({ content: textToDoc("A b, b a") }), attached);
+
+    expect(await screen.findByText("Practice complete — nice work.")).not.toBeNull();
+    expect(localStorage.getItem("palindromaker:challenge:v1")).toBeNull();
+  });
+
+  test("a challenge banner names the rule still missing", async () => {
+    const attached: AttachedChallenge = {
+      challenge: {
+        id: "test-starts",
+        kind: "starts",
+        title: "Write a palindrome that starts with the letter “a”.",
+        word: "a",
+      },
+      counts: true,
+      today: "2026-12-08",
+    };
+    renderEditor(makeSession({ content: textToDoc("A b, c a") }), attached);
+
+    expect(await screen.findByText("Not a palindrome yet.")).not.toBeNull();
   });
 });

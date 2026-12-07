@@ -3,12 +3,17 @@ import type { RefObject } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
+import ChallengeBanner from "@/components/challenge-banner";
 import HistoryDrawer from "@/components/history-drawer";
 import { useI18n } from "@/hooks/use-i18n";
+import { evaluateChallenge } from "@/lib/challenge";
+import type { AttachedChallenge } from "@/lib/challenge";
+import { challengeProgressFor } from "@/lib/challenge-progress";
 import { EMPTY_FACTS, editorFacts } from "@/lib/editor-facts";
 import { extensions, schema } from "@/lib/editor-schema";
 import type { DocumentSession } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
+import { dayKey } from "@/lib/local-day";
 import { mirrorEnabled } from "@/lib/mirror-extension";
 import { textToDoc } from "@/lib/share-link";
 import type { VersionKind } from "@/lib/versions";
@@ -33,9 +38,12 @@ const FEEDBACK_MS = 2600;
 export default function Editor({
   session,
   finder,
+  challenge = null,
 }: {
   session: DocumentSession;
   finder: FinderHandle;
+  // null when the document was not opened from the daily challenge
+  challenge?: AttachedChallenge | null;
 }) {
   const { prefs, storage, backend, documents } = useAppEnvironment();
   const { t } = useI18n();
@@ -83,6 +91,36 @@ export default function Editor({
     selector: ({ editor }) => (editor ? editorFacts(editor.state) : EMPTY_FACTS),
   });
   const currentFacts = facts ?? (editor ? editorFacts(editor.state) : EMPTY_FACTS);
+
+  // A primitive, so the banner only re-renders when the answer changes, not
+  // on every keystroke the selector runs.
+  const challengeStatus = useEditorState({
+    editor,
+    selector: ({ editor }) =>
+      editor && challenge
+        ? evaluateChallenge(challenge.challenge, editorFacts(editor.state).raw)
+        : null,
+  });
+
+  const [challengeProgress, setChallengeProgress] = useState(() =>
+    challengeProgressFor(storage).read(challenge?.today ?? dayKey(new Date())),
+  );
+  const recordedChallengeRef = useRef<string | null>(null);
+
+  // Completing today's prompt extends the streak exactly once. Practice
+  // (another day's prompt) still reads "complete", but never writes.
+  useEffect(() => {
+    if (!challenge || !challenge.counts || challengeStatus !== "met") return;
+    const key = `${challenge.challenge.id}:${challenge.today}`;
+    if (recordedChallengeRef.current === key) return;
+    recordedChallengeRef.current = key;
+    const result = challengeProgressFor(storage).complete({
+      day: challenge.today,
+      today: challenge.today,
+      challengeId: challenge.challenge.id,
+    });
+    setChallengeProgress(result.progress);
+  }, [challenge, challengeStatus, storage]);
 
   const getText = useCallback(() => (editor ? editorFacts(editor.state).raw : ""), [editor]);
   const onSaved = useCallback(() => {
@@ -215,7 +253,19 @@ export default function Editor({
 
   return (
     <>
-      <div className="mt-5 overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_20px_50px_-20px_rgba(0,0,0,0.18)] md:mt-8">
+      {challenge && challengeStatus && (
+        <ChallengeBanner
+          challenge={challenge.challenge}
+          status={challengeStatus}
+          counts={challenge.counts}
+          streak={challengeProgress.current}
+        />
+      )}
+      <div
+        className={`overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_20px_50px_-20px_rgba(0,0,0,0.18)] ${
+          challenge ? "mt-3 md:mt-4" : "mt-5 md:mt-8"
+        }`}
+      >
         {conflict && <ConflictNotice onResolve={resolveConflict} />}
         <EditorContent editor={editor} />
         {storageError && (

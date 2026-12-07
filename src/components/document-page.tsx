@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import Editor from "@/components/editor";
@@ -7,10 +7,14 @@ import type { FinderHandle } from "@/components/editor";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
 import { useI18n } from "@/hooks/use-i18n";
+import { challengeById, isTodayChallenge } from "@/lib/challenge";
+import type { AttachedChallenge } from "@/lib/challenge";
+import { readChallengeProgress } from "@/lib/challenge-progress";
 import { openDocumentSession } from "@/lib/editor-session";
 import type { DocumentSession } from "@/lib/editor-session";
 import { schema } from "@/lib/editor-schema";
 import { recoverJournals } from "@/lib/journal";
+import { dateForKey, dayKey } from "@/lib/local-day";
 import { sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
 
@@ -106,8 +110,23 @@ function DocumentView({ id }: { id: string }) {
 }
 
 function DocumentEditor({ id, session }: { id: string; session: DocumentSession }) {
-  const { prefs, documents } = useAppEnvironment();
+  const { prefs, documents, storage } = useAppEnvironment();
   const { t } = useI18n();
+  const { challenge: challengeId } = useSearch({ from: "/d/$id" });
+  const [today] = useState(() => dayKey(new Date()));
+  const challenge = useMemo<AttachedChallenge | null>(() => {
+    const located = challengeById(challengeId);
+    if (!located) return null;
+    const progress = readChallengeProgress(storage, today);
+    const counts =
+      isTodayChallenge(located, dateForKey(today)) &&
+      (!progress.completedToday || progress.completedChallengeId === located.challenge.id);
+    return {
+      challenge: located.challenge,
+      counts,
+      today,
+    };
+  }, [challengeId, storage, today]);
 
   const [meta, setMeta] = useState(() => documents.meta(id));
   const [title, setTitle] = useState(meta?.title ?? "");
@@ -191,7 +210,7 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
           />
           <p className="mt-1 px-1 text-xs text-gray-500">{t("editor.autosaveHint")}</p>
         </div>
-        <Editor session={session} finder={finder} />
+        <Editor session={session} finder={finder} challenge={challenge} />
       </div>
     </main>
   );

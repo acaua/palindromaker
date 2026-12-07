@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import WordFinder from "@/components/word-finder";
 import { buildDictionary, loadDictionary } from "@/lib/dictionary";
 import type { Dictionary, Language } from "@/lib/dictionary";
+import { setUiLanguage } from "@/lib/i18n";
 import { PREFS_STORAGE_KEY, readPrefs } from "@/lib/prefs";
 import type { WordInsertMode } from "@/lib/word-insert";
 import { renderWithQuery } from "@/test/query-client";
@@ -79,6 +80,9 @@ class OffscreenIntersectionObserver implements IntersectionObserver {
 
 beforeEach(() => {
   localStorage.clear();
+  // the finder defaults to the UI language until a dictionary is chosen;
+  // these pt-br expectations pin the choice explicitly
+  localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ lang: "pt-br", langChosen: true }));
   failing = new Set();
   onInsertWord.mockReset();
   onClose.mockReset();
@@ -93,6 +97,7 @@ beforeEach(() => {
 
 afterEach(() => {
   Object.defineProperty(navigator, "connection", { value: undefined, configurable: true });
+  setUiLanguage("en");
 });
 
 describe("WordFinder", () => {
@@ -208,6 +213,7 @@ describe("WordFinder", () => {
     await waitFor(() => expect(loadDictionary).toHaveBeenCalledWith("en", expect.any(AbortSignal)));
 
     expect(readPrefs(localStorage).lang).toBe("en");
+    expect(readPrefs(localStorage).langChosen).toBe(true);
 
     unmount();
     renderPanel();
@@ -231,14 +237,21 @@ describe("WordFinder", () => {
     );
   });
 
-  test("unreadable stored prefs fall back to the default language", async () => {
+  test("without a chosen language the finder follows the UI language", async () => {
+    localStorage.clear();
+    setUiLanguage("en");
+    renderPanel();
+
+    expect(languageSelect().value).toBe("en");
+    await waitFor(() => expect(loadDictionary).toHaveBeenCalledWith("en", expect.any(AbortSignal)));
+  });
+
+  test("unreadable stored prefs fall back to the UI language", async () => {
     localStorage.setItem(PREFS_STORAGE_KEY, "{ not json");
     renderPanel();
 
-    expect(languageSelect().value).toBe("pt-br");
-    await waitFor(() =>
-      expect(loadDictionary).toHaveBeenCalledWith("pt-br", expect.any(AbortSignal)),
-    );
+    expect(languageSelect().value).toBe("en");
+    await waitFor(() => expect(loadDictionary).toHaveBeenCalledWith("en", expect.any(AbortSignal)));
   });
 
   test("the panel says what clicking a word will do", async () => {

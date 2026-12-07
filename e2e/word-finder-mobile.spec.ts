@@ -37,6 +37,7 @@ test("the finder sits below the editor and shows its results on a phone", async 
   expect(panelBox!.y).toBeGreaterThanOrEqual(cardBox!.y + cardBox!.height - 1);
 
   // a broad search fills the list (the bug left it 0px tall)
+  await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
   await searchInput(page).fill("abac");
   await expect(rows(page).first()).toContainText("abacate");
 

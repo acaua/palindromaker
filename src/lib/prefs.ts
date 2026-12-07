@@ -10,9 +10,12 @@ export const PREFS_STORAGE_KEY = "palindromaker:prefs:v1";
 // one owner for the preference keys, their types and their defaults.
 // Every stored value is optional; a missing or unrecognized one falls back
 // to the default below — except uiLang, which has none: the stored pref
-// wins, else the browser's languages are detected, else the app default.
+// wins, else the browser's languages, else the app default.
 export interface Prefs {
   lang?: Language;
+  // whether `lang` was a deliberate choice. Until it is, the daily prompt
+  // and the word finder follow the UI language instead of the pt-br default.
+  langChosen?: boolean;
   uiLang?: UiLanguage;
   mirrorEnabled?: boolean;
   finderOpen?: boolean;
@@ -26,12 +29,14 @@ export interface Prefs {
 
 export const DEFAULT_PREFS = {
   lang: "pt-br",
+  langChosen: false,
   mirrorEnabled: false,
   finderOpen: true,
 } as const;
 
 export interface DefaultedPrefs extends Prefs {
   lang: Language;
+  langChosen: boolean;
   mirrorEnabled: boolean;
   finderOpen: boolean;
 }
@@ -43,19 +48,34 @@ const decodePrefs = (storage: StorageLike | null): Prefs => {
   const parsed = readJson(storage, PREFS_STORAGE_KEY);
   if (typeof parsed !== "object" || parsed === null) return {};
 
-  const { lang, uiLang, mirrorEnabled, finderOpen, lastDocId, pendingDocId, versionHintSeen } =
-    parsed as {
-      lang?: unknown;
-      uiLang?: unknown;
-      mirrorEnabled?: unknown;
-      finderOpen?: unknown;
-      lastDocId?: unknown;
-      pendingDocId?: unknown;
-      versionHintSeen?: unknown;
-    };
+  const {
+    lang,
+    langChosen,
+    uiLang,
+    mirrorEnabled,
+    finderOpen,
+    lastDocId,
+    pendingDocId,
+    versionHintSeen,
+  } = parsed as {
+    lang?: unknown;
+    langChosen?: unknown;
+    uiLang?: unknown;
+    mirrorEnabled?: unknown;
+    finderOpen?: unknown;
+    lastDocId?: unknown;
+    pendingDocId?: unknown;
+    versionHintSeen?: unknown;
+  };
   const prefs: Prefs = {};
   if (typeof lang === "string" && LANGUAGES.some((info) => info.code === lang)) {
     prefs.lang = lang as Language;
+    // a lang stored before the flag existed came from an explicit choice
+    // (the defaults are never written), so keep the user's language
+    prefs.langChosen = true;
+  }
+  if (typeof langChosen === "boolean") {
+    prefs.langChosen = langChosen;
   }
   if (typeof uiLang === "string" && (UI_LANGUAGES as readonly string[]).includes(uiLang)) {
     prefs.uiLang = uiLang as UiLanguage;
@@ -91,6 +111,11 @@ export const writePrefs = (storage: StorageLike | null, patch: Prefs): void => {
   if (!storage) return;
   try {
     const merged = { ...decodePrefs(storage), ...patch };
+    // writing a language is itself an explicit choice; callers should not
+    // have to remember the companion flag
+    if (patch.lang !== undefined && patch.langChosen === undefined) {
+      merged.langChosen = true;
+    }
     storage.setItem(PREFS_STORAGE_KEY, JSON.stringify(merged));
   } catch {
     // storage full or blocked: best effort, keep going

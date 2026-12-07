@@ -23,10 +23,25 @@ describe("readPrefs", () => {
 
     expect(readPrefs(storage)).toEqual({
       lang: "en",
+      langChosen: true,
       uiLang: "es",
       mirrorEnabled: true,
       finderOpen: false,
     });
+  });
+
+  test("a legacy stored lang counts as an explicit choice", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ lang: "pt-br" }));
+
+    expect(readPrefs(storage)).toMatchObject({ lang: "pt-br", langChosen: true });
+  });
+
+  test("an explicit langChosen false is respected", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ lang: "en", langChosen: false }));
+
+    expect(readPrefs(storage)).toMatchObject({ lang: "en", langChosen: false });
   });
 
   test("drops unknown languages and mistyped values", () => {
@@ -66,9 +81,21 @@ describe("writePrefs", () => {
 
     expect(readPrefs(storage)).toEqual({
       lang: "de",
+      langChosen: true,
       mirrorEnabled: true,
       finderOpen: false,
     });
+  });
+
+  test("writing a language also marks it as chosen", () => {
+    const storage = new MemoryStorage();
+    writePrefs(storage, { lang: "de" });
+
+    expect(JSON.parse(storage.getItem(PREFS_STORAGE_KEY) ?? "{}")).toMatchObject({
+      lang: "de",
+      langChosen: true,
+    });
+    expect(readPrefs(storage).langChosen).toBe(true);
   });
 
   test("stores only the keys actually written, never the defaults", () => {

@@ -107,3 +107,27 @@ One of the six languages the interface is written in; its "pt" code covers the p
 
 **Mirror match**:
 A dictionary word whose mirror is also a word (a pair), or is itself (a palindrome word).
+
+### Daily challenge
+
+**Challenge**:
+A prompt for one day's writing: a palindrome that also contains a word, starts or ends a certain way, has a given center or length, or completes a known half. Every challenge is a palindrome first; the kind adds one rule.
+_Avoid_: task, puzzle (a puzzle implies a solver; the challenge is still written by hand)
+
+**Challenge pool**:
+The curated prompts for one dictionary language, written in that language. Prompts are hand-picked, never generated from the word lists, and the day's pick is deterministic from the local date and the language.
+_Avoid_: generator, wordlist
+
+**Challenge language**:
+The dictionary language whose pool supplies the prompt; it is also the language the prompt is written in. The rest of the interface follows the UI language. Until the user makes a dictionary choice, the prompt and the finder start from the UI language; starting a linked challenge switches the dictionary language to its own.
+
+**Today's challenge**:
+The prompt the pool selects for the local day; the first one completed that day is the one that extends the streak.
+
+**Practice challenge**:
+A linked prompt that is not today's, or any prompt other than the one that completed today's streak. It is evaluated and shown as complete, but never changes the streak and never claims "completed today".
+_Avoid_: replay, old challenge
+
+**Streak**:
+The run of consecutive local days on which a challenge was completed; the day remembers which prompt earned it, so another language's prompt that day is practice. The longest run is kept separately. The current run stays alive through the next day and resets after a whole day is missed. Local to this browser, like the documents.
+_Avoid_: score, points, leaderboard

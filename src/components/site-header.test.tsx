@@ -31,11 +31,18 @@ const renderHeader = async (initial: string = "/") => {
     path: "/about",
     component: () => <p>about page</p>,
   });
+  const documentRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/d/$id",
+    component: () => <p>document page</p>,
+  });
   renderWithRouter({
-    routeTree: rootRoute.addChildren([homeRoute, aboutRoute]),
+    routeTree: rootRoute.addChildren([homeRoute, aboutRoute, documentRoute]),
     initialEntry: initial,
   });
-  await screen.findByText(initial === "/about" ? "about page" : "home page");
+  await screen.findByText(
+    initial === "/about" ? "about page" : initial.startsWith("/d/") ? "document page" : "home page",
+  );
 };
 
 // the panel the ☰ controls; its id is whatever aria-controls points at
@@ -79,16 +86,23 @@ describe("SiteHeader", () => {
   test("marks the active page and keeps up after navigating", async () => {
     await renderHeader();
 
-    const home = screen.getByRole("link", { name: "Home" });
+    const editor = screen.getByRole("link", { name: "Editor" });
     const about = screen.getByRole("link", { name: "About" });
-    expect(home.getAttribute("aria-current")).toBe("page");
+    expect(editor.getAttribute("aria-current")).toBe("page");
     expect(about.getAttribute("aria-current")).toBeNull();
 
     fireEvent.click(about);
     await screen.findByText("about page");
 
     expect(about.getAttribute("aria-current")).toBe("page");
-    expect(home.getAttribute("aria-current")).toBeNull();
+    expect(editor.getAttribute("aria-current")).toBeNull();
+  });
+
+  test("marks the editor entry while a document is open", async () => {
+    await renderHeader("/d/test");
+
+    const editor = screen.getByRole("link", { name: "Editor" });
+    expect(editor.getAttribute("aria-current")).toBe("page");
   });
 
   test("the ☰ toggles the menu panel", async () => {
@@ -146,7 +160,7 @@ describe("SiteHeader", () => {
     fireEvent.click(menuButton());
 
     const panel = menuPanel();
-    fireEvent.click(within(panel).getByRole("link", { name: "Home" }));
+    fireEvent.click(within(panel).getByRole("link", { name: "Editor" }));
 
     expect(menuButton().getAttribute("aria-expanded")).toBe("false");
   });

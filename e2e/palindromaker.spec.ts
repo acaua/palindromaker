@@ -39,6 +39,7 @@ test("loads focused with the default palindrome and a green badge", async ({ pag
 
 test("has no automatically detectable accessibility violations", async ({ page }) => {
   // the word finder panel is open by default
+  await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
   await page.locator('input[aria-label="search words"]').fill("abac");
   await expect(page.locator('[aria-label="results"] [role="listitem"]').first()).toBeVisible();
 
@@ -163,13 +164,13 @@ test("persists the mirror-editing toggle, the panel, and the language across rel
   await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
 
   // the panel is open by default: the language is there without opening
-  await page.locator('select[aria-label="dictionary language"]').selectOption("en");
+  await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
 
   await page.reload();
 
   await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
   await expect(finderTrigger(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator('select[aria-label="dictionary language"]')).toHaveValue("en");
+  await expect(page.locator('select[aria-label="dictionary language"]')).toHaveValue("pt-br");
 
   // closing the panel is remembered too
   await finderTrigger(page).click();
@@ -182,7 +183,7 @@ test("persists the mirror-editing toggle, the panel, and the language across rel
   // and so is reopening it
   await finderTrigger(page).click();
   await expect(finderTrigger(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator('select[aria-label="dictionary language"]')).toHaveValue("en");
+  await expect(page.locator('select[aria-label="dictionary language"]')).toHaveValue("pt-br");
 });
 
 test("the panel's ✕ closes it and hands focus back to the trigger", async ({ page }) => {
@@ -332,6 +333,8 @@ test("keeps working when the browser blocks site storage", async ({ page }) => {
 
 test("word finder searches the pt-br dictionary and shows mirrors", async ({ page }) => {
   const searchInput = page.locator('input[aria-label="search words"]');
+  const language = page.locator('select[aria-label="dictionary language"]');
+  await language.selectOption("pt-br");
   await expect(searchInput).toBeVisible();
 
   // "abacate" is the first word starting with "abac"; its mirror differs
@@ -347,7 +350,6 @@ test("word finder searches the pt-br dictionary and shows mirrors", async ({ pag
   await expect(results.first()).toContainText("abacate");
 
   // switching the language reloads the dictionary and re-runs the search
-  const language = page.locator('select[aria-label="dictionary language"]');
   await expect(language).toHaveValue("pt-br");
   await language.selectOption("en");
   await searchInput.fill("hello");
@@ -383,6 +385,7 @@ test("loading a dictionary does not block the page", async ({ page }) => {
 test("word finder recovers from a failed dictionary load", async ({ page }) => {
   const searchInput = page.locator('input[aria-label="search words"]');
   const results = page.locator('[aria-label="results"] [role="listitem"]');
+  await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
   await searchInput.fill("abac");
   await expect(results.first()).toContainText("abacate");
 
@@ -410,6 +413,7 @@ test("word finder recovers from a failed dictionary load", async ({ page }) => {
 test("word finder marks mirror pairs and palindromes", async ({ page }) => {
   const searchInput = page.locator('input[aria-label="search words"]');
   const results = page.locator('[aria-label="results"] [role="listitem"]');
+  await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
 
   // "amor" mirrors to "roma", which is also a dictionary word
   await searchInput.fill("amor");
@@ -436,6 +440,7 @@ test("clicking a result inserts the word, and its mirror opposite", async ({ pag
 
   const searchInput = page.locator('input[aria-label="search words"]');
   const results = page.locator('[aria-label="results"] [role="listitem"]');
+  await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
   await searchInput.fill("amor");
   await expect(results.first()).toContainText("amor");
 
@@ -466,6 +471,7 @@ test("clicking a result inserts the word, and its mirror opposite", async ({ pag
 
 test("word finder virtualizes broad result sets", async ({ page }) => {
   const searchInput = page.locator('input[aria-label="search words"]');
+  await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
   // ~37k words start with "a" in the pt-br dictionary
   await searchInput.fill("a");
 

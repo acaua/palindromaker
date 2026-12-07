@@ -15,6 +15,7 @@ import type { Language, SearchMode } from "@/lib/dictionary";
 import { searchWords } from "@/lib/dictionary";
 import type { MessageKey } from "@/lib/i18n";
 import { prefersReducedData } from "@/lib/network-info";
+import { dictionaryLanguageForUi } from "@/lib/language-pair";
 import type { WordInsertMode } from "@/lib/word-insert";
 import { dictionaryKey } from "@/queries/query-keys";
 
@@ -53,9 +54,12 @@ export default function WordFinder({
   insertMode: WordInsertMode;
 }) {
   const { prefs } = useAppEnvironment();
-  const { t } = useI18n();
+  const { t, lang: uiLang } = useI18n();
   const queryClient = useQueryClient();
-  const [language, setLanguage] = useState<Language>(() => prefs.read().lang);
+  const [language, setLanguage] = useState<Language>(() => {
+    const stored = prefs.read();
+    return stored.langChosen ? stored.lang : dictionaryLanguageForUi(uiLang);
+  });
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<SearchMode>("starts");
   // The panel is visible immediately on desktop but sits below the editor on
@@ -79,7 +83,7 @@ export default function WordFinder({
     }
     setLanguage(code);
     setInteracted(true);
-    prefs.write({ lang: code });
+    prefs.write({ lang: code, langChosen: true });
   };
 
   const changeQuery = (next: string) => {

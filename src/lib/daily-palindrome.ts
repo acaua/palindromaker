@@ -1,8 +1,11 @@
 import type { SurfacePost } from "@/lib/bluesky-surface";
 import { UI_LANGUAGES } from "@/lib/i18n";
 import type { UiLanguage } from "@/lib/i18n";
+import { dayKey } from "@/lib/local-day";
 import { readJson } from "@/lib/storage";
 import type { StorageLike } from "@/lib/storage";
+
+export { dayKey };
 
 export const DAILY_STORAGE_KEY = "palindromaker:daily:v1";
 
@@ -11,15 +14,6 @@ export interface DailyPick {
   lang: UiLanguage;
   uri: string;
 }
-
-// The reader's local calendar day, not UTC: "today" should turn over at
-// their midnight. The format sorts and compares as a plain string.
-export const dayKey = (date: Date): string => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
 
 // FNV-1a: the same day and language always land on the same index.
 const hash = (value: string): number => {

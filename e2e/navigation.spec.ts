@@ -2,14 +2,14 @@ import { expect, test } from "@playwright/test";
 
 // the header is chrome shared by both routes: its links must move between
 // them and back, at desktop and through the mobile menu
-test("the header navigates to About and back home", async ({ page }) => {
+test("the header navigates to About and back to the editor", async ({ page }) => {
   await page.goto("/");
 
   await page.getByRole("link", { name: "About" }).click();
   await expect(page.getByRole("heading", { name: "About Palindromaker" })).toBeVisible();
   await expect(page).toHaveURL(/\/about$/);
 
-  await page.getByRole("link", { name: "Home" }).click();
+  await page.getByRole("link", { name: "Editor" }).click();
   await expect(page.getByRole("textbox", { name: "Palindrome editor" })).toBeVisible();
 });
 
