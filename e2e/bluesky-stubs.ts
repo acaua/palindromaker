@@ -33,6 +33,18 @@ export const post = {
   replyCount: 0,
 };
 
+// A reply fixture for the thread view: the same author and shape as the root
+// post, with its own rkey and text.
+export const replyPost = (rkey: string, text: string, overrides: Record<string, unknown> = {}) => ({
+  ...post,
+  uri: `at://${DID}/app.bsky.feed.post/${rkey}`,
+  cid: `cid-${rkey}`,
+  record: { ...post.record, text, facets: [] },
+  likeCount: 0,
+  replyCount: 0,
+  ...overrides,
+});
+
 // The embed iframe is served a blank page so it never reaches embed.bsky.app.
 export const stubEmbed = (page: Page) =>
   page.route("https://embed.bsky.app/**", (route) =>
@@ -41,6 +53,22 @@ export const stubEmbed = (page: Page) =>
 
 export const stubGetPosts = (page: Page, posts: unknown[]) =>
   page.route("**/xrpc/app.bsky.feed.getPosts*", (route) => route.fulfill({ json: { posts } }));
+
+export const stubThread = (page: Page, replies: unknown[]) =>
+  page.route("**/xrpc/app.bsky.feed.getPostThread*", (route) =>
+    route.fulfill({
+      json: {
+        thread: {
+          $type: "app.bsky.feed.defs#threadViewPost",
+          post,
+          replies: replies.map((reply) => ({
+            $type: "app.bsky.feed.defs#threadViewPost",
+            post: reply,
+          })),
+        },
+      },
+    }),
+  );
 
 export const stubSearch = (page: Page, posts: unknown[], cursor?: string) =>
   page.route("**/xrpc/app.bsky.feed.searchPosts*", (route) =>
@@ -66,9 +94,13 @@ export const stubResolveHandle = (page: Page) =>
     route.fulfill({ json: { did: DID } }),
   );
 
-export const stubBluesky = async (page: Page) => {
-  await stubGetPosts(page, [post]);
+export const stubBluesky = async (
+  page: Page,
+  { replies = [], root = post }: { replies?: unknown[]; root?: unknown } = {},
+) => {
+  await stubGetPosts(page, [root]);
   await stubSearch(page, [post], "next");
   await stubResolveHandle(page);
+  await stubThread(page, replies);
   await stubEmbed(page);
 };

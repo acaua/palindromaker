@@ -1,12 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { reader, replaceAll } from "./helpers";
+import { reader, replaceAll, scrollToEnd } from "./helpers";
 import {
   DID,
   RKEY,
   URI,
   post,
+  replyPost,
   stubAuthorFeed,
   stubBluesky,
   stubEmbed,
@@ -151,6 +152,60 @@ test("Explore reports an empty page", async ({ page }) => {
   await page.goto("/explore");
 
   await expect(page.getByText("No posts found right now.")).toBeVisible();
+});
+
+test("the post reader lists the thread's longest palindromes", async ({ page }) => {
+  const long = replyPost("reply-long", "A man, a plan, a canal: Panama");
+  const short = replyPost("reply-short", "Level", { likeCount: 4 });
+  const adult = replyPost("reply-adult", "Noon", { labels: [{ val: "porn" }] });
+  await stubBluesky(page, {
+    root: { ...post, replyCount: 3 },
+    replies: [short, long, adult],
+  });
+  await page.goto(`/p#b=${encodeURIComponent(URI)}`);
+
+  await expect(reader(page)).toContainText("A man, a plan, a canal: Panama");
+
+  // the replies are a second, deferred request: scrolling is what asks for it
+  const section = page.getByRole("region", { name: "Longest palindromes in the replies" });
+  await scrollToEnd(page);
+  await expect(section).toContainText("2 palindromes in the replies");
+  await expect(section).toContainText("1 reply hidden by moderation");
+  await expect(section).not.toContainText("Noon");
+
+  const rows = section.getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("A man, a plan, a canal: Panama");
+  await expect(section.getByRole("link", { name: /Read this post/ }).first()).toHaveAttribute(
+    "href",
+    `/p#b=${encodeURIComponent(long.uri)}`,
+  );
+
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});
+
+test("a thread row opens that reply's reader", async ({ page }) => {
+  const level = replyPost("reply-level", "Level");
+  await stubBluesky(page, {
+    root: { ...post, replyCount: 2 },
+    replies: [level],
+  });
+  await page.goto(`/p#b=${encodeURIComponent(URI)}`);
+  await expect(reader(page)).toContainText("A man, a plan, a canal: Panama");
+
+  const section = page.getByRole("region", { name: "Longest palindromes in the replies" });
+  await scrollToEnd(page);
+  await expect(section).toBeVisible();
+  await section.getByRole("link", { name: /Read this post/ }).click();
+
+  await expect(page).toHaveURL(`/p#b=${encodeURIComponent(level.uri)}`);
+  await expect(reader(page)).toContainText("Level");
+  await expect(
+    page.locator(`iframe[src*="/embed/${DID}/app.bsky.feed.post/reply-level"]`),
+  ).toBeVisible();
+  // an in-app arrival moves focus to the resolved heading
+  await expect(page.getByRole("heading", { name: "A shared palindrome" })).toBeFocused();
 });
 
 test("a post with no palindrome keeps the embed and says so", async ({ page }) => {

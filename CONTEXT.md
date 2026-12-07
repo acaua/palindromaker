@@ -124,8 +124,12 @@ _Avoid_: featured post, post of the day
 How the app presents one post: whether it is restricted, the palindrome it contains (absent when restricted or when there is none), and its text split into plain and annotated spans. The card and the reader share it.
 
 **Surface**:
-One of the places a Bluesky post is shown — hashtag Explore, account Explore, or the reader. A Surface owns its moderation mode and the posts it lists (tagged and unrestricted; unrestricted and containing a palindrome; every post the Reader opens, with restriction withholding the palindrome), and hands each listed post its Post view, so filtering and presentation cannot disagree.
+One of the places a Bluesky post is shown — hashtag Explore, account Explore, the reader, or a thread. A Surface owns its moderation mode and the posts it lists (tagged and unrestricted; unrestricted and containing a palindrome; every post the Reader opens, with restriction withholding the palindrome; the replies of a post the reader opened, with restriction withholding the reply and the section counting it), and hands each listed post its Post view, so filtering and presentation cannot disagree.
 _Avoid_: feed, list, "view mode"
+
+**Thread palindrome**:
+A palindrome one of a post's replies contains, listed under the reader's own post. The same palindrome posted by several replies collapses to one row, which keeps the best-engaged copy and counts the rest; only the longest few show until the reader asks for the rest, and the section is absent when the replies hold none.
+_Avoid_: reply palindrome, comment palindrome
 
 **Account-owned post**:
 An original post or reply whose author DID and AT-URI repository DID both match the requested account's resolved DID. Reposts, pins, and entries with any feed reason are not account-owned.

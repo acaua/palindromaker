@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { URI, stubBluesky } from "./bluesky-stubs";
-import { expectNoHorizontalOverflow, reader, shareUrl } from "./helpers";
+import { URI, post, replyPost, stubBluesky } from "./bluesky-stubs";
+import { expectNoHorizontalOverflow, reader, scrollToEnd, shareUrl } from "./helpers";
 import { SAMPLE_CONTENT } from "@/lib/sample";
 
 // clipboard access has to be granted for the exact-copy test to observe what
@@ -143,6 +143,24 @@ test("the post reader's actions are at least 44px on a phone", async ({ page }) 
   }
   const view = await page.getByRole("link", { name: "View on Bluesky" }).boundingBox();
   expect(view?.height ?? 0).toBeGreaterThanOrEqual(44);
+});
+
+test("the post reader's reply palindromes fit and stay tappable on a phone", async ({ page }) => {
+  test.skip(!isMobile(), "layout check is for the mobile project");
+  await stubBluesky(page, {
+    root: { ...post, replyCount: 2 },
+    replies: [replyPost("reply-long", "A man, a plan, a canal: Panama")],
+  });
+  await page.goto(`/p#b=${encodeURIComponent(URI)}`);
+  await expect(reader(page)).toContainText("A man, a plan, a canal: Panama");
+
+  const section = page.getByRole("region", { name: "Longest palindromes in the replies" });
+  await scrollToEnd(page);
+  await expect(section).toContainText("1 palindrome in the replies");
+  await expectNoHorizontalOverflow(page);
+
+  const read = await section.getByRole("link", { name: /Read this post/ }).boundingBox();
+  expect(read?.height ?? 0).toBeGreaterThanOrEqual(44);
 });
 
 // dispatch a horizontal swipe on the reader surface: a right-to-left drag
