@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 
 import { FinderLegend } from "@/components/legend";
-import { iconButtonClass } from "@/components/ui";
+import { dockedRailClass, iconButtonClass } from "@/components/ui";
 import WordFinderControls from "@/components/word-finder-controls";
 import WordFinderResults from "@/components/word-finder-results";
 import { useAppEnvironment } from "@/components/app-environment-context";
@@ -147,7 +147,7 @@ export default function WordFinder({
       ref={panelRef}
       id="word-finder-panel"
       aria-label={t("finder.aria")}
-      className={`z-20 mt-5 flex scroll-mt-16 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200/60 xl:fixed xl:top-16 xl:right-20 xl:mt-0 xl:w-[25rem] ${
+      className={`z-20 mt-5 flex scroll-mt-16 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200/60 xl:mt-0 ${dockedRailClass} ${
         dockedWithResults ? "xl:bottom-12" : "xl:bottom-auto xl:max-h-[calc(100dvh-5rem)]"
       }`}
     >

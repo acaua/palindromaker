@@ -4,6 +4,7 @@ import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { useAppEnvironment } from "@/components/app-environment-context";
 import Editor from "@/components/editor";
 import type { FinderHandle } from "@/components/editor";
+import FinderRail from "@/components/finder-rail";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
 import { buttonClass } from "@/components/ui";
@@ -33,16 +34,18 @@ const DocumentNotFound = () => {
   const { t } = useI18n();
   return (
     <ReaderMain>
-      <div className="mx-auto w-full max-w-3xl">
-        <PageHeading>{t("editor.notFoundTitle")}</PageHeading>
-        <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
-          {t("editor.notFound")}
-        </p>
-        <p className="mt-6">
-          <Link to="/" className={buttonClass({ size: "lg" })}>
-            {t("reader.back")}
-          </Link>
-        </p>
+      <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
+        <div className="w-full xl:max-w-3xl">
+          <PageHeading>{t("editor.notFoundTitle")}</PageHeading>
+          <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+            {t("editor.notFound")}
+          </p>
+          <p className="mt-6">
+            <Link to="/" className={buttonClass({ size: "lg" })}>
+              {t("reader.back")}
+            </Link>
+          </p>
+        </div>
       </div>
     </ReaderMain>
   );
@@ -130,6 +133,12 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
   const [title, setTitle] = useState(meta?.title ?? "");
   const [finderOpen, setFinderOpen] = useState(session.finderOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const railRef = useRef<HTMLButtonElement>(null);
+  // The editor has two openers: the footer trigger and the rail invitation.
+  // The rail button unmounts while the finder is open, so remember which one
+  // opened it and focus the right button after the closing render.
+  const finderOpenerRef = useRef<"status" | "rail">("status");
+  const focusAfterCloseRef = useRef(false);
 
   useEffect(() => {
     prefs.write({ lastDocId: id });
@@ -142,11 +151,27 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
     },
     [prefs],
   );
-  const toggleFinder = useCallback(() => setFinder(!finderOpen), [setFinder, finderOpen]);
-  const closeFinder = useCallback(() => {
-    setFinder(false);
-    triggerRef.current?.focus();
+  const toggleFinder = useCallback(() => {
+    finderOpenerRef.current = "status";
+    setFinder(!finderOpen);
+  }, [setFinder, finderOpen]);
+  const openFinderFromRail = useCallback(() => {
+    finderOpenerRef.current = "rail";
+    setFinder(true);
   }, [setFinder]);
+  const closeFinder = useCallback(() => {
+    // Focus waits for the closing render: the rail CTA does not exist while
+    // the finder is open and is a fresh node when it comes back.
+    focusAfterCloseRef.current = true;
+    setFinder(false);
+  }, [setFinder]);
+
+  useEffect(() => {
+    if (finderOpen || !focusAfterCloseRef.current) return;
+    focusAfterCloseRef.current = false;
+    const target = finderOpenerRef.current === "rail" ? railRef.current : triggerRef.current;
+    target?.focus();
+  }, [finderOpen]);
 
   useEffect(() => {
     if (!finderOpen) return;
@@ -175,40 +200,39 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
   };
 
   return (
-    <main
-      className={`flex flex-1 flex-col bg-paper px-5 py-5 transition-[padding-right] duration-200 ease-out motion-reduce:transition-none ${
-        finderOpen ? "xl:pr-[30rem]" : ""
-      }`}
-    >
-      <div className="m-auto w-full max-w-3xl">
-        <h1 tabIndex={-1} className="sr-only outline-none">
-          Palindromaker
-        </h1>
-        <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
-          {t("app.tagline")}
-        </p>
-        <div className="mt-3">
-          <label htmlFor="document-title" className="sr-only">
-            {t("editor.titleAria")}
-          </label>
-          <input
-            id="document-title"
-            type="text"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            onBlur={commitTitle}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                event.currentTarget.blur();
-              }
-            }}
-            placeholder={t("editor.titlePlaceholder")}
-            className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-400 hover:border-gray-200 focus:border-violet-400 focus:bg-white focus:ring-2 focus:ring-violet-500 md:text-xl max-md:min-h-11"
-          />
-          <p className="mt-1 px-1 text-xs text-gray-500">{t("editor.autosaveHint")}</p>
+    <main className="flex flex-1 flex-col bg-paper px-5 py-5">
+      <div className="mx-auto w-full max-w-3xl xl:my-auto xl:max-w-[77rem] xl:px-5">
+        <div className="w-full xl:max-w-3xl">
+          <h1 tabIndex={-1} className="sr-only outline-none">
+            Palindromaker
+          </h1>
+          <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
+            {t("app.tagline")}
+          </p>
+          <div className="mt-3">
+            <label htmlFor="document-title" className="sr-only">
+              {t("editor.titleAria")}
+            </label>
+            <input
+              id="document-title"
+              type="text"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              onBlur={commitTitle}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                }
+              }}
+              placeholder={t("editor.titlePlaceholder")}
+              className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-400 hover:border-gray-200 focus:border-violet-400 focus:bg-white focus:ring-2 focus:ring-violet-500 md:text-xl max-md:min-h-11"
+            />
+            <p className="mt-1 px-1 text-xs text-gray-500">{t("editor.autosaveHint")}</p>
+          </div>
+          <Editor session={session} finder={finder} challenge={challenge} />
         </div>
-        <Editor session={session} finder={finder} challenge={challenge} />
+        {!finderOpen && <FinderRail onOpen={openFinderFromRail} buttonRef={railRef} />}
       </div>
     </main>
   );

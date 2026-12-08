@@ -57,10 +57,12 @@ Open http://localhost:5173.
 
 ## Word finder
 
-The "find words" panel — docked beside the editor from `xl` up and an
-in-flow block below the editor at smaller sizes — starts closed on a first
-visit, with the choice remembered as a pref (the status bar's "Find words"
-trigger toggles it, and opening the in-flow panel scrolls it into view). It
+The "find words" panel — docked in the editor's right rail from `xl` up and
+an in-flow block below the editor at smaller sizes — starts closed on a first
+visit, with the choice remembered as a pref. On wide screens the rail shows a
+closed-state invitation card, so opening the panel never moves the editor; the
+status bar's "Find words" trigger toggles it, and opening the in-flow panel
+scrolls it into view. It
 searches a dictionary of words — by prefix, suffix, or substring,
 accent-insensitively — and shows each result's mirror (the reversed word). It
 starts in your UI language until you choose a dictionary language — the same
