@@ -35,6 +35,8 @@ test.describe("docked finder", () => {
     await page.getByRole("button", { name: "Open word finder" }).click();
     await expect(panel(page)).toBeVisible();
     await expect(page.locator("#finder-rail")).toHaveCount(0);
+    // a fine pointer lands in the search
+    await expect(page.locator('input[aria-label="search words"]')).toBeFocused();
     expect(await panel(page).evaluate((element) => getComputedStyle(element).position)).toBe(
       "fixed",
     );
@@ -53,6 +55,25 @@ test.describe("docked finder", () => {
 
     await page.getByRole("button", { name: "Close word finder" }).click();
     await expect(page.locator("#finder-rail")).toBeVisible();
+    // focus returns to the rail CTA that opened it, not the footer trigger
+    await expect(page.getByRole("button", { name: "Open word finder" })).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+  });
+});
+
+test.describe("document-not-found shell", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("shares the editor shell's left edge", async ({ page }) => {
+    await page.goto("/d/does-not-exist");
+    const heading = page.getByRole("heading", { name: "Document not found" });
+    await expect(heading).toBeVisible();
+
+    const brand = await page.locator("header nav a").first().boundingBox();
+    const h1 = await heading.boundingBox();
+    expect(brand).not.toBeNull();
+    expect(h1).not.toBeNull();
+    expect(Math.abs(brand!.x - h1!.x)).toBeLessThanOrEqual(1);
     await expectNoHorizontalOverflow(page);
   });
 });

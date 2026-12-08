@@ -34,16 +34,18 @@ const DocumentNotFound = () => {
   const { t } = useI18n();
   return (
     <ReaderMain>
-      <div className="mx-auto w-full max-w-3xl">
-        <PageHeading>{t("editor.notFoundTitle")}</PageHeading>
-        <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
-          {t("editor.notFound")}
-        </p>
-        <p className="mt-6">
-          <Link to="/" className={buttonClass({ size: "lg" })}>
-            {t("reader.back")}
-          </Link>
-        </p>
+      <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
+        <div className="w-full xl:max-w-3xl">
+          <PageHeading>{t("editor.notFoundTitle")}</PageHeading>
+          <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+            {t("editor.notFound")}
+          </p>
+          <p className="mt-6">
+            <Link to="/" className={buttonClass({ size: "lg" })}>
+              {t("reader.back")}
+            </Link>
+          </p>
+        </div>
       </div>
     </ReaderMain>
   );
@@ -131,6 +133,12 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
   const [title, setTitle] = useState(meta?.title ?? "");
   const [finderOpen, setFinderOpen] = useState(session.finderOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const railRef = useRef<HTMLButtonElement>(null);
+  // The editor has two openers: the footer trigger and the rail invitation.
+  // The rail button unmounts while the finder is open, so remember which one
+  // opened it and focus the right button after the closing render.
+  const finderOpenerRef = useRef<"status" | "rail">("status");
+  const focusAfterCloseRef = useRef(false);
 
   useEffect(() => {
     prefs.write({ lastDocId: id });
@@ -143,11 +151,27 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
     },
     [prefs],
   );
-  const toggleFinder = useCallback(() => setFinder(!finderOpen), [setFinder, finderOpen]);
-  const closeFinder = useCallback(() => {
-    setFinder(false);
-    triggerRef.current?.focus();
+  const toggleFinder = useCallback(() => {
+    finderOpenerRef.current = "status";
+    setFinder(!finderOpen);
+  }, [setFinder, finderOpen]);
+  const openFinderFromRail = useCallback(() => {
+    finderOpenerRef.current = "rail";
+    setFinder(true);
   }, [setFinder]);
+  const closeFinder = useCallback(() => {
+    // Focus waits for the closing render: the rail CTA does not exist while
+    // the finder is open and is a fresh node when it comes back.
+    focusAfterCloseRef.current = true;
+    setFinder(false);
+  }, [setFinder]);
+
+  useEffect(() => {
+    if (finderOpen || !focusAfterCloseRef.current) return;
+    focusAfterCloseRef.current = false;
+    const target = finderOpenerRef.current === "rail" ? railRef.current : triggerRef.current;
+    target?.focus();
+  }, [finderOpen]);
 
   useEffect(() => {
     if (!finderOpen) return;
@@ -208,7 +232,7 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
           </div>
           <Editor session={session} finder={finder} challenge={challenge} />
         </div>
-        {!finderOpen && <FinderRail onOpen={toggleFinder} />}
+        {!finderOpen && <FinderRail onOpen={openFinderFromRail} buttonRef={railRef} />}
       </div>
     </main>
   );

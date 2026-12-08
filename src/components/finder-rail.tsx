@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/solid";
 
 import { buttonClass, dockedRailClass } from "@/components/ui";
@@ -6,7 +7,14 @@ import { useI18n } from "@/hooks/use-i18n";
 // The editor's closed-state rail. It occupies the exact box the finder docks
 // into, so opening the finder replaces the invitation instead of moving the
 // editor. Below xl the finder is in flow and this rail does not exist.
-export default function FinderRail({ onOpen }: { onOpen: () => void }) {
+export default function FinderRail({
+  onOpen,
+  buttonRef,
+}: {
+  onOpen: () => void;
+  // the page tracks the rail as the focus-return target when this CTA opens it
+  buttonRef: RefObject<HTMLButtonElement | null>;
+}) {
   const { t } = useI18n();
 
   return (
@@ -25,7 +33,7 @@ export default function FinderRail({ onOpen }: { onOpen: () => void }) {
         {t("findWords")}
       </h2>
       <p className="mt-1 max-w-[18rem] text-sm leading-6 text-gray-600">{t("finder.railHint")}</p>
-      <button type="button" onClick={onOpen} className={`mt-4 ${buttonClass()}`}>
+      <button ref={buttonRef} type="button" onClick={onOpen} className={`mt-4 ${buttonClass()}`}>
         {t("finder.open")}
       </button>
     </aside>
