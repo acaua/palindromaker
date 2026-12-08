@@ -36,8 +36,6 @@ export const de: Table = {
   "finder.hintPaused":
     "Klicke auf ein Wort, um es an der Einfügemarke einzufügen. Das gespiegelte Tippen setzt wieder ein, sobald der Text in beide Richtungen gleich liest.",
   "finder.hintCaret": "Klicke auf ein Wort, um es an der Einfügemarke einzufügen.",
-  "finder.railHint": "Durchsuche das Wörterbuch und füge ein Wort an der Einfügemarke ein.",
-  "finder.open": "Wortsuche öffnen",
   "finder.searchSr": "Wörter suchen",
   "finder.searchAria": "wörter suchen",
   "finder.searchPlaceholder": "Wörter suchen…",

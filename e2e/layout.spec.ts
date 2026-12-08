@@ -7,57 +7,40 @@ const editorCard = (page: Page) => page.locator('div.rounded-xl:has(div[contente
 const panel = (page: Page) => page.locator("#word-finder-panel");
 const finderTrigger = (page: Page) => page.getByRole("button", { name: "Find words" });
 
-// The editor page reserves the 25rem rail at xl: the closed state fills it
-// with the FinderRail invitation, and opening the finder swaps it into the
-// same box without moving the editor or the header.
+// At xl the finder is the editor's permanent 25rem sidebar: no closed state,
+// no placeholder, no footer toggle. The rail is always the finder.
 test.describe("docked finder", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("swaps the closed rail into the finder without moving the editor", async ({ page }) => {
+  test("is the permanent sidebar, aligned with the editor shell", async ({ page }) => {
     await page.goto("/");
-    await expect(panel(page)).toHaveCount(0);
-    await expect(page.locator("#finder-rail")).toBeVisible();
-
-    const before = await editorCard(page).boundingBox();
-    const brandBefore = await page.locator("header nav a").first().boundingBox();
-    const selectBefore = await page.locator("header nav select").first().boundingBox();
-    const railBefore = await page.locator("#finder-rail").boundingBox();
-    expect(before).not.toBeNull();
-    expect(brandBefore).not.toBeNull();
-    expect(selectBefore).not.toBeNull();
-    expect(railBefore).not.toBeNull();
-    expect(before!.width).toBeGreaterThanOrEqual(760);
-    expect(Math.abs(brandBefore!.x - before!.x)).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs(selectBefore!.x + selectBefore!.width - (railBefore!.x + railBefore!.width)),
-    ).toBeLessThanOrEqual(1);
-
-    await page.getByRole("button", { name: "Open word finder" }).click();
     await expect(panel(page)).toBeVisible();
-    await expect(page.locator("#finder-rail")).toHaveCount(0);
-    // a fine pointer lands in the search
-    await expect(page.locator('input[aria-label="search words"]')).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+
+    const card = await editorCard(page).boundingBox();
+    const brand = await page.locator("header nav a").first().boundingBox();
+    const select = await page.locator("header nav select").first().boundingBox();
+    const panelBox = await panel(page).boundingBox();
+    expect(card).not.toBeNull();
+    expect(brand).not.toBeNull();
+    expect(select).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    expect(card!.width).toBeGreaterThanOrEqual(760);
+    expect(Math.abs(brand!.x - card!.x)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(select!.x + select!.width - (panelBox!.x + panelBox!.width)),
+    ).toBeLessThanOrEqual(1);
     expect(await panel(page).evaluate((element) => getComputedStyle(element).position)).toBe(
       "fixed",
     );
+    // the sidebar fills the rail height, not just a compact card
+    expect(panelBox!.height).toBeGreaterThan(700);
 
-    const after = await editorCard(page).boundingBox();
-    const selectAfter = await page.locator("header nav select").first().boundingBox();
-    const panelBox = await panel(page).boundingBox();
-    expect(after).not.toBeNull();
-    expect(selectAfter).not.toBeNull();
-    expect(panelBox).not.toBeNull();
-    expect(Math.abs(after!.x - before!.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs(selectAfter!.x + selectAfter!.width - (panelBox!.x + panelBox!.width)),
-    ).toBeLessThanOrEqual(1);
-
-    await page.getByRole("button", { name: "Close word finder" }).click();
-    await expect(page.locator("#finder-rail")).toBeVisible();
-    // focus returns to the rail CTA that opened it, not the footer trigger
-    await expect(page.getByRole("button", { name: "Open word finder" })).toBeFocused();
-    await expectNoHorizontalOverflow(page);
+    // the footer toggle and the close control are for the in-flow panel only
+    await expect(finderTrigger(page)).not.toBeVisible();
+    await expect(page.getByRole("button", { name: "Close word finder" })).not.toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toBeVisible();
   });
 });
 
@@ -116,8 +99,7 @@ test.describe("in-flow finder", () => {
     expect(card).not.toBeNull();
     expect(card!.width).toBeGreaterThanOrEqual(700);
     await expect(panel(page)).toHaveCount(0);
-    // the rail only exists at xl; below it the finder is an in-flow block
-    await expect(page.locator("#finder-rail")).not.toBeVisible();
+    await expect(finderTrigger(page)).toBeVisible();
 
     await finderTrigger(page).click();
     await expect(panel(page)).toBeVisible();

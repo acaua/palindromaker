@@ -10,6 +10,7 @@ import WordFinderResults from "@/components/word-finder-results";
 import { useAppEnvironment } from "@/components/app-environment-context";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDictionary } from "@/hooks/use-dictionary";
+import { useDockedFinder } from "@/hooks/use-docked-finder";
 import { useI18n } from "@/hooks/use-i18n";
 import { useInView } from "@/hooks/use-in-view";
 import type { Language, SearchMode } from "@/lib/dictionary";
@@ -21,10 +22,6 @@ import type { WordInsertMode } from "@/lib/word-insert";
 import { dictionaryKey } from "@/queries/query-keys";
 
 const SEARCH_DELAY = 150;
-
-// keep in step with the Tailwind `xl` breakpoint and the panel's dock classes
-const DOCKED_QUERY = "(min-width: 80rem)";
-
 // what a click on a result will do, said before the click rather than
 // discovered after it
 const insertHintKeys: Record<WordInsertMode, MessageKey> = {
@@ -41,12 +38,10 @@ const FinderNote = ({ children }: { children: ReactNode }) => (
 
 // The finder panel. Below xl it is an ordinary block in the page flow,
 // rendered below the editor card, so it never covers the editor and the user
-// scrolls down to reach it. From xl up the editor and the 25rem panel fit
-// side by side, so it becomes a floating panel docked beside the editor: the
-// top offset clears the sticky site header (h-14 + gap), which would
-// otherwise swallow the panel's top edge. Docking any earlier squeezed the
-// editor to ~350px on tablets. Whether it is shown at all is the app's
-// finderOpen state — closed here means rendered as nothing.
+// scrolls down to reach it. From xl up it is the editor's permanent 25rem
+// sidebar: the rail is always reserved, so there is no closed state to hide
+// or placeholder to fill. Below xl the app's finderOpen state decides whether
+// it is rendered.
 export default function WordFinder({
   open,
   onClose,
@@ -72,6 +67,7 @@ export default function WordFinder({
   // entirely and waits for an interaction.
   const [interacted, setInteracted] = useState(false);
   const [reducedData] = useState(prefersReducedData);
+  const docked = useDockedFinder();
   const panelRef = useRef<HTMLElement>(null);
   // Opening the panel below the dock breakpoint used to change only
   // aria-expanded: the panel was just off-screen, so a tap looked like it did
@@ -90,15 +86,19 @@ export default function WordFinder({
         ?.querySelector<HTMLInputElement>('input[type="text"]')
         ?.focus({ preventScroll: true });
     }
-    if (window.matchMedia(DOCKED_QUERY).matches) return;
+    if (docked) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     panelRef.current?.scrollIntoView?.({
       block: "start",
       behavior: reduced ? "auto" : "smooth",
     });
-  }, [open]);
-  const inView = useInView(panelRef, { enabled: open });
-  const enabled = open && (interacted || (inView && !reducedData));
+  }, [open, docked]);
+  const shown = open || docked;
+  const inView = useInView(panelRef, { enabled: shown });
+  // Below xl the panel loads when it is opened into view. The always-on
+  // sidebar waits for a real interaction, so visiting the editor does not
+  // download a large dictionary on its own.
+  const enabled = shown && (interacted || (!docked && inView && !reducedData));
   const state = useDictionary(language, enabled);
   const dictionary = state.status === "ready" ? state.dictionary : null;
   // searching every keystroke would scan hundreds of thousands of words
@@ -133,12 +133,8 @@ export default function WordFinder({
   );
 
   const hasQuery = search.trim() !== "";
-  // The dock only fills the viewport once it has rows to show. Before that it
-  // is a compact card — an empty 788px column was the panel's least polished
-  // state.
-  const dockedWithResults = dictionary !== null && hasQuery && results.length > 0;
 
-  if (!open) return null;
+  if (!shown) return null;
 
   // On phones the panel is in the page flow, so nothing reserves its space;
   // the results list caps its own height and scrolls internally instead.
@@ -147,9 +143,7 @@ export default function WordFinder({
       ref={panelRef}
       id="word-finder-panel"
       aria-label={t("finder.aria")}
-      className={`z-20 mt-5 flex scroll-mt-16 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200/60 xl:mt-0 ${dockedRailClass} ${
-        dockedWithResults ? "xl:bottom-12" : "xl:bottom-auto xl:max-h-[calc(100dvh-5rem)]"
-      }`}
+      className={`z-20 mt-5 flex scroll-mt-16 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200/60 xl:bottom-12 xl:mt-0 ${dockedRailClass}`}
     >
       <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-5 py-3.5">
         <span className="font-semibold text-gray-900">{t("findWords")}</span>
@@ -157,7 +151,7 @@ export default function WordFinder({
           type="button"
           aria-label={t("finder.close")}
           onClick={onClose}
-          className={iconButtonClass}
+          className={`${iconButtonClass} xl:hidden`}
         >
           <XMarkIcon aria-hidden="true" className="h-4 w-4" />
         </button>
