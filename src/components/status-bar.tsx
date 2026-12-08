@@ -77,7 +77,7 @@ export default function StatusBar({
           triggerRef={historyTriggerRef}
         />
         <ShareMenu facts={facts} origin={origin} onShared={onShared} />
-        <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden" />
+        <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden xl:hidden" />
         <FindWordsTrigger ref={triggerRef} expanded={finderOpen} onToggle={onToggleFinder} />
       </div>
     </div>
@@ -363,7 +363,9 @@ const FindWordsTrigger = ({
       aria-controls={expanded ? "word-finder-panel" : undefined}
       title={t("findWords")}
       onClick={onToggle}
-      className={buttonClass({ variant: "ghost", size: "sm" })}
+      // at xl the finder is the permanent sidebar; this toggle is only for
+      // the in-flow panel below that breakpoint
+      className={`${buttonClass({ variant: "ghost", size: "sm" })} xl:hidden`}
     >
       <MagnifyingGlassIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
       {t("findWords")}

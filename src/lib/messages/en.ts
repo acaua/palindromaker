@@ -33,8 +33,6 @@ export const en = {
   "finder.hintPaused":
     "Click a word to insert it at the cursor. Mirroring resumes once the text reads the same both ways.",
   "finder.hintCaret": "Click a word to insert it at the cursor.",
-  "finder.railHint": "Search the dictionary and insert a word at the cursor.",
-  "finder.open": "Open word finder",
   "finder.searchSr": "Search words",
   "finder.searchAria": "search words",
   "finder.searchPlaceholder": "Search words…",

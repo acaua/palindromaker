@@ -11,11 +11,16 @@ import { SAMPLE_CONTENT, SAMPLE_CONTENT_PT } from "@/lib/sample";
 const greenStatus = (page: Page) => page.locator('span[role="status"].text-green-700');
 const redStatus = (page: Page) => page.locator('span[role="status"].text-red-700');
 
-// the finder starts closed; the trigger is the one way in
+// At xl the finder is the permanent sidebar; below it the trigger is the way in.
 const finderTrigger = (page: Page) => page.getByRole("button", { name: "Find words" });
 const openFinder = async (page: Page) => {
+  // the document session mounts asynchronously; wait for the editor before
+  // asking whether the sidebar is already there
+  await expect(editor(page)).toBeVisible();
+  const panel = page.locator("#word-finder-panel");
+  if (await panel.isVisible()) return;
   await finderTrigger(page).click();
-  await expect(page.locator("#word-finder-panel")).toBeVisible();
+  await expect(panel).toBeVisible();
 };
 
 // decoration spans live inside the editor; scoping keeps them apart from
@@ -42,7 +47,8 @@ test("loads focused with the default palindrome and a green badge", async ({ pag
 });
 
 test("has no automatically detectable accessibility violations", async ({ page }) => {
-  // the closed-state FinderRail is part of the first editor view
+  // the always-on sidebar is part of the first editor view
+  await expect(editor(page)).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   await openFinder(page);
@@ -166,6 +172,8 @@ test("persists editor content across reloads", async ({ page }) => {
 test("persists the mirror-editing toggle, the panel, and the language across reloads", async ({
   page,
 }) => {
+  // the panel state only exists below xl; at xl the finder is always on
+  await page.setViewportSize({ width: 1024, height: 900 });
   // the status bar switch, not the word "mirror" inside result rows
   const mirrorToggle = page.getByRole("button", { name: "Mirror editing" });
   await mirrorToggle.click();
@@ -198,6 +206,8 @@ test("persists the mirror-editing toggle, the panel, and the language across rel
 test("the panel's ✕ closes it, returns focus to the trigger, and reopening focuses the search", async ({
   page,
 }) => {
+  // at xl the finder is permanent and has no close control
+  await page.setViewportSize({ width: 1024, height: 900 });
   await openFinder(page);
   await page.getByRole("button", { name: "Close word finder" }).click();
 

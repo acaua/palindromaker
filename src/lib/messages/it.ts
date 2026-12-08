@@ -36,8 +36,6 @@ export const it: Table = {
   "finder.hintPaused":
     "Fai clic su una parola per inserirla al cursore. La digitazione speculare riprende quando il testo si legge allo stesso modo in entrambe le direzioni.",
   "finder.hintCaret": "Fai clic su una parola per inserirla al cursore.",
-  "finder.railHint": "Cerca nel dizionario e inserisci una parola al cursore.",
-  "finder.open": "Apri il cercatore di parole",
   "finder.searchSr": "Cerca parole",
   "finder.searchAria": "cerca parole",
   "finder.searchPlaceholder": "Cerca parole…",

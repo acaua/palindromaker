@@ -24,8 +24,10 @@ for (const [name, width, height] of breakpoints) {
   await page.screenshot({
     path: new URL(`../screenshots/app-${name}.png`, import.meta.url).pathname,
   });
-  // the panel with results: open it first (a first visit starts closed)
-  await page.getByRole("button", { name: "Find words" }).click();
+  // the panel with results. At xl it is already the permanent sidebar; below
+  // xl open it first (a first visit starts closed).
+  const finderTrigger = page.getByRole("button", { name: "Find words" });
+  if (await finderTrigger.isVisible()) await finderTrigger.click();
   await page.waitForSelector("#word-finder-panel");
   await page.locator("#word-finder-panel input").fill("abac");
   await page.waitForSelector('#word-finder-panel [role="listitem"]');
@@ -34,12 +36,15 @@ for (const [name, width, height] of breakpoints) {
   await page.screenshot({
     path: new URL(`../screenshots/app-${name}-finder.png`, import.meta.url).pathname,
   });
-  // the closed state: no panel, the column re-centers full width
-  await page.getByRole("button", { name: "Close word finder" }).click();
-  await page.waitForTimeout(300);
-  await page.screenshot({
-    path: new URL(`../screenshots/app-${name}-closed.png`, import.meta.url).pathname,
-  });
+  // below xl, the closed state: no panel, the column re-centers full width
+  const close = page.getByRole("button", { name: "Close word finder" });
+  if (await close.isVisible()) {
+    await close.click();
+    await page.waitForTimeout(300);
+    await page.screenshot({
+      path: new URL(`../screenshots/app-${name}-closed.png`, import.meta.url).pathname,
+    });
+  }
   await context.close();
 }
 await browser.close();
