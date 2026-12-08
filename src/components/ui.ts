@@ -59,6 +59,12 @@ export const fieldClassXs = `${fieldBase} text-xs`;
 export const selectClass =
   "min-h-10 cursor-pointer rounded-lg border border-gray-200 bg-white px-2 text-sm text-gray-700 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500 max-md:min-h-11";
 
+// The editor's 25rem rail at xl. It is anchored inside the 77rem editor shell
+// (the 48rem column + 1.5rem gap + 25rem rail + the page's 1.25rem gutters), so
+// the finder and its closed-state placeholder share the same box.
+export const dockedRailClass =
+  "xl:fixed xl:top-16 xl:right-[calc(50%_-_38.5rem_+_1.25rem)] xl:w-[25rem]";
+
 // the small uppercase label above a group (finder results, daily pick, stats)
 export const eyebrowClass = "text-xs font-semibold tracking-wide uppercase";
 

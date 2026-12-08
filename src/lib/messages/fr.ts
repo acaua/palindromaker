@@ -36,6 +36,8 @@ export const fr: Table = {
   "finder.hintPaused":
     "Cliquez sur un mot pour l’insérer au curseur. L’écriture en miroir reprend dès que le texte se lit de la même façon dans les deux sens.",
   "finder.hintCaret": "Cliquez sur un mot pour l’insérer au curseur.",
+  "finder.railHint": "Cherchez dans le dictionnaire et insérez un mot au curseur.",
+  "finder.open": "Ouvrir le chercheur de mots",
   "finder.searchSr": "Chercher des mots",
   "finder.searchAria": "chercher des mots",
   "finder.searchPlaceholder": "Chercher des mots…",

@@ -42,6 +42,9 @@ test("loads focused with the default palindrome and a green badge", async ({ pag
 });
 
 test("has no automatically detectable accessibility violations", async ({ page }) => {
+  // the closed-state FinderRail is part of the first editor view
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
   await openFinder(page);
   await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
   await page.locator('input[aria-label="search words"]').fill("abac");

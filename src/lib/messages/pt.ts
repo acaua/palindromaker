@@ -36,6 +36,8 @@ export const pt: Table = {
   "finder.hintPaused":
     "Clique numa palavra para inseri-la no cursor. A digitação espelhada volta quando o texto for igual nos dois sentidos.",
   "finder.hintCaret": "Clique numa palavra para inseri-la no cursor.",
+  "finder.railHint": "Pesquise no dicionário e insira uma palavra no cursor.",
+  "finder.open": "Abrir o buscador de palavras",
   "finder.searchSr": "Buscar palavras",
   "finder.searchAria": "buscar palavras",
   "finder.searchPlaceholder": "Buscar palavras…",

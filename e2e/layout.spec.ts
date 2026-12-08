@@ -7,25 +7,52 @@ const editorCard = (page: Page) => page.locator('div.rounded-xl:has(div[contente
 const panel = (page: Page) => page.locator("#word-finder-panel");
 const finderTrigger = (page: Page) => page.getByRole("button", { name: "Find words" });
 
-// The finder docks only when the editor (48rem) and the panel (25rem) both
-// fit. Before this, the md breakpoint reserved the panel's width and squeezed
-// the editor to ~350px on tablets.
+// The editor page reserves the 25rem rail at xl: the closed state fills it
+// with the FinderRail invitation, and opening the finder swaps it into the
+// same box without moving the editor or the header.
 test.describe("docked finder", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("keeps the editor at its full width beside a fixed panel", async ({ page }) => {
+  test("swaps the closed rail into the finder without moving the editor", async ({ page }) => {
     await page.goto("/");
-    // a first visit lands in the editor, not beside an empty dock
     await expect(panel(page)).toHaveCount(0);
-    await finderTrigger(page).click();
-    await expect(panel(page)).toBeVisible();
+    await expect(page.locator("#finder-rail")).toBeVisible();
 
+    const before = await editorCard(page).boundingBox();
+    const brandBefore = await page.locator("header nav a").first().boundingBox();
+    const selectBefore = await page.locator("header nav select").first().boundingBox();
+    const railBefore = await page.locator("#finder-rail").boundingBox();
+    expect(before).not.toBeNull();
+    expect(brandBefore).not.toBeNull();
+    expect(selectBefore).not.toBeNull();
+    expect(railBefore).not.toBeNull();
+    expect(before!.width).toBeGreaterThanOrEqual(760);
+    expect(Math.abs(brandBefore!.x - before!.x)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(selectBefore!.x + selectBefore!.width - (railBefore!.x + railBefore!.width)),
+    ).toBeLessThanOrEqual(1);
+
+    await page.getByRole("button", { name: "Open word finder" }).click();
+    await expect(panel(page)).toBeVisible();
+    await expect(page.locator("#finder-rail")).toHaveCount(0);
     expect(await panel(page).evaluate((element) => getComputedStyle(element).position)).toBe(
       "fixed",
     );
-    const card = await editorCard(page).boundingBox();
-    expect(card).not.toBeNull();
-    expect(card!.width).toBeGreaterThanOrEqual(760);
+
+    const after = await editorCard(page).boundingBox();
+    const selectAfter = await page.locator("header nav select").first().boundingBox();
+    const panelBox = await panel(page).boundingBox();
+    expect(after).not.toBeNull();
+    expect(selectAfter).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    expect(Math.abs(after!.x - before!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(selectAfter!.x + selectAfter!.width - (panelBox!.x + panelBox!.width)),
+    ).toBeLessThanOrEqual(1);
+
+    await page.getByRole("button", { name: "Close word finder" }).click();
+    await expect(page.locator("#finder-rail")).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 });
@@ -68,6 +95,8 @@ test.describe("in-flow finder", () => {
     expect(card).not.toBeNull();
     expect(card!.width).toBeGreaterThanOrEqual(700);
     await expect(panel(page)).toHaveCount(0);
+    // the rail only exists at xl; below it the finder is an in-flow block
+    await expect(page.locator("#finder-rail")).not.toBeVisible();
 
     await finderTrigger(page).click();
     await expect(panel(page)).toBeVisible();

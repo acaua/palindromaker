@@ -36,6 +36,8 @@ export const es: Table = {
   "finder.hintPaused":
     "Haz clic en una palabra para insertarla en el cursor. La escritura en espejo se reanuda cuando el texto se lee igual en ambos sentidos.",
   "finder.hintCaret": "Haz clic en una palabra para insertarla en el cursor.",
+  "finder.railHint": "Busca en el diccionario e inserta una palabra en el cursor.",
+  "finder.open": "Abrir el buscador de palabras",
   "finder.searchSr": "Buscar palabras",
   "finder.searchAria": "buscar palabras",
   "finder.searchPlaceholder": "Buscar palabras…",
