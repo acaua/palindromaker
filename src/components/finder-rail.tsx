@@ -21,19 +21,21 @@ export default function FinderRail({
     <aside
       id="finder-rail"
       aria-labelledby="finder-rail-title"
-      className={`hidden min-h-[22rem] flex-col items-center justify-center rounded-2xl bg-white p-6 text-center shadow-2xl ring-1 ring-gray-200/60 xl:flex ${dockedRailClass}`}
+      className={`hidden flex-col border-l border-gray-200/70 pl-6 pr-2 pt-2 xl:bottom-12 xl:flex ${dockedRailClass}`}
     >
-      <span
-        aria-hidden="true"
-        className="flex h-11 w-11 items-center justify-center rounded-full bg-violet-50 text-violet-700"
+      <div className="flex items-center gap-2 text-violet-700">
+        <MagnifyingGlassIcon aria-hidden="true" className="h-4 w-4" />
+        <h2 id="finder-rail-title" className="text-sm font-semibold">
+          {t("findWords")}
+        </h2>
+      </div>
+      <p className="mt-2 max-w-[18rem] text-sm leading-6 text-gray-600">{t("finder.railHint")}</p>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={onOpen}
+        className={`mt-3 self-start ${buttonClass({ variant: "secondary", size: "sm" })}`}
       >
-        <MagnifyingGlassIcon className="h-5 w-5" />
-      </span>
-      <h2 id="finder-rail-title" className="mt-3 font-semibold text-gray-900">
-        {t("findWords")}
-      </h2>
-      <p className="mt-1 max-w-[18rem] text-sm leading-6 text-gray-600">{t("finder.railHint")}</p>
-      <button ref={buttonRef} type="button" onClick={onOpen} className={`mt-4 ${buttonClass()}`}>
         {t("finder.open")}
       </button>
     </aside>

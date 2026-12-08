@@ -201,7 +201,7 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
 
   return (
     <main className="flex flex-1 flex-col bg-paper px-5 py-5">
-      <div className="mx-auto w-full max-w-3xl xl:my-auto xl:max-w-[77rem] xl:px-5">
+      <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
         <div className="w-full xl:max-w-3xl">
           <h1 tabIndex={-1} className="sr-only outline-none">
             Palindromaker
