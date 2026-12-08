@@ -54,7 +54,7 @@ const startPractice = async (page: Page) => {
   return chosen;
 };
 
-test("the daily page shows today's prompt and a zero streak", async ({ page }) => {
+test("the daily page shows today's prompt without a zero streak badge", async ({ page }) => {
   await page.goto("/daily");
 
   await expect(page).toHaveTitle("Daily challenge · Palindromaker");
@@ -62,7 +62,8 @@ test("the daily page shows today's prompt and a zero streak", async ({ page }) =
   await expect(page.getByRole("link", { name: "Daily", exact: true })).toBeVisible();
   await expect(page.getByText("Today’s challenge")).toBeVisible();
   await expect(page.getByText(challengeForDay("en", FIXED).title)).toBeVisible();
-  await expect(page.getByText("Streak: 0")).toBeVisible();
+  // a fresh streak is an invitation, not a discouraging "Streak: 0" pill
+  await expect(page.getByText("Streak: 0")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Challenge language" })).toHaveValue("en");
   await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
 });

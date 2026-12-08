@@ -14,6 +14,13 @@ import CopyButton from "@/components/copy-button";
 import ImportDialog from "@/components/import-dialog";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
+import {
+  buttonClass,
+  cardClass,
+  fieldClass,
+  segmentedItemClass,
+  segmentedTrackClass,
+} from "@/components/ui";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useStorageEstimate } from "@/hooks/use-storage-estimate";
 import { useDocuments } from "@/hooks/use-documents";
@@ -44,8 +51,7 @@ type Filter = "saved" | "drafts" | "palindromes";
 
 const PAGE_SIZE = 50;
 
-const ACTION =
-  "inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11";
+const ACTION = buttonClass({ variant: "link", size: "sm" });
 
 // The library: the saved collection by default, the drafts beside it, and the
 // finished palindromes across both. The backup controls live here because
@@ -131,6 +137,7 @@ export default function SavedPage() {
   const draftsCount = view.index.documents.filter((meta) => !meta.starred).length;
   const copyTooLarge = estimateBackupChars(view.index.documents) > MAX_COPY_BACKUP_CHARS;
   const visibleDocuments = documentsList.slice(0, visible);
+  const libraryEmpty = view.index.documents.length === 0;
 
   const fullOfSaved =
     view.index.documents.length >= MAX_DOCUMENTS &&
@@ -282,18 +289,17 @@ export default function SavedPage() {
     if (id) void navigate({ to: "/d/$id", params: { id } });
   };
 
-  const emptyMessage =
-    view.index.documents.length === 0
-      ? t("saved.empty")
-      : searching
-        ? t("saved.searching")
-        : needle !== ""
-          ? t("saved.emptySearch")
-          : filter === "palindromes"
-            ? t("saved.emptyPalindromes")
-            : filter === "saved"
-              ? t("saved.emptySavedWithDrafts")
-              : t("saved.emptyDrafts");
+  // the zero-document case has its own compact panel, so this only covers a
+  // filter or search with no matches
+  const emptyMessage = searching
+    ? t("saved.searching")
+    : needle !== ""
+      ? t("saved.emptySearch")
+      : filter === "palindromes"
+        ? t("saved.emptyPalindromes")
+        : filter === "saved"
+          ? t("saved.emptySavedWithDrafts")
+          : t("saved.emptyDrafts");
 
   return (
     <ReaderMain>
@@ -305,14 +311,12 @@ export default function SavedPage() {
               {t("saved.hint")}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void newDocument()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700 max-md:min-h-11"
-          >
-            <PlusIcon aria-hidden="true" className="h-4 w-4" />
-            {t("saved.new")}
-          </button>
+          {!libraryEmpty && (
+            <button type="button" onClick={() => void newDocument()} className={buttonClass()}>
+              <PlusIcon aria-hidden="true" className="h-4 w-4" />
+              {t("saved.new")}
+            </button>
+          )}
         </div>
 
         {!storage ? (
@@ -359,7 +363,7 @@ export default function SavedPage() {
                 <button
                   type="button"
                   onClick={() => setConfirmReset(true)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 max-md:min-h-11"
+                  className={buttonClass({ variant: "danger" })}
                 >
                   {t("saved.reset")}
                 </button>
@@ -368,46 +372,20 @@ export default function SavedPage() {
           </section>
         ) : (
           <>
-            <section className="mt-5 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm text-gray-700">{backupLine}</p>
-                  <p className="mt-0.5 text-xs text-gray-500">{t("saved.backupHint")}</p>
-                  {storageEstimate && (
-                    <p className="mt-0.5 text-xs text-gray-500">
-                      {interpolate(
-                        t(
-                          storageEstimate.quota > 0
-                            ? "saved.storageUsage"
-                            : "saved.storageUsageNoQuota",
-                        ),
-                        {
-                          used: formatBytes(storageEstimate.usage, UI_LANGUAGE_LOCALES[lang]),
-                          quota: formatBytes(storageEstimate.quota, UI_LANGUAGE_LOCALES[lang]),
-                        },
-                      )}
-                    </p>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
+            {libraryEmpty ? (
+              <section className={`mt-5 p-5 ${cardClass}`}>
+                <p role="status" className="max-w-2xl text-sm leading-6 text-gray-600">
+                  {t("saved.empty")}
+                </p>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => void backUp()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700 max-md:min-h-11"
+                    onClick={() => void newDocument()}
+                    className={buttonClass()}
                   >
-                    <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4" />
-                    {t("saved.backup")}
+                    <PlusIcon aria-hidden="true" className="h-4 w-4" />
+                    {t("saved.new")}
                   </button>
-                  <CopyButton
-                    label={t("saved.copyBackup")}
-                    title={copyTooLarge ? t("saved.copyTooLarge") : t("saved.copyBackup")}
-                    copiedLabel={t("share.copied")}
-                    getText={copyBackup}
-                    onCopied={markBackedUp}
-                    disabled={copyTooLarge}
-                    icon={<ArrowUpTrayIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
-                    className="max-md:min-h-11"
-                  />
                   <button
                     ref={importRef}
                     type="button"
@@ -415,211 +393,261 @@ export default function SavedPage() {
                       setImportOpen(true);
                       setReport(null);
                     }}
-                    className={ACTION}
+                    className={buttonClass({ variant: "secondary" })}
                   >
                     {t("saved.import")}
                   </button>
                 </div>
-              </div>
-              {unreadable > 0 && (
-                <p role="alert" className="mt-2 text-sm text-amber-800">
-                  {interpolate(
-                    t(
-                      unreadable === 1 ? "saved.unreadableBackupOne" : "saved.unreadableBackupMany",
-                    ),
-                    { count: formatCount(lang, unreadable) },
-                  )}
-                </p>
-              )}
-              {backupTooLarge && (
-                <p role="alert" className="mt-2 text-sm text-amber-800">
-                  {t("saved.backupTooLarge")}
-                </p>
-              )}
-              {report && (
-                <p role="status" className="mt-2 text-sm text-green-800">
-                  {report}
-                </p>
-              )}
-              {fullOfSaved && (
-                <p role="status" className="mt-2 text-sm text-amber-800">
-                  {t("saved.fullNotice")}
-                </p>
-              )}
-            </section>
-
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-              <div
-                role="group"
-                aria-label={t("saved.title")}
-                className="inline-flex rounded-lg bg-white p-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
-              >
-                {(["saved", "drafts", "palindromes"] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={filter === option}
-                    onClick={() => {
-                      setFilter(option);
-                      setVisible(PAGE_SIZE);
-                    }}
-                    className={`cursor-pointer rounded-md px-3 py-2 text-sm font-medium max-md:min-h-11 ${
-                      filter === option
-                        ? "bg-violet-600 text-white"
-                        : "text-gray-700 hover:bg-gray-100"
-                    }`}
-                  >
-                    {option === "saved"
-                      ? t("saved.filterSaved")
-                      : option === "drafts"
-                        ? t("saved.filterDrafts")
-                        : t("saved.filterPalindromes")}
-                  </button>
-                ))}
-              </div>
-              <p role="status" className="text-sm text-gray-600">
-                {count}
-              </p>
-            </div>
-
-            <label className="mt-3 block">
-              <span className="sr-only">{t("saved.search")}</span>
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setVisible(PAGE_SIZE);
-                }}
-                placeholder={t("saved.search")}
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm max-md:min-h-11"
-              />
-            </label>
-            {searching && documentsList.length > 0 && (
-              <p role="status" className="mt-1 text-xs text-gray-500">
-                {t("saved.searching")}
-              </p>
-            )}
-
-            {unstarred && (
-              <p
-                role="status"
-                className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
-              >
-                {t("saved.movedToDrafts")}
-                <button
-                  ref={unstarRef}
-                  type="button"
-                  onClick={() => void undoUnstar()}
-                  className={ACTION}
-                >
-                  {t("saved.undo")}
-                </button>
-              </p>
-            )}
-
-            {documentsList.length === 0 ? (
-              <div className="mt-6">
-                <p role="status" className="text-sm text-gray-500">
-                  {emptyMessage}
-                </p>
-                {filter === "saved" && draftsCount > 0 && needle === "" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilter("drafts");
-                      setVisible(PAGE_SIZE);
-                    }}
-                    className={`mt-2 ${ACTION}`}
-                  >
-                    {t("saved.viewDrafts")}
-                  </button>
-                )}
-              </div>
+              </section>
             ) : (
-              <ul className="mt-3 list-none space-y-2 p-0">
-                {visibleDocuments.map((meta) => (
-                  <li
-                    key={meta.id}
-                    className="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <Link
-                          to="/d/$id"
-                          params={{ id: meta.id }}
-                          className="line-clamp-2 break-words text-sm font-semibold text-gray-900 hover:text-violet-700"
-                        >
-                          {titleOf(meta)}
-                        </Link>
-                        {meta.title !== null && meta.preview !== "" && (
-                          <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-xs text-gray-600">
-                            {meta.preview}
-                          </p>
-                        )}
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                          <span>{formatRelativeTime(meta.updatedAt, lang)}</span>
-                          {meta.isPalindrome && (
-                            <span className="rounded-full bg-green-100 px-2 py-0.5 font-medium text-green-800">
-                              {t("saved.palindromeBadge")}
-                            </span>
+              <>
+                <section className={`mt-5 p-4 ${cardClass}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm text-gray-700">{backupLine}</p>
+                      <p className="mt-0.5 text-xs text-gray-500">{t("saved.backupHint")}</p>
+                      {storageEstimate && (
+                        <p className="mt-0.5 text-xs text-gray-500">
+                          {interpolate(
+                            t(
+                              storageEstimate.quota > 0
+                                ? "saved.storageUsage"
+                                : "saved.storageUsageNoQuota",
+                            ),
+                            {
+                              used: formatBytes(storageEstimate.usage, UI_LANGUAGE_LOCALES[lang]),
+                              quota: formatBytes(storageEstimate.quota, UI_LANGUAGE_LOCALES[lang]),
+                            },
                           )}
-                          <span>
-                            {meta.versionCount === 1
-                              ? interpolate(t("saved.versionsOne"), {
-                                  count: formatCount(lang, meta.versionCount),
-                                })
-                              : interpolate(t("saved.versionsMany"), {
-                                  count: formatCount(lang, meta.versionCount),
-                                })}
-                          </span>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        aria-pressed={meta.starred}
-                        aria-label={meta.starred ? t("saved.unstar") : t("saved.star")}
-                        title={meta.starred ? t("saved.unstar") : t("saved.star")}
-                        onClick={() => void toggleStar(meta)}
-                        className="rounded-lg p-1.5 text-amber-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
-                      >
-                        {meta.starred ? (
-                          <StarIcon aria-hidden="true" className="h-5 w-5" />
-                        ) : (
-                          <StarIconOutline aria-hidden="true" className="h-5 w-5" />
-                        )}
-                      </button>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-1">
-                      {meta.letterCount > 0 && (
-                        <button type="button" onClick={() => read(meta)} className={ACTION}>
-                          {t("saved.read")}
-                        </button>
+                        </p>
                       )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" onClick={() => void backUp()} className={buttonClass()}>
+                        <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4" />
+                        {t("saved.backup")}
+                      </button>
+                      <CopyButton
+                        label={t("saved.copyBackup")}
+                        title={copyTooLarge ? t("saved.copyTooLarge") : t("saved.copyBackup")}
+                        copiedLabel={t("share.copied")}
+                        getText={copyBackup}
+                        onCopied={markBackedUp}
+                        disabled={copyTooLarge}
+                        icon={
+                          <ArrowUpTrayIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
+                        }
+                        className="max-md:min-h-11"
+                      />
                       <button
+                        ref={importRef}
                         type="button"
-                        onClick={() => void remove(meta.id)}
-                        className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 max-md:min-h-11"
+                        onClick={() => {
+                          setImportOpen(true);
+                          setReport(null);
+                        }}
+                        className={ACTION}
                       >
-                        <TrashIcon aria-hidden="true" className="h-4 w-4" />
-                        {t("saved.delete")}
+                        {t("saved.import")}
                       </button>
                     </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  </div>
+                  {unreadable > 0 && (
+                    <p role="alert" className="mt-2 text-sm text-amber-800">
+                      {interpolate(
+                        t(
+                          unreadable === 1
+                            ? "saved.unreadableBackupOne"
+                            : "saved.unreadableBackupMany",
+                        ),
+                        { count: formatCount(lang, unreadable) },
+                      )}
+                    </p>
+                  )}
+                  {backupTooLarge && (
+                    <p role="alert" className="mt-2 text-sm text-amber-800">
+                      {t("saved.backupTooLarge")}
+                    </p>
+                  )}
+                  {report && (
+                    <p role="status" className="mt-2 text-sm text-green-800">
+                      {report}
+                    </p>
+                  )}
+                  {fullOfSaved && (
+                    <p role="status" className="mt-2 text-sm text-amber-800">
+                      {t("saved.fullNotice")}
+                    </p>
+                  )}
+                </section>
 
-            {documentsList.length > visible && (
-              <p className="mt-3">
-                <button
-                  type="button"
-                  onClick={() => setVisible((value) => value + PAGE_SIZE)}
-                  className={ACTION}
-                >
-                  {t("saved.showMore")}
-                </button>
-              </p>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                  <div
+                    role="group"
+                    aria-label={t("saved.filterAria")}
+                    className={segmentedTrackClass}
+                  >
+                    {(["saved", "drafts", "palindromes"] as const).map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={filter === option}
+                        onClick={() => {
+                          setFilter(option);
+                          setVisible(PAGE_SIZE);
+                        }}
+                        className={segmentedItemClass(filter === option)}
+                      >
+                        {option === "saved"
+                          ? t("saved.filterSaved")
+                          : option === "drafts"
+                            ? t("saved.filterDrafts")
+                            : t("saved.filterPalindromes")}
+                      </button>
+                    ))}
+                  </div>
+                  <p role="status" className="text-sm text-gray-600">
+                    {count}
+                  </p>
+                </div>
+
+                <label className="mt-3 block">
+                  <span className="sr-only">{t("saved.search")}</span>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => {
+                      setQuery(event.target.value);
+                      setVisible(PAGE_SIZE);
+                    }}
+                    placeholder={t("saved.search")}
+                    className={`${fieldClass} w-full`}
+                  />
+                </label>
+                {searching && documentsList.length > 0 && (
+                  <p role="status" className="mt-1 text-xs text-gray-500">
+                    {t("saved.searching")}
+                  </p>
+                )}
+
+                {unstarred && (
+                  <p
+                    role="status"
+                    className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
+                  >
+                    {t("saved.movedToDrafts")}
+                    <button
+                      ref={unstarRef}
+                      type="button"
+                      onClick={() => void undoUnstar()}
+                      className={ACTION}
+                    >
+                      {t("saved.undo")}
+                    </button>
+                  </p>
+                )}
+
+                {documentsList.length === 0 ? (
+                  <div className="mt-6">
+                    <p role="status" className="text-sm text-gray-500">
+                      {emptyMessage}
+                    </p>
+                    {filter === "saved" && draftsCount > 0 && needle === "" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilter("drafts");
+                          setVisible(PAGE_SIZE);
+                        }}
+                        className={`mt-2 ${ACTION}`}
+                      >
+                        {t("saved.viewDrafts")}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <ul className="mt-3 list-none space-y-2 p-0">
+                    {visibleDocuments.map((meta) => (
+                      <li key={meta.id} className={`p-4 ${cardClass}`}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <Link
+                              to="/d/$id"
+                              params={{ id: meta.id }}
+                              className="line-clamp-2 break-words text-sm font-semibold text-gray-900 hover:text-violet-700"
+                            >
+                              {titleOf(meta)}
+                            </Link>
+                            {meta.title !== null && meta.preview !== "" && (
+                              <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-xs text-gray-600">
+                                {meta.preview}
+                              </p>
+                            )}
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                              <span>{formatRelativeTime(meta.updatedAt, lang)}</span>
+                              {meta.isPalindrome && (
+                                <span className="rounded-full bg-green-100 px-2 py-0.5 font-medium text-green-800">
+                                  {t("saved.palindromeBadge")}
+                                </span>
+                              )}
+                              <span>
+                                {meta.versionCount === 1
+                                  ? interpolate(t("saved.versionsOne"), {
+                                      count: formatCount(lang, meta.versionCount),
+                                    })
+                                  : interpolate(t("saved.versionsMany"), {
+                                      count: formatCount(lang, meta.versionCount),
+                                    })}
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            aria-pressed={meta.starred}
+                            aria-label={meta.starred ? t("saved.unstar") : t("saved.star")}
+                            title={meta.starred ? t("saved.unstar") : t("saved.star")}
+                            onClick={() => void toggleStar(meta)}
+                            className="rounded-lg p-1.5 text-amber-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
+                          >
+                            {meta.starred ? (
+                              <StarIcon aria-hidden="true" className="h-5 w-5" />
+                            ) : (
+                              <StarIconOutline aria-hidden="true" className="h-5 w-5" />
+                            )}
+                          </button>
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-1">
+                          {meta.letterCount > 0 && (
+                            <button type="button" onClick={() => read(meta)} className={ACTION}>
+                              {t("saved.read")}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void remove(meta.id)}
+                            className={`ml-auto ${buttonClass({ variant: "danger", size: "sm" })}`}
+                          >
+                            <TrashIcon aria-hidden="true" className="h-4 w-4" />
+                            {t("saved.delete")}
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {documentsList.length > visible && (
+                  <p className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => setVisible((value) => value + PAGE_SIZE)}
+                      className={ACTION}
+                    >
+                      {t("saved.showMore")}
+                    </button>
+                  </p>
+                )}
+              </>
             )}
 
             {removed.length > 0 && (

@@ -1,12 +1,32 @@
 @import "tailwindcss";
 
+/* The one palette of structural values. The paper surface and the card
+   shadows used to be spelled out by hand in every page; naming them here keeps
+   a new card from inventing a slightly different white-on-paper. */
+@theme {
+  --color-paper: #faf8f5;
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.06);
+  --shadow-card-soft: 0 1px 3px rgb(0 0 0 / 0.06), 0 10px 30px -20px rgb(0 0 0 / 0.18);
+  --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.06), 0 20px 50px -20px rgb(0 0 0 / 0.18);
+}
+
 @layer base {
   /* Primary buttons carry white text, so the browser's default focus ring
      inherits `currentColor` and vanishes against the light page. Give every
      keyboard-focusable control a visible ring; controls that opt into their
      own focus styles (the inputs' `outline-none` + ring utilities) still
-     win, because utilities outrank base. */
-  :where(a, button, [role="button"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+     win, because utilities outrank base. Fields get the same base ring so a
+     select or a search box cannot fall back to the browser's blue outline. */
+  :where(
+    a,
+    button,
+    [role="button"],
+    summary,
+    [tabindex]:not([tabindex="-1"]),
+    input,
+    select,
+    textarea
+  ):focus-visible {
     outline: 2px solid #6d28d9;
     outline-offset: 2px;
   }

@@ -8,7 +8,7 @@ import { NAV_ENTRIES } from "@/lib/navigation";
 import type { NavEntry } from "@/lib/navigation";
 
 const desktopLinkClass = (active: boolean) =>
-  `text-sm ${active ? "font-semibold text-violet-700" : "font-medium text-gray-600 transition hover:text-gray-900"}`;
+  `whitespace-nowrap text-sm ${active ? "font-semibold text-violet-700" : "font-medium text-gray-600 transition hover:text-gray-900"}`;
 
 const panelLinkClass = (active: boolean) =>
   `rounded-lg px-3 py-2.5 text-sm max-md:min-h-11 ${active ? "bg-violet-50 font-semibold text-violet-700" : "font-medium text-gray-700 transition hover:bg-gray-50"}`;
@@ -66,7 +66,7 @@ const MobileMenu = ({ pathname }: { pathname: string }) => {
 
   return (
     <nav aria-label={t("nav.aria")} className="md:hidden">
-      <div className="flex h-14 w-full items-center gap-3 px-4">
+      <div className="flex h-14 w-full items-center gap-3 px-5">
         <BrandLink compact />
         <button
           type="button"
@@ -89,7 +89,7 @@ const MobileMenu = ({ pathname }: { pathname: string }) => {
         id={panelId}
         ref={panelRef}
         hidden={!open}
-        className="border-b border-gray-200 bg-white px-4 pb-4 pt-2 shadow-lg"
+        className="border-b border-gray-200 bg-white px-5 pb-4 pt-2 shadow-lg"
       >
         <div className="flex flex-col">
           {NAV_ENTRIES.map((entry) => (
@@ -123,12 +123,14 @@ export default function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/90 shadow-sm backdrop-blur">
+      {/* 50.5rem = the 48rem content column + the page's 2x1.25rem gutters:
+          the brand and the language select line up with the h1 and card. */}
       <nav
         aria-label={t("nav.aria")}
-        className="mx-auto hidden h-14 w-full max-w-5xl items-center gap-6 px-5 md:flex"
+        className="mx-auto hidden h-14 w-full max-w-[50.5rem] items-center gap-4 px-5 md:flex"
       >
         <BrandLink />
-        <div className="ml-auto flex items-center gap-5">
+        <div className="ml-auto flex items-center gap-4">
           {NAV_ENTRIES.map((entry) => (
             <NavLink
               key={entry.path}

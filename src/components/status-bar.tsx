@@ -1,19 +1,19 @@
 import { lazy, Suspense, useLayoutEffect, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import {
-  CheckCircleIcon,
   ChevronDownIcon,
   ClipboardDocumentIcon,
   LinkIcon,
   MagnifyingGlassIcon,
   PhotoIcon,
   StarIcon,
-  XCircleIcon,
 } from "@heroicons/react/24/solid";
 import { ClockIcon } from "@heroicons/react/24/outline";
 import { StarIcon as StarIconOutline } from "@heroicons/react/24/outline";
 
 import { CopyStatus } from "@/components/copy-button";
+import PalindromeStatus from "@/components/palindrome-status";
+import { buttonClass, iconButtonClass } from "@/components/ui";
 import { planBlueskyShare } from "@/lib/bluesky-share";
 import type { EditorFacts } from "@/lib/editor-facts";
 import { buildShareUrl } from "@/lib/share-link";
@@ -66,7 +66,7 @@ export default function StatusBar({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2.5 md:justify-between md:px-5">
-      <StatusState hasLetters={facts.hasLetters} isPalindrome={facts.isPalindrome} />
+      <PalindromeStatus hasLetters={facts.hasLetters} isPalindrome={facts.isPalindrome} />
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <MirrorSwitch enabled={facts.mirrorEnabled} onToggle={onToggleMirror} />
         <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden" />
@@ -195,11 +195,7 @@ const ShareMenu = ({
         disabled={!shareable}
         title={triggerTitle}
         onClick={toggle}
-        className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium max-md:min-h-11 ${
-          shareable
-            ? "cursor-pointer text-gray-700 hover:bg-gray-100"
-            : "cursor-not-allowed text-gray-400"
-        }`}
+        className={buttonClass({ variant: "ghost", size: "sm" })}
       >
         <LinkIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
         {copied ? t("share.copied") : t("share.label")}
@@ -307,11 +303,7 @@ const SaveButton = ({
         aria-pressed={isSaved}
         title={isSaved ? t("save.removeTitle") : t("save.title")}
         onClick={onSave}
-        className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium max-md:min-h-11 ${
-          disabled
-            ? "cursor-not-allowed text-gray-400"
-            : "cursor-pointer text-gray-700 hover:bg-gray-100"
-        }`}
+        className={buttonClass({ variant: "ghost", size: "sm" })}
       >
         {isSaved ? (
           <StarIcon aria-hidden="true" className="h-4 w-4 text-amber-500" />
@@ -343,7 +335,7 @@ const HistoryButton = ({
       aria-controls={open ? "history-panel" : undefined}
       title={t("history.open")}
       onClick={onToggle}
-      className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
+      className={iconButtonClass}
     >
       <ClockIcon aria-hidden="true" className="h-4 w-4" />
       <span className="sr-only">{t("history.open")}</span>
@@ -371,7 +363,7 @@ const FindWordsTrigger = ({
       aria-controls={expanded ? "word-finder-panel" : undefined}
       title={t("findWords")}
       onClick={onToggle}
-      className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 max-md:min-h-11"
+      className={buttonClass({ variant: "ghost", size: "sm" })}
     >
       <MagnifyingGlassIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
       {t("findWords")}
@@ -404,39 +396,5 @@ const MirrorSwitch = ({ enabled, onToggle }: { enabled: boolean; onToggle: () =>
       </span>
       <span className="text-sm font-medium text-gray-700">{t("mirror.editing")}</span>
     </button>
-  );
-};
-
-const StatusState = ({
-  hasLetters,
-  isPalindrome,
-}: {
-  hasLetters: boolean;
-  isPalindrome: boolean;
-}) => {
-  const { t } = useI18n();
-  const label = !hasLetters
-    ? t("status.startTyping")
-    : isPalindrome
-      ? t("status.palindrome")
-      : t("status.notPalindrome");
-
-  return (
-    <span
-      role="status"
-      aria-live="polite"
-      className={`flex items-center gap-2 text-sm font-medium ${
-        !hasLetters ? "text-gray-500" : isPalindrome ? "text-green-700" : "text-red-700"
-      }`}
-    >
-      {!hasLetters ? (
-        <span aria-hidden="true" className="h-4 w-4 rounded-full bg-gray-300" />
-      ) : isPalindrome ? (
-        <CheckCircleIcon aria-hidden="true" className="h-4 w-4" />
-      ) : (
-        <XCircleIcon aria-hidden="true" className="h-4 w-4" />
-      )}
-      {label}
-    </span>
   );
 };

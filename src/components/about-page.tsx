@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 
 import PageHeading from "@/components/page-heading";
+import ReaderMain from "@/components/reader-main";
+import { buttonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { letterClasses } from "@/lib/letter-palette";
 import { analyzeReaderText } from "@/lib/reader-analysis";
@@ -43,15 +45,14 @@ function SamplePalindrome({ lang, caption }: { lang: UiLanguage; caption: string
   );
 }
 
-const linkBase =
-  "inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11";
+const linkBase = buttonClass({ variant: "link", size: "sm" });
 
 // the About page: plain prose in the same column the editor uses, so both
 // routes read as one site
 export default function AboutPage() {
   const { t, lang } = useI18n();
   return (
-    <main className="flex flex-1 flex-col px-5 pb-10 pt-6 md:pt-10">
+    <ReaderMain>
       <div className="mx-auto w-full max-w-3xl">
         <PageHeading>{t("about.title")}</PageHeading>
         <div className="mt-4 space-y-4 text-sm leading-6 text-gray-600 md:mt-5 md:text-base md:leading-7">
@@ -70,6 +71,6 @@ export default function AboutPage() {
           </div>
         </div>
       </div>
-    </main>
+    </ReaderMain>
   );
 }

@@ -100,6 +100,7 @@ export const fr: Table = {
   "reader.stepNext": "Paire suivante",
   "reader.stepCenter": "Centre",
   "reader.pairLabel": "Paire {n} sur {m}",
+  "reader.stepperIdle": "Choisissez une paire",
   "reader.centerPair": "Paire centrale",
   "reader.legendMirror": "paire miroir actuelle",
   "reader.legendAria": "légende du lecteur",
@@ -221,6 +222,7 @@ export const fr: Table = {
   "editor.notFoundTitle": "Document introuvable",
   "editor.notFound": "Ce document n’est pas disponible dans ce navigateur.",
   "saved.title": "Mes palindromes",
+  "saved.filterAria": "Filtrer les documents",
   "saved.hint":
     "Les brouillons sont enregistrés automatiquement dans ce navigateur. Les palindromes enregistrés sont conservés et jamais nettoyés ; sauvegardez tout pour que l’effacement des données du site ne les emporte pas.",
   "saved.new": "Nouveau document",

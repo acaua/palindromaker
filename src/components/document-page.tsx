@@ -6,6 +6,7 @@ import Editor from "@/components/editor";
 import type { FinderHandle } from "@/components/editor";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
+import { buttonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { challengeById, isTodayChallenge } from "@/lib/challenge";
 import type { AttachedChallenge } from "@/lib/challenge";
@@ -38,10 +39,7 @@ const DocumentNotFound = () => {
           {t("editor.notFound")}
         </p>
         <p className="mt-6">
-          <Link
-            to="/"
-            className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700 max-md:inline-flex max-md:min-h-11 max-md:items-center"
-          >
+          <Link to="/" className={buttonClass({ size: "lg" })}>
             {t("reader.back")}
           </Link>
         </p>
@@ -53,7 +51,7 @@ const DocumentNotFound = () => {
 const DocumentLoading = () => {
   const { t } = useI18n();
   return (
-    <main className="flex flex-1 items-center justify-center bg-[#faf8f5] p-6">
+    <main className="flex flex-1 items-center justify-center bg-paper p-6">
       <p role="status" className="text-sm text-gray-500">
         {t("home.opening")}
       </p>
@@ -178,8 +176,8 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
 
   return (
     <main
-      className={`flex flex-1 flex-col bg-[#faf8f5] px-5 py-5 ${
-        finderOpen ? "md:pr-[28.75rem] xl:pr-[31.25rem]" : ""
+      className={`flex flex-1 flex-col bg-paper px-5 py-5 transition-[padding-right] duration-200 ease-out motion-reduce:transition-none ${
+        finderOpen ? "xl:pr-[30rem]" : ""
       }`}
     >
       <div className="m-auto w-full max-w-3xl">
@@ -206,7 +204,7 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
               }
             }}
             placeholder={t("editor.titlePlaceholder")}
-            className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 placeholder:font-normal placeholder:text-gray-400 hover:border-gray-200 focus:border-violet-300 focus:bg-white focus:outline-none md:text-xl max-md:min-h-11"
+            className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-400 hover:border-gray-200 focus:border-violet-400 focus:bg-white focus:ring-2 focus:ring-violet-500 md:text-xl max-md:min-h-11"
           />
           <p className="mt-1 px-1 text-xs text-gray-500">{t("editor.autosaveHint")}</p>
         </div>

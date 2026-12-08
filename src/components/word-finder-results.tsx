@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { MIRROR_MATCH_MARKERS } from "@/components/mirror-match-markers";
+import { eyebrowClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import type { Dictionary, MirrorMatch } from "@/lib/dictionary";
 import { mirrorMatch } from "@/lib/dictionary";
@@ -51,7 +52,7 @@ export const ResultRow = ({
         // the word goes in where the caret was left, so the click must not
         // take the editor's focus away first
         onMouseDown={(event) => event.preventDefault()}
-        className="flex h-11 w-full cursor-pointer items-center gap-3 px-4 text-left hover:bg-white"
+        className="flex h-11 w-full cursor-pointer items-center gap-3 px-4 text-left hover:bg-gray-50"
       >
         <span className="min-w-0 flex-1 truncate" title={word}>
           {word}
@@ -107,7 +108,9 @@ export default function WordFinderResults({
   // grouped in the UI language's locale, not the browser's
   return (
     <>
-      <div className="flex items-center justify-between border-y border-gray-200 px-4 py-2 text-[10px] font-semibold tracking-widest text-gray-500 uppercase">
+      <div
+        className={`flex items-center justify-between border-y border-gray-200 px-4 py-2 text-gray-500 ${eyebrowClass}`}
+      >
         <span>{t("finder.word")}</span>
         <span>
           {t("finder.mirror")} · {resultCount(lang, words.length)}
@@ -117,7 +120,7 @@ export default function WordFinderResults({
         ref={scrollerRef}
         role="list"
         aria-label={t("finder.resultsAria")}
-        className="min-h-0 flex-1 overflow-y-auto font-mono text-base max-md:flex-none max-md:max-h-[55dvh]"
+        className="min-h-0 flex-1 overflow-y-auto font-mono text-base max-xl:flex-none max-xl:max-h-[55dvh]"
       >
         <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
           {virtualizer.getVirtualItems().map((row) => (

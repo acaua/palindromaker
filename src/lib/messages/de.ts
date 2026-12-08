@@ -100,6 +100,7 @@ export const de: Table = {
   "reader.stepNext": "Nächstes Paar",
   "reader.stepCenter": "Mitte",
   "reader.pairLabel": "Paar {n} von {m}",
+  "reader.stepperIdle": "Wähle ein Paar",
   "reader.centerPair": "Mittleres Paar",
   "reader.legendMirror": "aktuelles Spiegelpaar",
   "reader.legendAria": "Legende des Lesers",
@@ -222,6 +223,7 @@ export const de: Table = {
   "editor.notFoundTitle": "Dokument nicht gefunden",
   "editor.notFound": "Dieses Dokument ist in diesem Browser nicht verfügbar.",
   "saved.title": "Meine Palindrome",
+  "saved.filterAria": "Dokumente filtern",
   "saved.hint":
     "Entwürfe werden in diesem Browser automatisch gespeichert. Gespeicherte Palindrome bleiben erhalten und werden nie aufgeräumt; sichere alles, damit das Löschen der Websitedaten nichts mitnimmt.",
   "saved.new": "Neues Dokument",

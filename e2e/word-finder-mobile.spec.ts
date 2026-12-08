@@ -18,8 +18,14 @@ const editorCard = (page: Page) => page.locator('div.rounded-xl:has(div[contente
 test("the finder sits below the editor and shows its results on a phone", async ({ page }) => {
   await page.goto("/");
 
-  // the panel is open by default, and on a phone it is an in-flow block
+  // a first visit lands in the editor; the trigger is the way in
+  await expect(panel(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Find words" }).click();
+
+  // opening scrolls the in-flow panel under the sticky header, so the tap
+  // does not look like it did nothing
   await expect(panel(page)).toBeVisible();
+  await expect(panel(page)).toBeInViewport();
 
   // it must not be an overlay: a fixed sheet would compute to `position:
   // fixed`; the in-flow panel is statically positioned
@@ -55,8 +61,12 @@ test("the finder sits below the editor and shows its results on a phone", async 
 });
 
 test("an off-screen finder fetches its dictionary only when reached", async ({ page }) => {
-  // short enough that the panel starts below the fold
+  // Short enough that the panel starts below the fold. A persisted-open panel
+  // is the state this guards: opening by hand scrolls to the panel instead.
   await page.setViewportSize({ width: 375, height: 320 });
+  await page.addInitScript(() => {
+    localStorage.setItem("palindromaker:prefs:v1", JSON.stringify({ finderOpen: true }));
+  });
   const dictionaryRequests: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("/dictionary/")) dictionaryRequests.push(request.url());

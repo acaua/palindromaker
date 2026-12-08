@@ -83,12 +83,12 @@ describe("Reader", () => {
   test("the stepper steps, centres and stops at the boundaries", async () => {
     await renderRouted(<Reader text="A b, b a" />);
     await screen.findByText("Copy text");
-    const label = () => document.querySelector('[aria-live="polite"]')!.textContent;
+    const label = () => document.getElementById("reader-step-label")!.textContent;
 
     const next = screen.getByRole("button", { name: "Next pair" });
     const prev = screen.getByRole("button", { name: "Previous pair" });
     // nothing is selected yet
-    expect(label()).toBe("");
+    expect(label()).toBe("Choose a pair");
 
     fireEvent.click(next);
     expect(label()).toBe("Pair 1 of 2");
@@ -108,7 +108,7 @@ describe("Reader", () => {
     await renderRouted(<Reader text="A b, b a" />);
     await screen.findByText("Copy text");
     vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false } as Selection);
-    const label = () => document.querySelector('[aria-live="polite"]')!.textContent;
+    const label = () => document.getElementById("reader-step-label")!.textContent;
 
     fireEvent.click(screen.getByRole("button", { name: "Next pair" }));
     expect(label()).toBe("Pair 1 of 2");
@@ -119,7 +119,7 @@ describe("Reader", () => {
     // must say "Pair 1 of 2" / "Pair 2 of 2", never "of 3"
     await renderRouted(<Reader text="abcba" />);
     await screen.findByText("Copy text");
-    const label = () => document.querySelector('[aria-live="polite"]')!.textContent;
+    const label = () => document.getElementById("reader-step-label")!.textContent;
 
     const next = screen.getByRole("button", { name: "Next pair" });
     fireEvent.click(next);
@@ -138,7 +138,7 @@ describe("Reader", () => {
       await screen.findByText("Copy text");
 
       expect(screen.queryByRole("button", { name: "Next pair" })).toBeNull();
-      expect(view.container.querySelector('[aria-live="polite"]')).toBeNull();
+      expect(view.container.querySelector("#reader-step-label")).toBeNull();
       cleanup();
     }
   });

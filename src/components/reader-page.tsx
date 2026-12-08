@@ -7,6 +7,7 @@ import PostLinkForm from "@/components/post-link-form";
 import PostReader from "@/components/post-reader";
 import Reader from "@/components/reader";
 import ReaderMain from "@/components/reader-main";
+import { buttonClass, cardClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { useOpenPost } from "@/hooks/use-open-post";
 import { readPostRef } from "@/lib/bluesky-post";
@@ -56,14 +57,11 @@ export default function ReaderPage() {
           <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
             {t("reader.empty.body")}
           </p>
-          <div className="mt-6 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+          <div className={`mt-6 p-4 ${cardClass}`}>
             <PostLinkForm onSubmitUrl={openPost} />
           </div>
           <p className="mt-6">
-            <Link
-              to="/"
-              className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700 max-md:inline-flex max-md:min-h-11 max-md:items-center"
-            >
+            <Link to="/" className={buttonClass({ size: "lg" })}>
               {t("reader.back")}
             </Link>
           </p>
@@ -123,10 +121,7 @@ function LocalDocReader({ id }: { id: string }) {
             {t("editor.notFound")}
           </p>
           <p className="mt-6">
-            <Link
-              to="/saved"
-              className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700 max-md:inline-flex max-md:min-h-11 max-md:items-center"
-            >
+            <Link to="/saved" className={buttonClass({ size: "lg" })}>
               {t("nav.saved")}
             </Link>
           </p>

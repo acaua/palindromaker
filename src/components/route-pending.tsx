@@ -8,7 +8,7 @@ export default function RoutePending() {
   const { t } = useI18n();
 
   return (
-    <main className="flex flex-1 flex-col bg-[#faf8f5] px-5 py-5">
+    <main className="flex flex-1 flex-col bg-paper px-5 py-5">
       <div className="m-auto w-full max-w-3xl">
         <h1 className="sr-only">{t("app.loading")}</h1>
         <div
@@ -17,7 +17,7 @@ export default function RoutePending() {
         />
         <div
           aria-hidden="true"
-          className="mt-6 h-72 rounded-xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)] motion-safe:animate-pulse"
+          className="mt-6 h-72 rounded-xl bg-white shadow-card motion-safe:animate-pulse"
         />
       </div>
     </main>

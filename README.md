@@ -57,18 +57,19 @@ Open http://localhost:5173.
 
 ## Word finder
 
-The "find words" panel — docked beside the editor from `md` up and an
-in-flow block below the editor on phones, open on first load with the choice
-remembered as a pref (the status bar's "Find words" trigger toggles it) —
+The "find words" panel — docked beside the editor from `xl` up and an
+in-flow block below the editor at smaller sizes — starts closed on a first
+visit, with the choice remembered as a pref (the status bar's "Find words"
+trigger toggles it, and opening the in-flow panel scrolls it into view). It
 searches a dictionary of words — by prefix, suffix, or substring,
 accent-insensitively — and shows each result's mirror (the reversed word). It
 starts in your UI language until you choose a dictionary language — the same
 choice the daily challenge uses — and can be switched to português (BR),
 english, español, deutsch, français, or italiano. Dictionaries are bundled as
 plain-text files in `public/dictionary/` and fetched when the panel first becomes visible
-(immediately on desktop, when scrolled into view on phones), or on the first
-finder interaction when the browser asks sites to save data. Switching language
-drops the previous dictionary; only the active one stays in memory.
+(when opened, or when the persisted-open panel is scrolled into view), or on the
+first finder interaction when the browser asks sites to save data. Switching
+language drops the previous dictionary; only the active one stays in memory.
 
 | Language       | File        | Source                                                                               | Words | License             |
 | -------------- | ----------- | ------------------------------------------------------------------------------------ | ----- | ------------------- |

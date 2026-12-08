@@ -1,5 +1,6 @@
 import { MagnifyingGlassIcon } from "@heroicons/react/24/solid";
 
+import { selectClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import type { Language, SearchMode } from "@/lib/dictionary";
 import { LANGUAGES } from "@/lib/dictionary";
@@ -45,7 +46,7 @@ export default function WordFinderControls({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           onFocus={onQueryFocus}
-          className="min-h-11 w-full min-w-0 rounded-lg border border-gray-200 bg-white py-2 pr-3 pl-10 font-mono text-base text-gray-900 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+          className="min-h-11 w-full min-w-0 rounded-lg border border-gray-200 bg-white py-2 pr-3 pl-10 font-mono text-base text-gray-900 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500"
         />
       </label>
       <label className="flex items-center gap-2 text-xs font-medium text-gray-500">
@@ -54,7 +55,7 @@ export default function WordFinderControls({
           aria-label={t("finder.languageAria")}
           value={language}
           onChange={(event) => onLanguageChange(event.target.value as Language)}
-          className="min-h-10 cursor-pointer rounded-lg border border-gray-200 bg-white px-2 text-sm text-gray-700 max-md:min-h-11"
+          className={selectClass}
         >
           {LANGUAGES.map(({ code, label }) => (
             <option key={code} value={code}>
@@ -64,6 +65,7 @@ export default function WordFinderControls({
         </select>
       </label>
       <div
+        role="group"
         className="grid grid-cols-3 rounded-lg bg-gray-200/70 p-1"
         aria-label={t("finder.matchPosition")}
       >

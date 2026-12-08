@@ -11,8 +11,12 @@ import { SAMPLE_CONTENT, SAMPLE_CONTENT_PT } from "@/lib/sample";
 const greenStatus = (page: Page) => page.locator('span[role="status"].text-green-700');
 const redStatus = (page: Page) => page.locator('span[role="status"].text-red-700');
 
-// the panel is open by default; the trigger toggles it
+// the finder starts closed; the trigger is the one way in
 const finderTrigger = (page: Page) => page.getByRole("button", { name: "Find words" });
+const openFinder = async (page: Page) => {
+  await finderTrigger(page).click();
+  await expect(page.locator("#word-finder-panel")).toBeVisible();
+};
 
 // decoration spans live inside the editor; scoping keeps them apart from
 // the legend, whose swatches reuse the same classes
@@ -38,7 +42,7 @@ test("loads focused with the default palindrome and a green badge", async ({ pag
 });
 
 test("has no automatically detectable accessibility violations", async ({ page }) => {
-  // the word finder panel is open by default
+  await openFinder(page);
   await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
   await page.locator('input[aria-label="search words"]').fill("abac");
   await expect(page.locator('[aria-label="results"] [role="listitem"]').first()).toBeVisible();
@@ -49,6 +53,7 @@ test("has no automatically detectable accessibility violations", async ({ page }
 });
 
 test("shows a legend explaining the highlights", async ({ page }) => {
+  await openFinder(page);
   const editorLegend = page.locator('footer[aria-label="editor legend"]');
 
   for (const label of [
@@ -163,7 +168,8 @@ test("persists the mirror-editing toggle, the panel, and the language across rel
   await mirrorToggle.click();
   await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
 
-  // the panel is open by default: the language is there without opening
+  // opening is remembered across reloads
+  await openFinder(page);
   await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
 
   await page.reload();
@@ -186,7 +192,10 @@ test("persists the mirror-editing toggle, the panel, and the language across rel
   await expect(page.locator('select[aria-label="dictionary language"]')).toHaveValue("pt-br");
 });
 
-test("the panel's ✕ closes it and hands focus back to the trigger", async ({ page }) => {
+test("the panel's ✕ closes it, returns focus to the trigger, and reopening focuses the search", async ({
+  page,
+}) => {
+  await openFinder(page);
   await page.getByRole("button", { name: "Close word finder" }).click();
 
   await expect(page.getByLabel("word finder")).toHaveCount(0);
@@ -196,7 +205,8 @@ test("the panel's ✕ closes it and hands focus back to the trigger", async ({ p
 
   await finderTrigger(page).click();
   await expect(page.locator('select[aria-label="dictionary language"]')).toBeVisible();
-  await expect(finderTrigger(page)).toBeFocused();
+  // a fine pointer lands in the search, ready to type
+  await expect(page.locator('input[aria-label="search words"]')).toBeFocused();
 });
 
 test("falls back to the sample palindrome when storage is corrupt", async ({ page }) => {
@@ -332,6 +342,7 @@ test("keeps working when the browser blocks site storage", async ({ page }) => {
 });
 
 test("word finder searches the pt-br dictionary and shows mirrors", async ({ page }) => {
+  await openFinder(page);
   const searchInput = page.locator('input[aria-label="search words"]');
   const language = page.locator('select[aria-label="dictionary language"]');
   await language.selectOption("pt-br");
@@ -358,6 +369,7 @@ test("word finder searches the pt-br dictionary and shows mirrors", async ({ pag
 });
 
 test("loading a dictionary does not block the page", async ({ page }) => {
+  await openFinder(page);
   // the largest dictionary is 7 MB / 637k words: normalizing and
   // deduplicating it used to block the main thread for ~250ms
   await page.evaluate(() => {
@@ -383,6 +395,7 @@ test("loading a dictionary does not block the page", async ({ page }) => {
 });
 
 test("word finder recovers from a failed dictionary load", async ({ page }) => {
+  await openFinder(page);
   const searchInput = page.locator('input[aria-label="search words"]');
   const results = page.locator('[aria-label="results"] [role="listitem"]');
   await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
@@ -411,6 +424,7 @@ test("word finder recovers from a failed dictionary load", async ({ page }) => {
 });
 
 test("word finder marks mirror pairs and palindromes", async ({ page }) => {
+  await openFinder(page);
   const searchInput = page.locator('input[aria-label="search words"]');
   const results = page.locator('[aria-label="results"] [role="listitem"]');
   await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
@@ -433,6 +447,7 @@ test("word finder marks mirror pairs and palindromes", async ({ page }) => {
 });
 
 test("clicking a result inserts the word, and its mirror opposite", async ({ page }) => {
+  await openFinder(page);
   // the status bar switch, not the word "mirror" inside result rows
   const mirrorToggle = page.getByRole("button", { name: "Mirror editing" });
   await mirrorToggle.click();
@@ -470,6 +485,7 @@ test("clicking a result inserts the word, and its mirror opposite", async ({ pag
 });
 
 test("word finder virtualizes broad result sets", async ({ page }) => {
+  await openFinder(page);
   const searchInput = page.locator('input[aria-label="search words"]');
   await page.locator('select[aria-label="dictionary language"]').selectOption("pt-br");
   // ~37k words start with "a" in the pt-br dictionary

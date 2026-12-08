@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
+import { buttonClass, cardClass, iconButtonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { textChange, truncateChange } from "@/lib/version-diff";
@@ -82,7 +83,7 @@ export default function HistoryDrawer({
       ref={sectionRef}
       id="history-panel"
       aria-labelledby={headingId}
-      className="mt-3 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
+      className={`mt-3 p-4 ${cardClass}`}
     >
       <div className="flex items-start justify-between gap-3">
         <h2
@@ -97,7 +98,7 @@ export default function HistoryDrawer({
           type="button"
           onClick={onClose}
           title={t("history.close")}
-          className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
+          className={iconButtonClass}
         >
           <XMarkIcon aria-hidden="true" className="h-5 w-5" />
           <span className="sr-only">{t("history.close")}</span>
@@ -106,11 +107,7 @@ export default function HistoryDrawer({
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-gray-600">{t("history.hint")}</p>
-        <button
-          type="button"
-          onClick={save}
-          className="rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700 max-md:min-h-11"
-        >
+        <button type="button" onClick={save} className={buttonClass()}>
           {t("history.save")}
         </button>
       </div>
@@ -164,7 +161,7 @@ export default function HistoryDrawer({
                   <button
                     type="button"
                     onClick={() => restore(entry.text)}
-                    className="rounded-lg px-2 py-1.5 text-sm font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11"
+                    className={buttonClass({ variant: "link", size: "sm" })}
                   >
                     {t("history.restore")}
                   </button>

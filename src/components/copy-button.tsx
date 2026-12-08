@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { buttonClass } from "@/components/ui";
 import { useCopyFeedback } from "@/hooks/use-copy-feedback";
 
 // the one "Copied!" live region, shared by CopyButton and the Share
@@ -47,11 +48,7 @@ export default function CopyButton({
         onClick={() => {
           void Promise.resolve(getText()).then((text) => copy(text, onCopied));
         }}
-        className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium ${
-          disabled
-            ? "cursor-not-allowed text-gray-400"
-            : "cursor-pointer text-gray-700 hover:bg-gray-100"
-        } ${className}`}
+        className={`${buttonClass({ variant: "ghost", size: "sm" })} ${className}`}
       >
         {icon}
         {copied ? copiedLabel : label}

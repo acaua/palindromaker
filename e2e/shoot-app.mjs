@@ -24,7 +24,9 @@ for (const [name, width, height] of breakpoints) {
   await page.screenshot({
     path: new URL(`../screenshots/app-${name}.png`, import.meta.url).pathname,
   });
-  // the panel with results: a broad search is what fills the list
+  // the panel with results: open it first (a first visit starts closed)
+  await page.getByRole("button", { name: "Find words" }).click();
+  await page.waitForSelector("#word-finder-panel");
   await page.locator("#word-finder-panel input").fill("abac");
   await page.waitForSelector('#word-finder-panel [role="listitem"]');
   await page.locator("#word-finder-panel").scrollIntoViewIfNeeded();
@@ -33,7 +35,7 @@ for (const [name, width, height] of breakpoints) {
     path: new URL(`../screenshots/app-${name}-finder.png`, import.meta.url).pathname,
   });
   // the closed state: no panel, the column re-centers full width
-  await page.getByRole("button", { name: "Find words" }).click();
+  await page.getByRole("button", { name: "Close word finder" }).click();
   await page.waitForTimeout(300);
   await page.screenshot({
     path: new URL(`../screenshots/app-${name}-closed.png`, import.meta.url).pathname,

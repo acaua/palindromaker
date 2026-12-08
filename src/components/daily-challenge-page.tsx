@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useAppEnvironment } from "@/components/app-environment-context";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
+import { buttonClass, cardClass, eyebrowClass, selectClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { challengeById, challengeForDay, isTodayChallenge } from "@/lib/challenge";
 import type { Challenge } from "@/lib/challenge";
@@ -79,10 +80,10 @@ export function DailyChallengeView({
 
         <section
           aria-labelledby="daily-challenge-prompt"
-          className="mt-5 rounded-xl bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.06)] md:mt-6 md:p-6"
+          className={`mt-5 p-5 md:mt-6 md:p-6 ${cardClass}`}
         >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="text-xs font-semibold tracking-wide text-violet-800 uppercase">{label}</p>
+            <p className={`${eyebrowClass} text-violet-800`}>{label}</p>
             {!isToday && (
               <p className="text-xs text-gray-500">
                 {t("challenge.language")}: {languageLabel(language)}
@@ -99,11 +100,13 @@ export function DailyChallengeView({
 
           {isToday && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium">
-              <span className="rounded-full bg-violet-50 px-2.5 py-1 text-violet-800">
-                {interpolate(t("challenge.streak"), {
-                  count: formatCount(lang, progress.current),
-                })}
-              </span>
+              {progress.current > 0 && (
+                <span className="rounded-full bg-violet-50 px-2.5 py-1 text-violet-800">
+                  {interpolate(t("challenge.streak"), {
+                    count: formatCount(lang, progress.current),
+                  })}
+                </span>
+              )}
               {progress.longest > 0 && progress.longest !== progress.current && (
                 <span className="rounded-full bg-gray-50 px-2.5 py-1 text-gray-600">
                   {interpolate(t("challenge.longest"), {
@@ -135,7 +138,7 @@ export function DailyChallengeView({
               type="button"
               onClick={onStart}
               disabled={starting}
-              className="inline-flex cursor-pointer items-center rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:bg-violet-300 max-md:min-h-11"
+              className={buttonClass({ size: "lg" })}
             >
               {startLabel}
             </button>
@@ -159,7 +162,7 @@ export function DailyChallengeView({
               aria-label={t("challenge.language")}
               value={language}
               onChange={(event) => onLanguageChange(event.target.value as Language)}
-              className="min-h-10 cursor-pointer rounded-lg border border-gray-200 bg-white px-2 text-sm text-gray-700 max-md:min-h-11"
+              className={selectClass}
             >
               {LANGUAGES.map(({ code, label: name }) => (
                 <option key={code} value={code}>

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/24/solid";
 
+import { buttonClass, fieldClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { atUriFor, parsePostInput } from "@/lib/bluesky-post";
 
@@ -48,12 +49,12 @@ export default function PostLinkForm({ onSubmitUrl }: { onSubmitUrl: (uri: strin
           aria-invalid={parseError}
           aria-describedby={parseError ? errorId : undefined}
           spellCheck="false"
-          className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-200 max-md:min-h-11"
+          className={`${fieldClass} flex-1`}
         />
         <button
           type="submit"
           disabled={value.trim() === ""}
-          className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-600 max-md:min-h-11"
+          className={buttonClass({ size: "lg" })}
         >
           <ArrowTopRightOnSquareIcon aria-hidden="true" className="h-4 w-4" />
           {t("post.checkButton")}
