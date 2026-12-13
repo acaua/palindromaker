@@ -32,6 +32,7 @@ const makeSession = (overrides: Partial<DocumentSession> = {}): DocumentSession 
   mirrorEnabled: false,
   finderOpen: false,
   starred: false,
+  indexed: true,
   ...overrides,
 });
 
@@ -144,7 +145,7 @@ describe("Editor", () => {
     fireEvent.click(saved);
 
     expect(await screen.findByRole("button", { name: "Save" })).not.toBeNull();
-    expect(screen.getByText("Removed from your library")).not.toBeNull();
+    expect(screen.getByText(/Removed from your library/)).not.toBeNull();
     await waitFor(() => {
       const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
         documents: Array<{ id: string; starred: boolean }>;

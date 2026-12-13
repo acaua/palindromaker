@@ -1,6 +1,8 @@
 import { lazy, Suspense, useLayoutEffect, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import {
+  ArrowUturnLeftIcon,
+  ArrowUturnRightIcon,
   ChevronDownIcon,
   ClipboardDocumentIcon,
   LinkIcon,
@@ -31,7 +33,13 @@ const ShareCardDialog = lazy(() => import("@/components/share-card-dialog"));
 // derivation lives in editor-facts.ts.
 // how the last save ended; the button shows the success, the live region says
 // the whole sentence
-export type SaveStatus = "idle" | "saved" | "already" | "removed" | "unavailable";
+export type SaveStatus =
+  | "idle"
+  | "saved"
+  | "savedNoVersion"
+  | "already"
+  | "removed"
+  | "unavailable";
 
 export default function StatusBar({
   facts,
@@ -48,6 +56,10 @@ export default function StatusBar({
   onToggleHistory,
   historyTriggerRef,
   onShared,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
 }: {
   facts: EditorFacts;
   origin: string;
@@ -63,6 +75,10 @@ export default function StatusBar({
   onToggleHistory: () => void;
   historyTriggerRef?: RefObject<HTMLButtonElement | null>;
   onShared: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2.5 md:justify-between md:px-5">
@@ -71,6 +87,8 @@ export default function StatusBar({
         <MirrorSwitch enabled={facts.mirrorEnabled} onToggle={onToggleMirror} />
         <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden" />
         <SaveButton status={saveStatus} saved={saved} disabled={saveDisabled} onSave={onSave} />
+        <UndoRedoButton kind="undo" enabled={canUndo} onClick={onUndo} />
+        <UndoRedoButton kind="redo" enabled={canRedo} onClick={onRedo} />
         <HistoryButton
           open={historyOpen}
           onToggle={onToggleHistory}
@@ -83,6 +101,36 @@ export default function StatusBar({
     </div>
   );
 }
+
+// Undo and redo are session-scoped: the durable recovery after a reload is the
+// clock's timeline. The buttons exist so the keyboard shortcut is not
+// folklore; they refocus the editor in `editor.tsx`.
+const UndoRedoButton = ({
+  kind,
+  enabled,
+  onClick,
+}: {
+  kind: "undo" | "redo";
+  enabled: boolean;
+  onClick: () => void;
+}) => {
+  const { t } = useI18n();
+  const label = kind === "undo" ? t("edit.undo") : t("edit.redo");
+  const Icon = kind === "undo" ? ArrowUturnLeftIcon : ArrowUturnRightIcon;
+  return (
+    <button
+      type="button"
+      disabled={!enabled}
+      aria-keyshortcuts={kind === "undo" ? "Control+Z Meta+Z" : "Control+Shift+Z Meta+Shift+Z"}
+      title={label}
+      onClick={onClick}
+      className={iconButtonClass}
+    >
+      <Icon aria-hidden="true" className="h-4 w-4" />
+      <span className="sr-only">{label}</span>
+    </button>
+  );
+};
 
 // the Bluesky butterfly (simple-icons), decorative beside the label
 const BlueskyIcon = ({ className }: { className?: string }) => (
@@ -284,17 +332,20 @@ const SaveButton = ({
   onSave: () => void;
 }) => {
   const { t } = useI18n();
-  const isSaved = saved || status === "saved" || status === "already";
+  const isSaved =
+    saved || status === "saved" || status === "savedNoVersion" || status === "already";
   const message =
     status === "saved"
       ? t("save.savedStatus")
-      : status === "already"
-        ? t("save.already")
-        : status === "removed"
-          ? t("save.removed")
-          : status === "unavailable"
-            ? t("save.unavailable")
-            : null;
+      : status === "savedNoVersion"
+        ? t("save.savedNoVersion")
+        : status === "already"
+          ? t("save.already")
+          : status === "removed"
+            ? t("save.removed")
+            : status === "unavailable"
+              ? t("save.unavailable")
+              : null;
   return (
     <>
       <button

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 
 import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import { useVersionCapture } from "@/hooks/use-version-capture";
+import type { CaptureOutcome } from "@/hooks/use-version-capture";
 import { openAppEnvironment } from "@/lib/app-environment";
 import { localBackend } from "@/lib/content-backend";
 import type { EditorFacts } from "@/lib/editor-facts";
@@ -23,39 +24,59 @@ const facts = (raw: string): EditorFacts => ({
 const Harness = ({
   value,
   docId,
+  baseline,
   onCaptured,
+  onOutcome,
 }: {
   value: EditorFacts;
   docId: string;
+  baseline: boolean;
   onCaptured: () => void;
+  onOutcome: (outcome: CaptureOutcome) => void;
 }) => {
-  const { captureNow, saveVersion } = useVersionCapture({ docId, facts: value, onCaptured });
+  const { captureNow, saveVersion, pinCurrent } = useVersionCapture({
+    docId,
+    facts: value,
+    baseline,
+    onCaptured,
+  });
   return (
     <>
-      <button type="button" onClick={() => captureNow("share")}>
+      <button type="button" onClick={() => void captureNow("share").then(onOutcome)}>
         share
       </button>
-      <button type="button" onClick={saveVersion}>
+      <button type="button" onClick={() => void saveVersion().then(onOutcome)}>
         save
+      </button>
+      <button type="button" onClick={() => void pinCurrent().then(onOutcome)}>
+        pin
       </button>
     </>
   );
 };
 
-const setup = (initial: EditorFacts, docId = "doc-1") => {
+const setup = (initial: EditorFacts, docId = "doc-1", { baseline = false } = {}) => {
   const storage = new MemoryStorage();
   const environment = openAppEnvironment({ storage, detectedLanguages: null });
   const versions = versionsFor(localBackend(storage));
   const onCaptured = vi.fn();
+  const onOutcome = vi.fn<(outcome: CaptureOutcome) => void>();
   const tree = (value: EditorFacts) => (
     <AppEnvironmentProvider environment={environment}>
-      <Harness value={value} docId={docId} onCaptured={onCaptured} />
+      <Harness
+        value={value}
+        docId={docId}
+        baseline={baseline}
+        onCaptured={onCaptured}
+        onOutcome={onOutcome}
+      />
     </AppEnvironmentProvider>
   );
   const view = render(tree(initial));
   return {
     ...view,
     onCaptured,
+    onOutcome,
     update: (value: EditorFacts) => view.rerender(tree(value)),
     entries: async () => (await versions.read(docId)).state.entries,
   };
@@ -91,6 +112,17 @@ describe("useVersionCapture", () => {
     expect(view.onCaptured).not.toHaveBeenCalled();
   });
 
+  test("a library document records its opened text", async () => {
+    const view = setup(facts("A man, a plan, a canal: Panama"), "doc-1", { baseline: true });
+    await settle();
+
+    expect((await view.entries()).map((entry) => entry.text)).toEqual([
+      "A man, a plan, a canal: Panama",
+    ]);
+    expect((await view.entries())[0]?.kind).toBe("manual");
+    expect(view.onOutcome).not.toHaveBeenCalled();
+  });
+
   test("stable text becomes an automatic version", async () => {
     const view = setup(facts(""));
     view.update(facts("guitar"));
@@ -117,7 +149,7 @@ describe("useVersionCapture", () => {
     expect((await view.entries())[0]?.kind).toBe("share");
   });
 
-  test("Save version records the current text", async () => {
+  test("Save version records the current text and reports a duplicate as present", async () => {
     const view = setup(facts(""));
     view.update(facts("piano"));
 
@@ -125,9 +157,30 @@ describe("useVersionCapture", () => {
       fireEvent.click(screen.getByRole("button", { name: "save" }));
       await settle();
     });
-
     expect((await view.entries()).map((entry) => entry.text)).toEqual(["piano"]);
     expect((await view.entries())[0]?.kind).toBe("manual");
+    expect(view.onOutcome).toHaveBeenLastCalledWith("saved");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "save" }));
+      await settle();
+    });
+    expect(view.onOutcome).toHaveBeenLastCalledWith("present");
+  });
+
+  test("a pin keeps the current reading, even a two-letter one", async () => {
+    const view = setup(facts(""));
+    view.update(facts("aa"));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "pin" }));
+      await settle();
+    });
+
+    expect(await view.entries()).toMatchObject([
+      { text: "aa", kind: "manual", pinned: true, palindromic: true },
+    ]);
+    expect(view.onOutcome).toHaveBeenLastCalledWith("saved");
   });
 
   test("replacing the document keeps the text that was there", async () => {

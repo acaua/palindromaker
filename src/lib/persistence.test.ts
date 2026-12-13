@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import type { JSONContent } from "@tiptap/core";
 
 import { localBackend } from "@/lib/content-backend";
+import { readConflictCopy, conflictKey } from "@/lib/conflict-recovery";
 import { docKey, docRevisionKey, journalKey } from "@/lib/content-keys";
 import { testSchema } from "@/test/schema";
 import { FailingStorage, MemoryStorage, ThrowingStorage } from "@/test/storages";
@@ -225,6 +226,66 @@ describe("createPersistence", () => {
     vi.advanceTimersByTime(500);
     await settle();
     expect(JSON.parse(stored(storage) ?? "{}").doc).toEqual(editor.doc);
+  });
+
+  test("a conflicted tab keeps the latest text for recovery", async () => {
+    const storage = new MemoryStorage();
+    const editor = new FakeEditor();
+    const events = new EventTarget();
+    let text = "Level";
+    makePersistence(editor, storage, { storageEvents: events, getText: () => text });
+
+    editor.emit("update");
+    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Other", doc: docWith("Other") }));
+    storage.setItem(REVISION, "other-revision");
+    events.dispatchEvent(storageEvent());
+    await settle();
+
+    expect(readConflictCopy(storage, DOC_ID)?.text).toBe("Level");
+
+    text = "Level now";
+    vi.advanceTimersByTime(500);
+    await settle();
+
+    expect(readConflictCopy(storage, DOC_ID)?.text).toBe("Level now");
+  });
+
+  test("a resolved conflict clears the recovery copy", async () => {
+    const storage = new MemoryStorage();
+    const editor = new FakeEditor();
+    const events = new EventTarget();
+    const persistence = makePersistence(editor, storage, { storageEvents: events });
+
+    editor.emit("update");
+    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Other", doc: docWith("Other") }));
+    events.dispatchEvent(storageEvent());
+    await settle();
+    expect(storage.getItem(conflictKey(DOC_ID))).not.toBeNull();
+
+    persistence.resolveConflict("theirs");
+    await settle();
+    expect(storage.getItem(conflictKey(DOC_ID))).toBeNull();
+  });
+
+  test("keeping mine clears the copy only after the save lands", async () => {
+    const storage = new MemoryStorage();
+    const editor = new FakeEditor();
+    const events = new EventTarget();
+    const persistence = makePersistence(editor, storage, {
+      storageEvents: events,
+      backend: { ...localBackend(storage), writeDoc: async () => false },
+    });
+
+    editor.emit("update");
+    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Other", doc: docWith("Other") }));
+    events.dispatchEvent(storageEvent());
+    await settle();
+
+    persistence.resolveConflict("mine");
+    vi.advanceTimersByTime(500);
+    await settle();
+    // the write failed, so the recovery copy must survive
+    expect(storage.getItem(conflictKey(DOC_ID))).not.toBeNull();
   });
 
   test("unmounting flushes a pending save", async () => {

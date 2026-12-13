@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { redoDepth, undoDepth } from "@tiptap/pm/history";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import ChallengeBanner from "@/components/challenge-banner";
+import ConflictRecovery from "@/components/conflict-recovery";
 import HistoryDrawer from "@/components/history-drawer";
 import { useI18n } from "@/hooks/use-i18n";
 import { evaluateChallenge } from "@/lib/challenge";
 import type { AttachedChallenge } from "@/lib/challenge";
 import { challengeProgressFor } from "@/lib/challenge-progress";
+import { clearConflictCopy, readConflictCopy } from "@/lib/conflict-recovery";
 import { EMPTY_FACTS, editorFacts } from "@/lib/editor-facts";
 import { extensions, schema } from "@/lib/editor-schema";
 import type { DocumentSession } from "@/lib/editor-session";
@@ -20,12 +23,14 @@ import type { VersionKind } from "@/lib/versions";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { useEditorPersistence } from "@/hooks/use-editor-persistence";
 import { useVersionCapture } from "@/hooks/use-version-capture";
+import type { CaptureOutcome } from "@/hooks/use-version-capture";
 import ConflictNotice from "@/components/conflict-notice";
 import { EditorLegend } from "@/components/legend";
 import { raisedCardClass } from "@/components/ui";
 import StatusBar from "@/components/status-bar";
 import type { SaveStatus } from "@/components/status-bar";
 import WordFinder from "@/components/word-finder";
+import WorkAtRisk from "@/components/work-at-risk";
 
 export interface FinderHandle {
   open: boolean;
@@ -93,6 +98,17 @@ export default function Editor({
   });
   const currentFacts = facts ?? (editor ? editorFacts(editor.state) : EMPTY_FACTS);
 
+  // primitives, so a keystroke that does not change availability never
+  // re-renders the footer because of the selectors themselves
+  const canUndo = useEditorState({
+    editor,
+    selector: ({ editor }) => (editor ? undoDepth(editor.state) > 0 : false),
+  });
+  const canRedo = useEditorState({
+    editor,
+    selector: ({ editor }) => (editor ? redoDepth(editor.state) > 0 : false),
+  });
+
   // A primitive, so the banner only re-renders when the answer changes, not
   // on every keystroke the selector runs.
   const challengeStatus = useEditorState({
@@ -150,13 +166,16 @@ export default function Editor({
     if (!hintVisible) return;
     prefs.write({ versionHintSeen: true });
   }, [hintVisible, prefs]);
-  const [storageError, setStorageError] = useState(false);
-  const onStorageProblem = useCallback(() => setStorageError(true), []);
-  const { captureNow, saveVersion, revision } = useVersionCapture({
+  const [risk, setRisk] = useState<"save" | "version" | null>(null);
+  const onSaveProblem = useCallback(() => setRisk("save"), []);
+  const onVersionProblem = useCallback(() => setRisk("version"), []);
+  const [conflictCopy, setConflictCopy] = useState(() => readConflictCopy(storage, session.docId));
+  const { captureNow, saveVersion, pinCurrent, revision } = useVersionCapture({
     docId: session.docId,
     facts: currentFacts,
+    baseline: session.indexed,
     onCaptured,
-    onFailed: onStorageProblem,
+    onFailed: onVersionProblem,
   });
 
   // the star is the document's "saved" state; the confirmation is tied to the
@@ -174,16 +193,37 @@ export default function Editor({
       // the shortcut can fire while the document is empty; it must not index it
       if (!currentFacts.hasLetters) return;
       const already = saved;
+      // The star lands first: it is the user's action and the cheap write. The
+      // pinned snapshot follows, so a navigation right after the click cannot
+      // leave the document unsaved; a pin that cannot land still saves the
+      // document and raises the storage warning.
       const ok = await documents.setStarred(session.docId, next);
       if (ok) setSaved(next);
-      setSaveFeedback({
-        raw: currentFacts.raw,
-        status: ok ? (next ? (already ? "already" : "saved") : "removed") : "unavailable",
-      });
+      let kept: CaptureOutcome = "skipped";
+      if (next && ok) kept = await pinCurrent();
+      if (next && (kept === "failed" || kept === "too_long")) onVersionProblem();
+      const status: SaveStatus = !ok
+        ? "unavailable"
+        : !next
+          ? "removed"
+          : kept === "saved"
+            ? "saved"
+            : kept === "present" || already
+              ? "already"
+              : "savedNoVersion";
+      setSaveFeedback({ raw: currentFacts.raw, status });
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => setSaveFeedback(null), FEEDBACK_MS);
     },
-    [documents, session.docId, saved, currentFacts.raw, currentFacts.hasLetters],
+    [
+      documents,
+      session.docId,
+      saved,
+      currentFacts.raw,
+      currentFacts.hasLetters,
+      pinCurrent,
+      onVersionProblem,
+    ],
   );
   // The button is the collection toggle; the shortcut only ever saves, so a
   // stray ⌘/Ctrl+S can never remove a document from the library.
@@ -236,8 +276,33 @@ export default function Editor({
     editor?.commands.toggleMirrorEditing();
   }, [editor]);
 
+  const onUndo = useCallback(() => {
+    editor?.chain().focus().undo().run();
+  }, [editor]);
+  const onRedo = useCallback(() => {
+    editor?.chain().focus().redo().run();
+  }, [editor]);
+
+  // Recovering replaces the editor with the text this tab lost. The reading
+  // that is on screen now is recorded first, so neither side disappears.
+  const recoverConflict = useCallback(() => {
+    if (!conflictCopy) return;
+    void (async () => {
+      await captureNow("manual");
+      editor?.commands.setContent(conflictCopy.doc);
+      editor?.commands.focus("end");
+      clearConflictCopy(storage, session.docId);
+      setConflictCopy(null);
+    })();
+  }, [conflictCopy, captureNow, editor, storage, session.docId]);
+
+  const discardConflict = useCallback(() => {
+    clearConflictCopy(storage, session.docId);
+    setConflictCopy(null);
+  }, [storage, session.docId]);
+
   const onPersisted = useCallback(() => {
-    setStorageError(false);
+    setRisk(null);
     onSaved();
   }, [onSaved]);
   const { conflict, resolveConflict } = useEditorPersistence(editor, {
@@ -247,7 +312,7 @@ export default function Editor({
     docId: session.docId,
     getText,
     onSaved: onPersisted,
-    onSaveError: onStorageProblem,
+    onSaveError: onSaveProblem,
   });
 
   if (!editor) return null;
@@ -262,6 +327,17 @@ export default function Editor({
           streak={challengeProgress.current}
         />
       )}
+      {conflictCopy ? (
+        <ConflictRecovery
+          at={conflictCopy.at}
+          onRecover={recoverConflict}
+          onDiscard={discardConflict}
+        />
+      ) : storage === null ? (
+        <WorkAtRisk raw={currentFacts.raw} kind="blocked" />
+      ) : risk !== null ? (
+        <WorkAtRisk raw={currentFacts.raw} kind={risk === "version" ? "version" : "failed"} />
+      ) : null}
       <div
         className={`overflow-hidden ${raisedCardClass} ${
           challenge ? "mt-3 md:mt-4" : "mt-5 md:mt-8"
@@ -269,14 +345,6 @@ export default function Editor({
       >
         {conflict && <ConflictNotice onResolve={resolveConflict} />}
         <EditorContent editor={editor} />
-        {storageError && (
-          <p
-            role="alert"
-            className="border-t border-amber-100 bg-amber-50 px-4 py-2 text-sm text-amber-900"
-          >
-            {t("save.failed")}
-          </p>
-        )}
         <StatusBar
           facts={currentFacts}
           origin={window.location.origin}
@@ -292,6 +360,10 @@ export default function Editor({
           onToggleHistory={toggleHistory}
           historyTriggerRef={historyRef}
           onShared={() => void captureNow("share")}
+          canUndo={canUndo ?? false}
+          canRedo={canRedo ?? false}
+          onUndo={onUndo}
+          onRedo={onRedo}
         />
       </div>
 
@@ -319,6 +391,7 @@ export default function Editor({
       )}
 
       <HistoryDrawer
+        key={historyOpen ? "open" : "closed"}
         docId={session.docId}
         open={historyOpen}
         onClose={() => {

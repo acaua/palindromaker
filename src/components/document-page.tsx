@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
+import DeletedDocument from "@/components/deleted-document";
 import Editor from "@/components/editor";
 import type { FinderHandle } from "@/components/editor";
 import PageHeading from "@/components/page-heading";
@@ -19,6 +20,7 @@ import { recoverJournals } from "@/lib/journal";
 import { dateForKey, dayKey } from "@/lib/local-day";
 import { sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
+import { trashFor } from "@/lib/trash";
 
 // The route is only a param reader; the view is keyed by id so a same-route
 // change (history, the address bar) remounts the session instead of showing
@@ -67,8 +69,16 @@ const DocumentLoading = () => {
 function DocumentView({ id }: { id: string }) {
   const { storage, prefs, backend, uiLanguage, documents } = useAppEnvironment();
   const [session, setSession] = useState<DocumentSession | null | undefined>(undefined);
+  const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
+  const [trashed, setTrashed] = useState(() => trash.has(id) && documents.meta(id) === null);
+
+  // expired trash is purged on the same load that could open a document
+  useEffect(() => {
+    void trash.sweep();
+  }, [trash]);
 
   useEffect(() => {
+    if (trashed) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -92,6 +102,7 @@ function DocumentView({ id }: { id: string }) {
             mirrorEnabled: preferences.mirrorEnabled,
             finderOpen: preferences.finderOpen,
             starred: false,
+            indexed: false,
           });
           return;
         }
@@ -103,8 +114,15 @@ function DocumentView({ id }: { id: string }) {
     return () => {
       cancelled = true;
     };
-  }, [id, storage, backend, prefs, uiLanguage, documents]);
+  }, [id, storage, backend, prefs, uiLanguage, documents, trashed]);
 
+  if (trashed) {
+    return (
+      <ReaderMain>
+        <DeletedDocument id={id} onRestored={() => setTrashed(false)} />
+      </ReaderMain>
+    );
+  }
   if (session === undefined) return <DocumentLoading />;
   if (session === null) return <DocumentNotFound />;
   return <DocumentEditor key={id} id={id} session={session} />;
@@ -208,7 +226,9 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
               placeholder={t("editor.titlePlaceholder")}
               className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-400 hover:border-gray-200 focus:border-violet-400 focus:bg-white focus:ring-2 focus:ring-violet-500 md:text-xl max-md:min-h-11"
             />
-            <p className="mt-1 px-1 text-xs text-gray-500">{t("editor.autosaveHint")}</p>
+            {storage && (
+              <p className="mt-1 px-1 text-xs text-gray-500">{t("editor.autosaveHint")}</p>
+            )}
           </div>
           <Editor session={session} finder={finder} challenge={challenge} />
         </div>

@@ -4,7 +4,13 @@ import type { Schema } from "@tiptap/pm/model";
 import { normalizeText } from "@/lib/check-palindrome";
 import { localBackend } from "@/lib/content-backend";
 import type { ContentBackend, ContentWrite } from "@/lib/content-backend";
-import { docKey, docRevisionKey, JOURNAL_PREFIX } from "@/lib/content-keys";
+import {
+  CONFLICT_PREFIX,
+  JOURNAL_PREFIX,
+  TRASH_KEY,
+  docKey,
+  docRevisionKey,
+} from "@/lib/content-keys";
 import { asRecord, asString } from "@/lib/json";
 import { letterCountOf, readsBothWays } from "@/lib/letters";
 import { localId } from "@/lib/local-id";
@@ -310,7 +316,14 @@ export interface DocumentsStore {
   rename: (id: string, title: string, fallbackText?: string) => DocumentMeta | null;
   setStarred: (id: string, starred: boolean) => Promise<boolean>;
   markBackedUp: (at: string) => boolean;
+  // unindex removes the document from the library but leaves its content and
+  // timeline in the backend (the trash); remove is both, with a snapshot the
+  // inline undo can restore
+  unindex: (id: string) => Promise<DocumentSnapshot | null>;
   remove: (id: string) => Promise<DocumentSnapshot | null>;
+  purge: (id: string) => Promise<boolean>;
+  // put an unindexed document back without rewriting its content
+  readmit: (id: string, meta: DocumentMeta) => boolean;
   restore: (snapshot: DocumentSnapshot) => Promise<boolean>;
   importAll: (models: readonly DocumentModel[], at: string, protectId?: string) => Promise<boolean>;
   reset: () => boolean;
@@ -338,6 +351,43 @@ export const documentsFor = (
     if (text === null) return null;
     const versions = (await readVersions(backend, id)).state;
     return metaFor({ id, text, at, starred: false, versions });
+  };
+
+  // Removing a document from the library without touching its content: the
+  // durable trash keeps the text and timeline, and the inline undo keeps the
+  // snapshot.
+  const unindex = async (id: string): Promise<DocumentSnapshot | null> => {
+    if (!storage) return null;
+    const raw = await backend.readDoc(id);
+    let parsedStored: StoredDocument | null = null;
+    if (raw !== null) {
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        parsedStored = isStoredDocument(parsed) ? parsed : null;
+      } catch {
+        parsedStored = null;
+      }
+    }
+    const versions = (await readVersions(backend, id)).state;
+    const existing = meta(id);
+    if (!parsedStored && !existing) return null;
+    const { index, corrupt } = readIndex(storage);
+    if (!corrupt) {
+      const removed = commit({
+        [DOCS_INDEX_KEY]: JSON.stringify({
+          ...index,
+          documents: index.documents.filter((entry) => entry.id !== id),
+        }),
+        [docRevisionKey(id)]: null,
+      });
+      if (!removed) return null;
+    }
+    return {
+      id,
+      meta: existing,
+      stored: parsedStored ?? { version: 1, text: "", doc: textToDoc("") },
+      versions,
+    };
   };
 
   return {
@@ -505,38 +555,29 @@ export const documentsFor = (
       return writeIndex(storage, { ...index, lastBackupAt: at });
     },
     async remove(id) {
-      if (!storage) return null;
-      const raw = await backend.readDoc(id);
-      let parsedStored: StoredDocument | null = null;
-      if (raw !== null) {
-        try {
-          const parsed: unknown = JSON.parse(raw);
-          parsedStored = isStoredDocument(parsed) ? parsed : null;
-        } catch {
-          parsedStored = null;
-        }
-      }
-      const versions = (await readVersions(backend, id)).state;
-      const existing = meta(id);
-      if (!parsedStored && !existing) return null;
-      const { index } = readIndex(storage);
-      if (!readIndex(storage).corrupt) {
-        const removed = commit({
-          [DOCS_INDEX_KEY]: JSON.stringify({
-            ...index,
-            documents: index.documents.filter((entry) => entry.id !== id),
-          }),
-          [docRevisionKey(id)]: null,
-        });
-        if (!removed) return null;
-      }
+      const snapshot = await unindex(id);
+      if (!snapshot) return null;
       await backend.writeBatch([{ id, doc: null, versions: null }]);
-      return {
+      return snapshot;
+    },
+    unindex,
+    purge(id) {
+      return backend.writeBatch([{ id, doc: null, versions: null }]);
+    },
+    readmit(id, nextMeta) {
+      if (!storage) return false;
+      const { index, corrupt } = readIndex(storage);
+      if (corrupt) return false;
+      const prepared = prepareIndex(
+        {
+          ...index,
+          documents: upsertMeta(index.documents, { ...nextMeta, id }),
+        },
         id,
-        meta: existing,
-        stored: parsedStored ?? { version: 1, text: "", doc: textToDoc("") },
-        versions,
-      };
+      );
+      // the restored content is a new revision for any other open tab
+      prepared.writes[docRevisionKey(id)] = localId();
+      return commit(prepared.writes);
     },
     async restore(snapshot) {
       if (!storage) return false;
@@ -608,9 +649,13 @@ export const documentsFor = (
     },
     async clear() {
       if (!storage) return false;
-      const writes: Record<string, string | null> = { [DOCS_INDEX_KEY]: null };
+      const writes: Record<string, string | null> = { [DOCS_INDEX_KEY]: null, [TRASH_KEY]: null };
       for (const key of storageKeys(storage)) {
-        if (key.startsWith("palindromaker:docrev:") || key.startsWith(JOURNAL_PREFIX)) {
+        if (
+          key.startsWith("palindromaker:docrev:") ||
+          key.startsWith(JOURNAL_PREFIX) ||
+          key.startsWith(CONFLICT_PREFIX)
+        ) {
           writes[key] = null;
         }
       }

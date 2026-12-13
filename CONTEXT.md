@@ -79,8 +79,20 @@ A document that is autosaved in this browser but not yet in the saved collection
 _Avoid_: unsaved (the draft is saved locally, just not promoted), temporary
 
 **Version**:
-A stable snapshot of a document's reading, kept in its timeline. Versions are full text and capped; restoring one appends the current text first.
+A stable snapshot of a document's reading, kept in its timeline. Versions are full text and capped; restoring one appends the current text first. A **kept** version is pinned: automatic capture never rewrites it and pruning never drops it. Saving a document keeps its current reading.
 _Avoid_: snapshot, revision (for the timeline unit)
+
+**Kept version**:
+A pinned version, written when the document was saved. Exempt from coalescing and from the ordinary caps (up to the pin budget), and still present after the document is moved back to drafts.
+_Avoid_: starred version (the star is the document's state, not the version's)
+
+**Recently deleted**:
+A deleted document whose content and timeline are kept for thirty days, behind a small pointer instead of the library index. Restoring puts it back in the library without rewriting its text; deleting permanently purges it.
+_Avoid_: trash can (it is a recovery window, not a second library)
+
+**Conflict recovery**:
+The copy a tab keeps of its own unsaved text when another tab saved the same document. The next open offers it back, so the losing side no longer exists only in memory.
+_Avoid_: merge (nothing is merged automatically)
 
 **Library**:
 The `/saved` page listing the saved collection and its drafts, with Saved (the default) / Drafts / Palindromes views. The star toggles whether a document is saved; saved documents are never pruned.

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
+import DeletedDocument from "@/components/deleted-document";
 import PageHeading from "@/components/page-heading";
 import PostLinkForm from "@/components/post-link-form";
 import PostReader from "@/components/post-reader";
@@ -13,6 +14,7 @@ import { useOpenPost } from "@/hooks/use-open-post";
 import { readPostRef } from "@/lib/bluesky-post";
 import { readShareText } from "@/lib/share-link";
 import { readDocParam, readFromParam } from "@/lib/source-doc";
+import { trashFor } from "@/lib/trash";
 
 // The /p route: a destination reached through shared links. Two payloads
 // live here — #t= (the text itself) and #b= (a Bluesky post to fetch and
@@ -81,11 +83,18 @@ export default function ReaderPage() {
 // than the share-link cap can be read without putting its text in the URL.
 // The reader loads from IndexedDB and "Edit this" returns to the document.
 function LocalDocReader({ id }: { id: string }) {
-  const { documents } = useAppEnvironment();
+  const { documents, storage } = useAppEnvironment();
   const { t } = useI18n();
   const [text, setText] = useState<string | null | undefined>(undefined);
+  const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
+  const [trashed, setTrashed] = useState(() => trash.has(id) && documents.meta(id) === null);
 
   useEffect(() => {
+    void trash.sweep();
+  }, [trash]);
+
+  useEffect(() => {
+    if (trashed) return;
     let cancelled = false;
     void documents
       .readText(id)
@@ -98,7 +107,15 @@ function LocalDocReader({ id }: { id: string }) {
     return () => {
       cancelled = true;
     };
-  }, [documents, id]);
+  }, [documents, id, trashed]);
+
+  if (trashed) {
+    return (
+      <ReaderMain>
+        <DeletedDocument id={id} onRestored={() => setTrashed(false)} />
+      </ReaderMain>
+    );
+  }
 
   if (text === undefined) {
     return (
