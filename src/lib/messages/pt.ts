@@ -18,6 +18,15 @@ export const pt: Table = {
     "Quando terminar, use Compartilhar para copiar um link ou gerar uma imagem. Cole o link de uma publicação do Bluesky: você vê a publicação original e, dentro dela, só o palíndromo. A página Explorar lista publicações públicas com hashtags de palíndromo, e dá para levar seu palíndromo pronto para o Bluesky e publicar. Nada disso fala com o Bluesky sem você pedir.",
   "about.sample": "Por exemplo, abra este no leitor:",
   "about.source": "O código no GitHub",
+  "about.licensesTitle": "Licenças e privacidade",
+  "about.codeLicense": "O código do aplicativo é licenciado sob MIT.",
+  "about.dataLicense":
+    "A lista de português (Brasil) é CC BY 4.0, do IME-USP; as outras cinco listas são MIT.",
+  "about.privacy":
+    "Relatórios de erro vão para o Sentry na UE e incluem a rota, a pilha de chamadas, o endereço IP e a localização aproximada. O texto do documento, o texto de links compartilhados e os IDs locais são removidos. O GoatCounter conta visualizações de página.",
+  "about.licenseCode": "Licença do código",
+  "about.licenseData": "Aviso dos dados",
+  "about.licenseNotices": "Avisos de terceiros",
   "editor.ariaLabel": "Editor de palíndromos",
   "status.startTyping": "Comece a digitar",
   "status.palindrome": "Palíndromo",

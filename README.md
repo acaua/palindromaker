@@ -26,7 +26,9 @@ the same six languages as the dictionaries, and an About page explains the idea.
   [TanStack Query](https://tanstack.com/query) for remote-resource lifecycle, and
   [TanStack Virtual](https://tanstack.com/virtual) for the finder's result list
 - [Tailwind CSS 4](https://tailwindcss.com/)
-- [GoatCounter](https://www.goatcounter.com/) for privacy-friendly analytics
+- [GoatCounter](https://www.goatcounter.com/) for privacy-friendly analytics and
+  [Sentry](https://sentry.io/) (EU) for scrubbed browser error reports; source
+  maps upload from the production build.
 - Vitest (unit, split between a node and a happy-dom environment) and Playwright
   (Chromium e2e, including axe accessibility sweeps)
 
@@ -44,16 +46,16 @@ Open http://localhost:5173.
 
 ## Scripts
 
-| Script               | What it does                         |
-| -------------------- | ------------------------------------ |
-| `pnpm dev`           | Start the dev server                 |
-| `pnpm build`         | Production build to `dist/`          |
-| `pnpm preview`       | Serve the production build           |
-| `pnpm deploy`        | Build and deploy to Cloudflare       |
-| `pnpm test`          | Unit tests (Vitest)                  |
-| `pnpm test:coverage` | Unit tests with a coverage summary   |
-| `pnpm test:e2e`      | Browser tests (Playwright, Chromium) |
-| `pnpm check`         | Format, lint, type-check, unit tests |
+| Script               | What it does                                        |
+| -------------------- | --------------------------------------------------- |
+| `pnpm dev`           | Start the dev server                                |
+| `pnpm build`         | Production build to `dist/`                         |
+| `pnpm preview`       | Serve the production build                          |
+| `pnpm deploy`        | Build and deploy to Cloudflare                      |
+| `pnpm test`          | Unit tests (Vitest)                                 |
+| `pnpm test:coverage` | Unit tests with a coverage summary                  |
+| `pnpm test:e2e`      | Browser tests (Playwright, Chromium)                |
+| `pnpm check`         | Format, lint, type-check, unit tests, license check |
 
 ## Word finder
 
@@ -75,18 +77,23 @@ language drops the previous dictionary; only the active one stays in memory.
 
 | Language       | File        | Source                                                                               | Words | License             |
 | -------------- | ----------- | ------------------------------------------------------------------------------------ | ----- | ------------------- |
-| português (BR) | `pt-br.txt` | [IME USP `br-utf8.txt`](https://www.ime.usp.br/~pf/dicios/)                          | ~262k | GPL-2.0 (br.ispell) |
+| português (BR) | `pt-br.txt` | [IME USP `br-utf8.txt`](https://www.ime.usp.br/~pf/dicios/)                          | ~262k | CC BY 4.0 (IME-USP) |
 | english        | `en.txt`    | [`an-array-of-english-words`](https://github.com/words/an-array-of-english-words)    | ~275k | MIT                 |
 | español        | `es.txt`    | [`an-array-of-spanish-words`](https://github.com/words/an-array-of-spanish-words)    | ~637k | MIT                 |
 | deutsch        | `de.txt`    | [`an-array-of-german-words`](https://github.com/hexapode/an-array-of-german-words)   | ~117k | MIT                 |
 | français       | `fr.txt`    | [`an-array-of-french-words`](https://github.com/words/an-array-of-french-words)      | ~337k | MIT                 |
 | italiano       | `it.txt`    | [`an-array-of-italian-words`](https://github.com/hexapode/an-array-of-italian-words) | ~124k | MIT                 |
 
-The word lists keep their own licenses; the app code does not have a license
-file yet, so all rights are reserved by default. The pt-BR list is GPL-2.0
-(br.ispell), which constrains the app license if the data ships with it — see
-[ADR-0007](docs/adr/0007-pt-br-dictionary-licensing.md) for the alternatives
-checked and the interim decision.
+The word lists keep their own licenses. The application code is **MIT**
+([`LICENSE`](LICENSE)); the pt-BR list is **CC BY 4.0** according to the
+IME-USP source page, and the other five lists are MIT. The full notices,
+including the bundled dependencies, are in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md); the short data notice is
+[`public/dictionary/NOTICE`](public/dictionary/NOTICE). The IME-USP list was
+prepared from the GPL-2.0 `br.ispell` dictionary; written confirmation of the
+list's license is pending, and
+[ADR-0011](docs/adr/0011-mit-code-and-cc-by-data.md) records the fallback.
+[ADR-0007](docs/adr/0007-pt-br-dictionary-licensing.md) is superseded.
 
 ## Daily challenge
 
@@ -124,6 +131,25 @@ Set your GoatCounter endpoint in a `.env.local` file (see
 ```
 VITE_GOATCOUNTER_URL=https://yourcode.goatcounter.com/count
 ```
+
+## Error reporting
+
+Set `VITE_SENTRY_DSN` to the DSN of the EU Sentry project (the DSN is public;
+see `.env.local.example`). Production and preview builds send errors when the
+DSN is present; local dev stays silent unless `VITE_SENTRY_ENABLE=1`.
+
+The browser SDK reports the route, stack trace, browser/runtime, IP address
+and approximate location. It deliberately removes request URLs and payloads,
+user fields, breadcrumbs, extras, share-fragment text and local document IDs;
+replays and tracing are off, and at most five distinct errors are sent per
+page session. The About page discloses the IP/location behavior. The other
+third-party host remains GoatCounter.
+
+Source maps are uploaded at build time when `SENTRY_AUTH_TOKEN` is available
+(set it as a **build secret** in Cloudflare; `SENTRY_ORG` and
+`SENTRY_PROJECT` are plain build variables). The release name is
+`WORKERS_CI_COMMIT_SHA`, and the Vite plugin removes the maps from `dist` after
+upload. Never commit the auth token; `.env.sentry-build-plugin` is gitignored.
 
 ## Social previews
 
@@ -174,11 +200,13 @@ stale-while-revalidate for a day) via a `_headers` file shipped from
 pnpm deploy
 ```
 
-Runs `pnpm check` (format, lint, type-check, unit tests), builds (`build.command`
-in `wrangler.jsonc`), and uploads `dist/` — a failing check or test blocks the
-deploy. A production build defaults to `https://palindromaker.acaua.dev` for
-the canonical and OG tags; prefix `VITE_SITE_URL=…` only to build for a
-different origin.
+Runs `pnpm check` (format, lint, type-check, unit tests, license check),
+builds (`build.command` in `wrangler.jsonc`), and uploads `dist/` — a failing
+check or test blocks the deploy. A production build defaults to
+`https://palindromaker.acaua.dev` for the canonical and OG tags; prefix
+`VITE_SITE_URL=…` only to build for a different origin. Set
+`WORKERS_CI_COMMIT_SHA=$(git rev-parse HEAD)` when deploying manually so the
+Sentry release and uploaded source maps match the bundle.
 
 ### Rollback
 
@@ -208,8 +236,18 @@ The release is tagged `documents-v1`; deploy that tag to restore access.
    | Variable               | Value                                                       |
    | ---------------------- | ----------------------------------------------------------- |
    | `VITE_GOATCOUNTER_URL` | `https://palindromaker.goatcounter.com/count`               |
+   | `VITE_SENTRY_DSN`      | The EU Sentry project DSN (public)                          |
+   | `SENTRY_ORG`           | `acauadev`                                                  |
+   | `SENTRY_PROJECT`       | `palindromaker`                                             |
+   | `SENTRY_AUTH_TOKEN`    | **Secret**: org auth token for source-map upload            |
    | `VITE_SITE_URL`        | Optional override; production defaults to the custom domain |
    | `NODE_VERSION`         | `24`                                                        |
+
+`SENTRY_AUTH_TOKEN` must be marked as a secret in Workers Builds. The build
+still succeeds without it, but production stack traces stay minified. The
+release name comes from `WORKERS_CI_COMMIT_SHA`; a manual `pnpm deploy` should
+set `WORKERS_CI_COMMIT_SHA=$(git rev-parse HEAD)` (or `SENTRY_RELEASE`) so the
+uploaded maps match the deployed bundle.
 
 `VITE_SITE_URL` overrides the canonical origin and the absolute OG tags; it
 does not change share links, which stay relative to the host the editor is

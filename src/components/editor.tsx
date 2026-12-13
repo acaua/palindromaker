@@ -13,6 +13,7 @@ import type { AttachedChallenge } from "@/lib/challenge";
 import { challengeProgressFor } from "@/lib/challenge-progress";
 import { clearConflictCopy, readConflictCopy } from "@/lib/conflict-recovery";
 import { EMPTY_FACTS, editorFacts } from "@/lib/editor-facts";
+import { captureError } from "@/lib/error-reporting";
 import { extensions, schema } from "@/lib/editor-schema";
 import type { DocumentSession } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
@@ -167,9 +168,18 @@ export default function Editor({
     prefs.write({ versionHintSeen: true });
   }, [hintVisible, prefs]);
   const [risk, setRisk] = useState<"save" | "version" | null>(null);
-  const onSaveProblem = useCallback(() => setRisk("save"), []);
-  const onVersionProblem = useCallback(() => setRisk("version"), []);
+  const onSaveProblem = useCallback(() => {
+    captureError(new Error("Autosave failed"), "save");
+    setRisk("save");
+  }, []);
+  const onVersionProblem = useCallback(() => {
+    captureError(new Error("Version capture failed"), "version");
+    setRisk("version");
+  }, []);
   const [conflictCopy, setConflictCopy] = useState(() => readConflictCopy(storage, session.docId));
+  useEffect(() => {
+    if (storage === null) captureError(new Error("Site storage is unavailable"), "storage");
+  }, [storage]);
   const { captureNow, saveVersion, pinCurrent, revision } = useVersionCapture({
     docId: session.docId,
     facts: currentFacts,

@@ -18,6 +18,15 @@ export const de: Table = {
     "Wenn du fertig bist, kannst du mit Teilen einen Link kopieren oder ein Bild daraus machen. Füge den Link eines Bluesky-Beitrags ein: Du siehst den Originalbeitrag und darin nur das Palindrom. Die Seite Entdecken listet öffentliche Beiträge mit Palindrom-Hashtags, und du kannst dein fertiges Palindrom zu Bluesky mitnehmen und dort posten. Nichts davon kontaktiert Bluesky, außer du nutzt diese Funktionen.",
   "about.sample": "Zum Beispiel — in der Leseansicht öffnen:",
   "about.source": "Der Code auf GitHub",
+  "about.licensesTitle": "Lizenzen und Datenschutz",
+  "about.codeLicense": "Der Anwendungscode steht unter der MIT-Lizenz.",
+  "about.dataLicense":
+    "Die portugiesische (Brasilien-)Wortliste ist CC BY 4.0 vom IME-USP; die anderen fünf Listen sind MIT.",
+  "about.privacy":
+    "Fehlerberichte gehen an Sentry in der EU und enthalten die Route, den Stacktrace, die IP-Adresse und den ungefähren Standort. Dokumenttext, Text aus Freigabelinks und lokale Dokument-IDs werden entfernt. GoatCounter zählt Seitenaufrufe.",
+  "about.licenseCode": "Code-Lizenz",
+  "about.licenseData": "Datenhinweis",
+  "about.licenseNotices": "Hinweise zu Drittanbietern",
   "editor.ariaLabel": "Palindrom-Editor",
   "status.startTyping": "Fang an zu tippen",
   "status.palindrome": "Palindrom",

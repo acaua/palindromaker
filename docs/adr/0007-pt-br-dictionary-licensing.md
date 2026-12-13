@@ -1,8 +1,14 @@
 ---
-status: proposed
+status: superseded
 ---
 
 # The pt-BR word list stays GPL until the app license is chosen
+
+> **Superseded by [ADR-0011](0011-mit-code-and-cc-by-data.md).** The shipped
+> `pt-br.txt` is the IME-USP `br-utf8.txt` file, and the IME-USP page states
+> CC BY 4.0, not GPL-2.0. The app is now MIT with CC BY 4.0 data. This ADR is
+> kept for its dictionary-quality analysis and as a record of the earlier
+> premise.
 
 `public/dictionary/pt-br.txt` comes from IME USP's `br-utf8.txt` (the br.ispell
 dictionary) and is distributed under the GPL. The other five lists are MIT,

@@ -69,6 +69,42 @@ export default function AboutPage() {
               {t("about.source")}
             </a>
           </div>
+          <section className="mt-8 border-t border-gray-200 pt-5">
+            <h2 className="text-base font-semibold text-gray-900 md:text-lg">
+              {t("about.licensesTitle")}
+            </h2>
+            <div className="mt-2 space-y-2 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+              <p>{t("about.codeLicense")}</p>
+              <p>{t("about.dataLicense")}</p>
+              <p>{t("about.privacy")}</p>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <a
+                  href={`${SOURCE_URL}/blob/main/LICENSE`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={linkBase}
+                >
+                  {t("about.licenseCode")}
+                </a>
+                <a
+                  href="/dictionary/NOTICE"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={linkBase}
+                >
+                  {t("about.licenseData")}
+                </a>
+                <a
+                  href={`${SOURCE_URL}/blob/main/THIRD_PARTY_NOTICES.md`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={linkBase}
+                >
+                  {t("about.licenseNotices")}
+                </a>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </ReaderMain>

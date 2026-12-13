@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins, loadEnv } from "vite-plus";
 import { configDefaults } from "vite-plus";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 
 // The app is a static SPA whose canonical origin is only known at build
 // time, so the absolute canonical link and og:url / og:image tags are
@@ -38,8 +39,18 @@ export default defineConfig(({ mode }) => {
     .VITE_SITE_URL?.trim()
     .replace(/\/+$/, "");
   const siteUrl = configuredSiteUrl || (mode === "production" ? PRODUCTION_SITE_URL : undefined);
+  // Workers Builds injects the commit SHA; the app tags errors with the same
+  // release and the Vite plugin creates that release when it uploads maps.
+  const sentryRelease =
+    process.env.WORKERS_CI_COMMIT_SHA?.trim() || process.env.SENTRY_RELEASE?.trim() || "";
+  const sentryEnvironment =
+    process.env.WORKERS_CI_BRANCH && process.env.WORKERS_CI_BRANCH !== "main" ? "preview" : mode;
 
   return {
+    define: {
+      __SENTRY_RELEASE__: JSON.stringify(sentryRelease),
+      __SENTRY_ENVIRONMENT__: JSON.stringify(sentryEnvironment),
+    },
     fmt: {},
     lint: {
       plugins: ["oxc", "typescript", "unicorn", "react", "jsx-a11y"],
@@ -266,7 +277,21 @@ export default defineConfig(({ mode }) => {
       "*.{js,mjs,cjs,jsx,ts,tsx,css,md}": "vp fmt --write",
       "src/**/*.{ts,tsx}": ["vp lint --fix", "vitest related --run"],
     },
-    plugins: lazyPlugins(() => [tailwindcss(), react(), siteMetadata(siteUrl)]),
+    plugins: lazyPlugins(() => [
+      tailwindcss(),
+      react(),
+      siteMetadata(siteUrl),
+      // Hidden source maps are generated, uploaded and removed from dist. The
+      // plugin reads SENTRY_AUTH_TOKEN or .env.sentry-build-plugin by itself
+      // and skips the upload when neither is present.
+      sentryVitePlugin({
+        org: process.env.SENTRY_ORG ?? "acauadev",
+        project: process.env.SENTRY_PROJECT ?? "palindromaker",
+        release: sentryRelease ? { name: sentryRelease } : undefined,
+        sourcemaps: { upload: true, delete: true },
+        telemetry: false,
+      }),
+    ]),
     resolve: {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),

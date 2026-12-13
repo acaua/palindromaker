@@ -1,14 +1,20 @@
+import { useEffect } from "react";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 
 import PageHeading from "@/components/page-heading";
 import { buttonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
+import { captureError } from "@/lib/error-reporting";
 
 // The router's default render-error fallback. It deliberately shows no error
 // message (messages can leak internals and are not translated) and uses a
 // plain anchor for home: the router itself may be what failed.
-export default function RouteError({ reset }: ErrorComponentProps) {
+export default function RouteError({ reset, error }: ErrorComponentProps) {
   const { t } = useI18n();
+
+  useEffect(() => {
+    if (error) captureError(error, "route");
+  }, [error]);
 
   return (
     <main className="flex flex-1 flex-col bg-paper px-5 py-10">

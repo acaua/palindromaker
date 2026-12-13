@@ -1,0 +1,42 @@
+Palindromaker dictionary notices
+
+The application code is MIT licensed (see /LICENSE). The word lists below
+keep their own licenses and are not relicensed by the application license.
+
+pt-br.txt
+  Title:    Lista de todas as palavras do português brasileiro
+  Source:   https://www.ime.usp.br/~pf/dicios/br-utf8.txt
+  Author:   Paulo Feofiloff, IME-USP
+  License:  Creative Commons Attribution 4.0 International (CC BY 4.0)
+             https://creativecommons.org/licenses/by/4.0/
+  The file is redistributed unmodified as pt-br.txt (2,927,338 bytes,
+  261,788 lines; SHA-256 36ae3cead899c9746d116d2332422bc5ba23476132449d9f06911ef396bf3558).
+  The source page states that the list was prepared from the br.ispell
+  dictionary by Ricardo Ueda Karpischek; the br.ispell project is GPL-2.0.
+
+en.txt
+  Source:  https://github.com/words/an-array-of-english-words
+  License: MIT
+  Copyright (c) 2014 Zeke Sikelianos
+
+es.txt
+  Source:  https://github.com/words/an-array-of-spanish-words
+  License: MIT
+  Copyright (c) 2016 Zeke Sikelianos
+
+fr.txt
+  Source:  https://github.com/words/an-array-of-french-words
+  License: MIT
+  Copyright (c) 2016 Zeke Sikelianos
+
+de.txt
+  Source:  https://github.com/hexapode/an-array-of-german-words
+  License: MIT
+
+it.txt
+  Source:  https://github.com/hexapode/an-array-of-italian-words
+  License: MIT
+
+The full MIT, Apache-2.0 and Unlicense texts and the bundled dependency
+list are in the repository's THIRD_PARTY_NOTICES.md:
+https://github.com/acaua/palindromaker/blob/main/THIRD_PARTY_NOTICES.md

@@ -1,0 +1,58 @@
+---
+status: accepted
+---
+
+# MIT code and CC BY 4.0 pt-BR data
+
+ADR-0007 assumed the pt-BR word list was GPL-2.0 and therefore constrained the
+application license. That premise is wrong for the file this app ships.
+
+`public/dictionary/pt-br.txt` is byte-for-byte
+https://www.ime.usp.br/~pf/dicios/br-utf8.txt (2,927,338 bytes, 261,788 lines,
+SHA-256 `36ae3cead899c9746d116d2332422bc5ba23476132449d9f06911ef396bf3558`).
+The IME-USP page (updated 2025-05-17) states that the material is licensed
+under **Creative Commons Attribution 4.0 International (CC BY 4.0)** and links
+to https://creativecommons.org/licenses/by/4.0/.
+
+The FSF's license list describes CC BY 4.0 as a non-copyleft free license
+compatible with all versions of the GNU GPL. It can also be combined with an
+MIT-licensed application, provided the attribution and license notice are
+kept. The five other word lists are MIT; the bundled dependencies are MIT,
+Apache-2.0 or Unlicense. None is GPL or AGPL.
+
+## Decision
+
+- The application code is **MIT** (`LICENSE`).
+- The five English/Spanish/French/German/Italian lists remain **MIT**.
+- `pt-br.txt` remains **CC BY 4.0**; it is not relicensed by the app's MIT
+  license.
+- Attribution and license notices live in
+  [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md),
+  [`public/dictionary/NOTICE`](../public/dictionary/NOTICE) and the About page.
+- The code license does not override the data licenses; the notices state
+  which license applies to what.
+
+## Risk and follow-up
+
+The IME-USP page also says the list was prepared from the GPL-2.0 `br.ispell`
+dictionary. The source page is the best evidence for the list's license, but
+the derivative-work question is not settled by it. Written confirmation from
+IME-USP is being sought. If the rights holder says the list is GPL-2.0-only,
+the fallback is to relicense the application as GPL-2.0 or replace the word
+list; the MIT code license itself is unaffected, only the combined
+distribution is.
+
+ADR-0007 is superseded: its “choosing MIT requires replacing the data”
+conclusion followed from the incorrect GPL premise. Its dictionary-quality
+analysis remains useful if the data ever has to be replaced.
+
+## Consequences
+
+- The repository has a real `LICENSE` and package metadata says `MIT`.
+- The About page and the data directory carry the data attribution.
+- A production license check should keep GPL/AGPL/SSPL code dependencies out
+  of an MIT bundle; Apache-2.0, BSD and ISC dependencies are acceptable with
+  notices.
+- The public release proceeds on the CC BY 4.0 interpretation while written
+  confirmation is pending. The ADR records the fallback rather than hiding
+  the risk.

@@ -33,6 +33,14 @@ describe("deployed CSP", () => {
     expect(headersDirective("connect-src")).toContain(new URL(BSKY_API).origin);
   });
 
+  test("connect-src allowlists the EU Sentry ingest host", () => {
+    expect(headersDirective("connect-src")).toContain("https://*.ingest.de.sentry.io");
+  });
+
+  test("sends HSTS for the public origin", () => {
+    expect(headers).toContain("Strict-Transport-Security: max-age=31536000; includeSubDomains");
+  });
+
   test("frame-src allowlists the Bluesky embed origin", () => {
     expect(headersDirective("frame-src")).toContain(new URL(BSKY_EMBED).origin);
   });

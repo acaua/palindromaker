@@ -14,6 +14,7 @@ import RouteNotFound from "@/components/route-not-found";
 import RoutePending from "@/components/route-pending";
 import SiteHeader from "@/components/site-header";
 import { useRouteTitle } from "@/hooks/use-route-title";
+import { setErrorRoute } from "@/lib/error-reporting";
 import { countRoute } from "@/lib/goatcounter";
 import { validateDailySearch, validateDocumentSearch } from "@/lib/challenge-search";
 import { validateExploreSearch } from "@/lib/explore-search";
@@ -72,6 +73,7 @@ const RootLayout = () => {
   // told no_onload, so nothing counts by itself (see lib/goatcounter.ts)
   useEffect(() => {
     countRoute(pathname);
+    setErrorRoute(pathname);
   }, [pathname]);
 
   useRouteTitle();

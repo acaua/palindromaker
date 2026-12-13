@@ -1,0 +1,121 @@
+import * as Sentry from "@sentry/react";
+
+import { routePath } from "@/lib/route-path";
+
+// Sentry's browser SDK gets the IP address by default. The app deliberately
+// keeps that (the privacy note says so), but document text and local ids must
+// never leave: the share fragment, the local document id and request bodies
+// are removed below. No replays and no tracing are enabled.
+const MAX_EVENTS_PER_SESSION = 5;
+
+type ScrubbableEvent = {
+  message?: string;
+  exception?: { values?: Array<{ type?: string; value?: string }> };
+  request?: unknown;
+  user?: unknown;
+  breadcrumbs?: unknown;
+  extra?: unknown;
+  tags?: Record<string, unknown>;
+};
+
+let initialized = false;
+let sent = 0;
+let currentRoute = "/";
+const seen = new Set<string>();
+
+declare const __SENTRY_RELEASE__: string | undefined;
+declare const __SENTRY_ENVIRONMENT__: string | undefined;
+
+const enabledByDefault = (): boolean =>
+  import.meta.env.PROD || import.meta.env.VITE_SENTRY_ENABLE === "1";
+
+export const scrubText = (value: string): string =>
+  value
+    .replace(/#t=[^\s"'<>]+/gi, "#t=[redacted]")
+    .replace(/([?&]doc=)[^\s&"'<>]+/gi, "$1[redacted]")
+    .replace(/\/d\/[^\s"'<>]+/gi, "/d/:id")
+    .replace(/at:\/\/[^\s"'<>]+/gi, "at://[redacted]");
+
+export const scrubEvent = <T extends ScrubbableEvent>(event: T): T => {
+  // the SDK's HTTP integration puts the URL (including ?doc=) and headers in
+  // request; the error boundary puts the tree in extra; neither is needed.
+  delete event.request;
+  delete event.user;
+  delete event.breadcrumbs;
+  delete event.extra;
+  if (event.tags) event.tags.route = currentRoute;
+  else event.tags = { route: currentRoute };
+  if (event.message) event.message = scrubText(event.message);
+  for (const value of event.exception?.values ?? []) {
+    if (value.value) value.value = scrubText(value.value);
+  }
+  return event;
+};
+
+const eventKey = (event: ScrubbableEvent): string => {
+  const first = event.exception?.values?.[0];
+  const key = `${first?.type ?? ""}:${first?.value ?? event.message ?? "unknown"}`;
+  return key.slice(0, 300);
+};
+
+// One event per distinct error per page session, and a small hard cap so an
+// error loop in a hot path cannot exhaust the free plan's monthly quota.
+const allowEvent = (event: ScrubbableEvent): boolean => {
+  const key = eventKey(event);
+  if (seen.has(key) || sent >= MAX_EVENTS_PER_SESSION) return false;
+  seen.add(key);
+  sent += 1;
+  return true;
+};
+
+export interface ErrorReportingOptions {
+  dsn?: string;
+  enabled?: boolean;
+  release?: string;
+  environment?: string;
+}
+
+// Returns true when the SDK was initialized. Without a DSN (local dev,
+// tests, a preview without Sentry configured) calls are inert.
+export const initErrorReporting = ({
+  dsn = import.meta.env.VITE_SENTRY_DSN,
+  enabled = enabledByDefault(),
+  release = typeof __SENTRY_RELEASE__ === "undefined" ? "" : __SENTRY_RELEASE__,
+  environment = typeof __SENTRY_ENVIRONMENT__ === "undefined"
+    ? import.meta.env.MODE
+    : __SENTRY_ENVIRONMENT__,
+}: ErrorReportingOptions = {}): boolean => {
+  if (!enabled || !dsn || initialized) return false;
+  initialized = true;
+  Sentry.init({
+    dsn,
+    release: release || undefined,
+    environment,
+    tracesSampleRate: 0,
+    ignoreErrors: ["AbortError", "TimeoutError", "ResizeObserver loop limit exceeded"],
+    beforeSend(event) {
+      const scrubbed = scrubEvent(event);
+      return allowEvent(scrubbed) ? scrubbed : null;
+    },
+  });
+  Sentry.setTag("route", currentRoute);
+  return true;
+};
+
+export const captureError = (error: unknown, source: string): void => {
+  if (!initialized) return;
+  Sentry.captureException(error, { tags: { source } });
+};
+
+export const setErrorRoute = (pathname: string): void => {
+  currentRoute = routePath(pathname);
+  if (initialized) Sentry.setTag("route", currentRoute);
+};
+
+// Tests re-import the module or call this; production never does.
+export const resetErrorReportingForTests = (): void => {
+  initialized = false;
+  sent = 0;
+  currentRoute = "/";
+  seen.clear();
+};

@@ -16,6 +16,15 @@ export const en = {
     "When you’re done, use Share to copy a link or make an image of it. Paste a Bluesky post link and you’ll see the original post and, inside it, just the palindrome. Explore lists public posts tagged with palindrome hashtags, and you can take your finished palindrome over to Bluesky to post. None of that talks to Bluesky unless you use those features.",
   "about.sample": "For example, open this one in the reader:",
   "about.source": "The code on GitHub",
+  "about.licensesTitle": "Licenses and privacy",
+  "about.codeLicense": "The application code is MIT licensed.",
+  "about.dataLicense":
+    "The Portuguese (Brazil) word list is CC BY 4.0, from IME-USP; the other five lists are MIT.",
+  "about.privacy":
+    "Error reports go to Sentry in the EU and include the route, stack trace, IP address and approximate location. Document text, share-link text and local document IDs are removed. GoatCounter counts page views.",
+  "about.licenseCode": "Code license",
+  "about.licenseData": "Data notice",
+  "about.licenseNotices": "Third-party notices",
   "editor.ariaLabel": "Palindrome editor",
   "status.startTyping": "Start typing",
   "status.palindrome": "Palindrome",

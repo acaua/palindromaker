@@ -31,6 +31,9 @@ jobs:
       # the same suite as `vp test run`, but with the coverage floor wired
       # in vite.config.ts; deploys run `pnpm check` without coverage
       - run: pnpm test:coverage
+      # a GPL/AGPL/SSPL production dependency would change the MIT
+      # distribution terms; fail before it reaches a build
+      - run: pnpm check:licenses
 
   e2e:
     name: Playwright e2e

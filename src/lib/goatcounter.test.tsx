@@ -66,6 +66,16 @@ describe("goatcounter", () => {
     expect(count.mock.calls.map((call) => call[0].path)).toEqual(["/about", "/", "/about"]);
   });
 
+  test("never sends a local document id to analytics", async () => {
+    const { initGoatcounter, countRoute } = await fresh();
+    initGoatcounter(SITE_URL);
+    window.goatcounter!.count = count;
+
+    countRoute("/d/8f14e45f-ceea-467a-9b3a-2d7f6a1e9c11");
+
+    expect(count.mock.calls.map((call) => call[0].path)).toEqual(["/d/:id"]);
+  });
+
   test("navigations that beat the script load are flushed in order on load", async () => {
     const { initGoatcounter, countRoute } = await fresh();
     initGoatcounter(SITE_URL);
