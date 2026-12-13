@@ -58,6 +58,18 @@ Open http://localhost:5173.
 | `pnpm test:e2e`      | Browser tests (Playwright, Chromium + cross-browser smoke) |
 | `pnpm check`         | Format, lint, type-check, unit tests, license check        |
 
+### Browser testing and the alpha gate
+
+`pnpm test:e2e` runs the full suite on Chromium, the reader and word-finder
+touch specs on a Pixel 7 Chromium profile, and `e2e/smoke.spec.ts` — including
+axe — on Firefox, WebKit and an iPhone 15 profile.
+
+The iPhone entries are Playwright WebKit emulation, not a physical device. The
+iOS software keyboard, downloading/importing a backup file, and copying the
+share image still need one real-device pass before inviting testers; everything
+else in the gate is automated. Keep that gap explicit rather than treating the
+emulated run as iOS coverage.
+
 ## Word finder
 
 The "find words" panel — the editor's permanent right-rail sidebar from `xl`
