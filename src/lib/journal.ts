@@ -1,10 +1,12 @@
 import type { ContentBackend } from "@/lib/content-backend";
 import { docRevisionKey, journalKey, JOURNAL_PREFIX } from "@/lib/content-keys";
-import type { DocumentsStore, StoredDocument } from "@/lib/documents";
+import type { DocumentsStore } from "@/lib/documents";
 import { asRecord, asString } from "@/lib/json";
 import { readsBothWays } from "@/lib/letters";
 import { readRaw, storageKeys } from "@/lib/storage";
 import type { StorageLike } from "@/lib/storage";
+import { isStoredDocument, revisionOfRaw } from "@/lib/stored-document";
+import type { StoredDocument } from "@/lib/stored-document";
 
 // The synchronous safety net around an asynchronous IndexedDB write. Every
 // save writes this journal before the write starts; a completed write removes
@@ -22,13 +24,6 @@ export interface Journal {
   stored: StoredDocument;
 }
 
-const isStored = (value: unknown): value is StoredDocument => {
-  const stored = asRecord(value);
-  if (!stored || stored.version !== 1 || typeof stored.text !== "string") return false;
-  const doc = asRecord(stored.doc);
-  return !!doc && doc.type === "doc" && Array.isArray(doc.content);
-};
-
 const parseJournal = (raw: string | null): Journal | null => {
   if (raw === null) return null;
   try {
@@ -38,7 +33,7 @@ const parseJournal = (raw: string | null): Journal | null => {
     const at = asString(parsed.at);
     const next = asString(parsed.next);
     const base = parsed.base === null || parsed.base === undefined ? null : asString(parsed.base);
-    if (!id || !at || !next || base === undefined || !isStored(parsed.stored)) return null;
+    if (!id || !at || !next || base === undefined || !isStoredDocument(parsed.stored)) return null;
     return { id, at, base, next, stored: parsed.stored };
   } catch {
     return null;
@@ -75,13 +70,16 @@ export const clearJournalIfMatches = (
   if (journal?.at === at) clearJournal(storage, id);
 };
 
-// A journal is recoverable when another tab has not advanced the revision
-// past it. `base` is the revision the failed save started from and `next` is
-// the stamp it would have written; both are safe to replace.
-const canRecover = (storage: StorageLike | null, journal: Journal): boolean => {
-  const current = readRaw(storage, docRevisionKey(journal.id));
-  if (current === null) return journal.base === null;
-  return current === journal.base || current === journal.next;
+// A journal is recoverable when another tab has not advanced the recorded
+// revision past it. The record is authoritative; the localStorage revision
+// key is only the cross-tab notification.
+const canRecover = async (
+  backend: ContentBackend,
+  journal: Journal,
+): Promise<{ ok: boolean; current: string | null }> => {
+  const current = revisionOfRaw(await backend.readDoc(journal.id));
+  if (current === null) return { ok: journal.base === null, current };
+  return { ok: current === journal.base || current === journal.next, current };
 };
 
 // Recover every journal left by an interrupted save. Writing the document is
@@ -105,12 +103,18 @@ export const recoverJournals = async (
       }
       continue;
     }
-    if (!canRecover(storage, journal)) {
-      // another tab owns a newer revision; the journal is stale
+    const { ok, current } = await canRecover(backend, journal);
+    if (!ok) {
+      // another tab owns a newer revision (or the document was deleted and
+      // tombstoned); the journal is stale
       clearJournal(storage, journal.id);
       continue;
     }
-    if (!(await backend.writeDoc(journal.id, JSON.stringify(journal.stored)))) continue;
+    const result = await backend.writeDoc(journal.id, JSON.stringify(journal.stored), current);
+    if (result !== "ok") {
+      if (result === "conflict") clearJournal(storage, journal.id);
+      continue;
+    }
     // finish the sequence the interrupted save would have completed: the new
     // revision lets any other open tab notice the recovered content
     try {

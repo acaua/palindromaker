@@ -6,12 +6,12 @@ import { clearConflictCopy, writeConflictCopy } from "@/lib/conflict-recovery";
 import { docRevisionKey } from "@/lib/content-keys";
 import { clearJournal, clearJournalIfMatches, readJournal, writeJournal } from "@/lib/journal";
 import { localId } from "@/lib/local-id";
-import { readRaw } from "@/lib/storage";
+import { STORED_DOCUMENT_VERSION, readStoredDocument } from "@/lib/stored-document";
+import type { StoredDocument } from "@/lib/stored-document";
 import type { StorageLike } from "@/lib/storage";
 
-// The legacy single-document key, read once by the migration and left alone
-// afterwards as a rollback path.
-export const LEGACY_DOC_KEY = "palindromaker:doc:v1";
+export { readStoredDocument };
+export type { StoredDocument };
 
 export interface PersistenceEditor {
   getJSON: () => JSONContent;
@@ -20,12 +20,6 @@ export interface PersistenceEditor {
   };
   on: (event: "update" | "destroy", handler: () => void) => unknown;
   off: (event: "update" | "destroy", handler: () => void) => unknown;
-}
-
-export interface StoredDocument {
-  version: 1;
-  text: string;
-  doc: JSONContent;
 }
 
 export type ConflictChoice = "theirs" | "mine";
@@ -38,6 +32,8 @@ export interface StoreContext {
 interface PersistenceOptions extends StoreContext {
   backend: ContentBackend;
   docId: string;
+  // the record's revision at mount; the first save compares against it
+  revision: string | null;
   // the raw reading at save time; the document store keeps both the text the
   // reader/library use and the TipTap JSON the editor needs
   getText: () => string;
@@ -53,48 +49,18 @@ export interface Persistence {
   resolveConflict: (choice: ConflictChoice) => void;
 }
 
-const isStoredDocument = (value: unknown): value is StoredDocument => {
-  if (typeof value !== "object" || value === null) return false;
-  const stored = value as { version?: unknown; text?: unknown; doc?: unknown };
-  if (stored.version !== 1 || typeof stored.text !== "string") return false;
-  const doc = stored.doc as { type?: unknown; content?: unknown } | null;
-  return !!doc && doc.type === "doc" && Array.isArray(doc.content);
-};
-
-export const readStoredDocument = async (
-  backend: ContentBackend,
-  schema: Schema,
-  id: string,
-): Promise<StoredDocument | null> => {
-  const raw = await backend.readDoc(id);
-  if (raw === null) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!isStoredDocument(parsed)) return null;
-  try {
-    // parseable JSON that the schema cannot represent would crash render
-    schema.nodeFromJSON(parsed.doc).check();
-  } catch {
-    return null;
-  }
-  return parsed;
-};
-
 // Saves one document through the content backend: debounced on updates,
-// flushed on destroy/unload/tab-hide. Cross-tab rules are the same as the old
-// single document: an untouched tab adopts silently; an edited tab never
-// overwrites a revision it has not seen. The localStorage journal is written
-// synchronously before the IndexedDB write so a page that goes away mid-write
-// can recover the last save.
+// flushed on destroy/unload/tab-hide. The record revision is the concurrency
+// token: the backend compares it and writes in one IndexedDB transaction, so
+// two tabs cannot both win. The localStorage journal is written
+// synchronously before the write so a page that goes away mid-write can
+// recover the last save.
 export const createPersistence = (
   editor: PersistenceEditor,
   {
     backend,
     docId,
+    revision,
     storage,
     schema,
     getText,
@@ -108,10 +74,11 @@ export const createPersistence = (
   if (!storage) return { detach: () => {}, resolveConflict: () => {} };
   const revisionKey = docRevisionKey(docId);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let syncedWith = readRaw(storage, revisionKey);
+  let syncedWith: string | null = revision;
   let editedHere = false;
   let conflicted = false;
-  let sequence = 0;
+  let inFlight = false;
+  let queued = false;
 
   // The losing side of a conflict used to exist only in memory. Keep a
   // synchronous copy before the user decides, and refresh it on every save
@@ -122,6 +89,7 @@ export const createPersistence = (
 
   const raiseConflict = () => {
     rememberMine();
+    queued = false;
     if (conflicted) return;
     conflicted = true;
     onConflict?.();
@@ -130,52 +98,71 @@ export const createPersistence = (
   const adopt = (stored: StoredDocument) => {
     // emitUpdate: false — the content now matches storage
     editor.commands.setContent(stored.doc, { emitUpdate: false });
-    syncedWith = readRaw(storage, revisionKey);
+    syncedWith = stored.revision;
     editedHere = false;
     conflicted = false;
+    queued = false;
     clearConflictCopy(storage, docId);
     if (readJournal(storage, docId)) clearJournal(storage, docId);
   };
 
   const save = () => {
-    if (readRaw(storage, revisionKey) !== syncedWith) {
-      raiseConflict();
+    if (conflicted) {
+      // refresh the recovery copy with the text typed after the conflict
+      rememberMine();
+      return;
+    }
+    if (inFlight) {
+      // the latest text will be saved when the current write lands
+      queued = true;
       return;
     }
     const at = new Date().toISOString();
+    const next = localId();
     const stored: StoredDocument = {
-      version: 1,
+      version: STORED_DOCUMENT_VERSION,
+      revision: next,
       text: getText(),
       doc: editor.getJSON(),
     };
-    const json = JSON.stringify(stored);
     const base = syncedWith;
-    const next = localId();
     // synchronous, before any await: this is what survives the tab closing
     writeJournal(storage, docId, { id: docId, at, base, next, stored });
-    const current = ++sequence;
+    inFlight = true;
     void backend
-      .writeDoc(docId, json)
-      .then((ok) => {
-        if (!ok) {
-          onSaveError?.();
+      .writeDoc(docId, JSON.stringify(stored), base)
+      .then((result) => {
+        inFlight = false;
+        if (result === "conflict") {
+          raiseConflict();
           return;
         }
-        // a newer save owns the revision and the journal now
-        if (current !== sequence) return;
-        try {
-          if (!storage) return;
-          storage.setItem(revisionKey, next);
-        } catch {
+        if (result === "failed") {
           onSaveError?.();
+          queued = false;
           return;
         }
         syncedWith = next;
+        try {
+          storage.setItem(revisionKey, next);
+        } catch {
+          onSaveError?.();
+          queued = false;
+          return;
+        }
         clearJournalIfMatches(storage, docId, at);
         clearConflictCopy(storage, docId);
         onSaved?.();
+        if (queued) {
+          queued = false;
+          save();
+        }
       })
-      .catch(() => onSaveError?.());
+      .catch(() => {
+        inFlight = false;
+        queued = false;
+        onSaveError?.();
+      });
   };
 
   const flush = () => {
@@ -193,7 +180,7 @@ export const createPersistence = (
 
   const handleStorage = (event: Event) => {
     if ((event as StorageEvent).key !== revisionKey) return;
-    if (editedHere) {
+    if (editedHere || inFlight) {
       raiseConflict();
       return;
     }
@@ -211,8 +198,13 @@ export const createPersistence = (
       });
       return;
     }
-    syncedWith = readRaw(storage, revisionKey);
-    scheduleSave();
+    // Keep this tab's text, but rebase on whatever the other tab stored so
+    // the CAS can succeed instead of immediately conflicting again.
+    void readStoredDocument(backend, schema, docId).then((incoming) => {
+      syncedWith = incoming?.revision ?? null;
+      editedHere = true;
+      scheduleSave();
+    });
   };
 
   const rememberIfConflicted = () => {

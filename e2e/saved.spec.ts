@@ -7,7 +7,6 @@ import type { Page } from "@playwright/test";
 import { editor, expectNoHorizontalOverflow, replaceAll } from "./helpers";
 import { CONTENT_DB_NAME } from "@/lib/content-backend";
 import { DOCS_INDEX_KEY } from "@/lib/documents";
-import { LEGACY_DOC_KEY } from "@/lib/persistence";
 import { textToDoc } from "@/lib/share-link";
 
 const PALINDROME = "A man, a plan, a canal: Panama";
@@ -18,23 +17,6 @@ const openSaved = async (page: Page) => {
 };
 
 const titleInput = (page: Page) => page.getByLabel("Document title");
-
-test("the live document migrates into the library", async ({ page }) => {
-  await page.addInitScript(
-    ([key, value]) => localStorage.setItem(key, value),
-    [LEGACY_DOC_KEY, JSON.stringify(textToDoc(PALINDROME))],
-  );
-
-  await page.goto("/");
-  await expect(editor(page)).toContainText(PALINDROME);
-  await expect(page).toHaveURL(/\/d\/[^/]+$/);
-
-  await openSaved(page);
-  await expect(page.getByText("1 document")).toBeVisible();
-  await expect(page.getByText(PALINDROME)).toBeVisible();
-  // the migrated document is starred so pruning can never take it
-  await expect(page.getByRole("button", { name: "Remove from saved" })).toBeVisible();
-});
 
 test("a document is created, renamed and saved", async ({ page }) => {
   await page.goto("/");
@@ -348,7 +330,7 @@ test.describe("on a phone", () => {
           lastBackupAt: null,
         }),
         "one",
-        JSON.stringify({ version: 1, text, doc: textToDoc(text) }),
+        JSON.stringify({ version: 2, revision: "seed-1", text, doc: textToDoc(text) }),
       ],
     );
 

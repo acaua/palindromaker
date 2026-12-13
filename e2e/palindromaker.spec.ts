@@ -3,7 +3,6 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { editor, clearEditor, replaceAll, saved, typeText } from "./helpers";
 import { mirrorWord } from "@/lib/mirror-word";
-import { LEGACY_DOC_KEY } from "@/lib/persistence";
 import { SAMPLE_CONTENT, SAMPLE_CONTENT_PT } from "@/lib/sample";
 
 // the status line is plain text now: role + color class, scoped apart from
@@ -220,27 +219,6 @@ test("the panel's ✕ closes it, returns focus to the trigger, and reopening foc
   await expect(page.locator('select[aria-label="dictionary language"]')).toBeVisible();
   // a fine pointer lands in the search, ready to type
   await expect(page.locator('input[aria-label="search words"]')).toBeFocused();
-});
-
-test("falls back to the sample palindrome when storage is corrupt", async ({ page }) => {
-  await page.addInitScript((key) => {
-    localStorage.setItem(key, "not json");
-  }, LEGACY_DOC_KEY);
-
-  await page.reload();
-
-  await expect(editor(page)).toContainText(SAMPLE_CONTENT);
-});
-
-test("falls back to the sample palindrome when storage holds unknown nodes", async ({ page }) => {
-  // parseable JSON the editor schema rejects would crash during render
-  await page.addInitScript((key) => {
-    localStorage.setItem(key, JSON.stringify({ type: "doc", content: [{ type: "bogus" }] }));
-  }, LEGACY_DOC_KEY);
-
-  await page.reload();
-
-  await expect(editor(page)).toContainText(SAMPLE_CONTENT);
 });
 
 test.describe("two tabs", () => {

@@ -3,7 +3,6 @@ import { describe, expect, test } from "vite-plus/test";
 import { localBackend } from "@/lib/content-backend";
 import { docRevisionKey, journalKey } from "@/lib/content-keys";
 import { documentsFor } from "@/lib/documents";
-import type { StoredDocument } from "@/lib/documents";
 import {
   clearJournal,
   clearJournalIfMatches,
@@ -12,13 +11,15 @@ import {
   writeJournal,
 } from "@/lib/journal";
 import { textToDoc } from "@/lib/share-link";
+import type { StoredDocument } from "@/lib/stored-document";
 import { MemoryStorage } from "@/test/storages";
 
 const AT = "2026-12-07T10:00:00.000Z";
 const ID = "doc-1";
 
-const stored = (text: string): StoredDocument => ({
-  version: 1,
+const stored = (text: string, revision = "rev-2"): StoredDocument => ({
+  version: 2,
+  revision,
   text,
   doc: textToDoc(text),
 });
@@ -28,7 +29,7 @@ const makeJournal = (id: string, base: string | null, next = "rev-2") => ({
   at: AT,
   base,
   next,
-  stored: stored("Level"),
+  stored: stored("Level", next),
 });
 
 const setup = () => {
@@ -36,6 +37,15 @@ const setup = () => {
   const backend = localBackend(storage);
   const documents = documentsFor(storage, backend);
   return { storage, backend, documents };
+};
+
+const seed = async (
+  backend: ReturnType<typeof localBackend>,
+  id: string,
+  revision: string,
+  text = "Before",
+) => {
+  expect(await backend.writeDoc(id, JSON.stringify(stored(text, revision)))).toBe("ok");
 };
 
 describe("the save journal", () => {
@@ -85,10 +95,10 @@ describe("the save journal", () => {
     expect(documents.meta("two")).not.toBeNull();
   });
 
-  test("recovers when the revision is the base or the next stamp", async () => {
+  test("recovers when the record revision is the base or the next stamp", async () => {
     for (const revision of ["rev-1", "rev-2"]) {
       const { storage, backend, documents } = setup();
-      storage.setItem(docRevisionKey(ID), revision);
+      await seed(backend, ID, revision);
       writeJournal(storage, ID, makeJournal(ID, "rev-1"));
 
       expect(await recoverJournals(storage, backend, documents)).toHaveLength(1);
@@ -98,12 +108,12 @@ describe("the save journal", () => {
 
   test("drops a stale journal when another tab owns a newer revision", async () => {
     const { storage, backend, documents } = setup();
-    storage.setItem(docRevisionKey(ID), "rev-9");
+    await seed(backend, ID, "rev-9");
     writeJournal(storage, ID, makeJournal(ID, "rev-1"));
 
     expect(await recoverJournals(storage, backend, documents)).toHaveLength(0);
     expect(readJournal(storage, ID)).toBeNull();
-    expect(await backend.readDoc(ID)).toBeNull();
+    expect(await backend.readDoc(ID)).toContain("Before");
     expect(documents.meta(ID)).toBeNull();
   });
 
@@ -111,7 +121,7 @@ describe("the save journal", () => {
     const { storage, backend, documents } = setup();
     const failing = {
       ...backend,
-      writeDoc: async () => false,
+      writeDoc: async () => "failed" as const,
     };
     writeJournal(storage, ID, makeJournal(ID, null));
 

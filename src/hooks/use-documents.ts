@@ -3,9 +3,7 @@ import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from
 import { useAppEnvironment } from "@/components/app-environment-context";
 import { DOCS_INDEX_KEY } from "@/lib/documents";
 import type { DocumentsIndex } from "@/lib/documents";
-import { schema } from "@/lib/editor-schema";
 import { recoverJournals } from "@/lib/journal";
-import { migrateStorage } from "@/lib/migrate";
 import { onIndexChanged } from "@/lib/store-events";
 import { readRaw } from "@/lib/storage";
 
@@ -41,19 +39,13 @@ export const useDocuments = (): DocumentsView => {
   const getSnapshot = useCallback(() => readRaw(storage, DOCS_INDEX_KEY), [storage]);
   useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-  // a direct load of /saved must recover and migrate too, not only the home
-  // launcher. The ref guard keeps StrictMode's double effect (and a Home ->
-  // /saved navigation that overlaps the launcher's run) from starting a
-  // second migration; migrateStorage also has an in-flight lock.
+  // a direct load of /saved must recover too, not only the home launcher.
+  // The ref guard keeps StrictMode's double effect from starting a second run.
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    void (async () => {
-      await recoverJournals(storage, backend, documents);
-      const result = await migrateStorage(storage, schema, backend);
-      if (result.migrated) bump();
-    })();
-  }, [storage, backend, documents, bump]);
+    void recoverJournals(storage, backend, documents);
+  }, [storage, backend, documents]);
 
   // raw is read by useSyncExternalStore, so an index change (same tab or
   // another) re-renders here; the read itself is cheap and brings the parsed

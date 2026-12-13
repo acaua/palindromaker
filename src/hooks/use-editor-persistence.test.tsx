@@ -72,6 +72,7 @@ describe("useEditorPersistence", () => {
         storage: new MemoryStorage(),
         schema: testSchema,
         docId: "doc-1",
+        revision: null,
         getText: () => "Ab, ba",
       }),
     );
@@ -89,6 +90,7 @@ describe("useEditorPersistence", () => {
         storage,
         schema: testSchema,
         docId: "doc-1",
+        revision: null,
         getText: () => "Ab, ba",
         onSaved,
       }),
@@ -115,6 +117,7 @@ describe("useEditorPersistence", () => {
         storage,
         schema: testSchema,
         docId: "doc-1",
+        revision: null,
         getText: () => "one",
       }),
     );
@@ -124,6 +127,7 @@ describe("useEditorPersistence", () => {
         storage,
         schema: testSchema,
         docId: "doc-2",
+        revision: null,
         getText: () => "two",
       }),
     );
@@ -150,6 +154,7 @@ describe("useEditorPersistence", () => {
         storage,
         schema: testSchema,
         docId: "doc-1",
+        revision: null,
         getText: () => "Ab, ba",
       }),
     );

@@ -11,6 +11,7 @@ import {
   docKey,
   docRevisionKey,
 } from "@/lib/content-keys";
+import { clearJournal } from "@/lib/journal";
 import { asRecord, asString } from "@/lib/json";
 import { letterCountOf, readsBothWays } from "@/lib/letters";
 import { localId } from "@/lib/local-id";
@@ -18,6 +19,12 @@ import { textToDoc } from "@/lib/share-link";
 import { readRaw, storageKeys } from "@/lib/storage";
 import type { StorageLike } from "@/lib/storage";
 import { applyStorageWrites } from "@/lib/storage-transaction";
+import {
+  STORED_DOCUMENT_VERSION,
+  parseStoredDocument,
+  readStoredDocument,
+} from "@/lib/stored-document";
+import type { StoredDocument } from "@/lib/stored-document";
 import { notifyIndexChanged } from "@/lib/store-events";
 import { emptyVersions, readVersions, versionsBytes, versionsKey } from "@/lib/versions";
 import type { Version, VersionsState } from "@/lib/versions";
@@ -57,11 +64,7 @@ export interface DocumentsIndex {
   lastBackupAt: string | null;
 }
 
-export interface StoredDocument {
-  version: 1;
-  text: string;
-  doc: JSONContent;
-}
+export type { StoredDocument };
 
 export interface DocumentModel {
   id: string;
@@ -71,6 +74,9 @@ export interface DocumentModel {
   starred: boolean;
   text: string;
   versions: Version[];
+  // true when the stored timeline exists but cannot be parsed; a backup must
+  // report it rather than silently exporting an empty history
+  versionsCorrupt?: boolean;
 }
 
 export interface DocumentSnapshot {
@@ -170,30 +176,11 @@ export const writeIndex = (storage: StorageLike | null, index: DocumentsIndex): 
   }
 };
 
-const isStoredDocument = (value: unknown): value is StoredDocument => {
-  const stored = asRecord(value);
-  if (!stored || stored.version !== 1) return false;
-  if (typeof stored.text !== "string") return false;
-  const doc = asRecord(stored.doc);
-  return !!doc && doc.type === "doc" && Array.isArray(doc.content);
-};
-
-export const readDocument = async (
+export const readDocument = (
   backend: ContentBackend,
   id: string,
   schema: Schema,
-): Promise<StoredDocument | null> => {
-  const raw = await backend.readDoc(id);
-  if (raw === null) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!isStoredDocument(parsed)) return null;
-    schema.nodeFromJSON(parsed.doc).check();
-    return parsed;
-  } catch {
-    return null;
-  }
-};
+): Promise<StoredDocument | null> => readStoredDocument(backend, schema, id);
 
 // The text alone, without the schema: the library's Read action and the
 // backup need it, but they never render the TipTap JSON.
@@ -202,13 +189,7 @@ export const readDocumentText = async (
   id: string,
 ): Promise<string | null> => {
   const raw = await backend.readDoc(id);
-  if (raw === null) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return isStoredDocument(parsed) ? parsed.text : null;
-  } catch {
-    return null;
-  }
+  return raw === null ? null : (parseStoredDocument(raw)?.text ?? null);
 };
 
 // The raw reading of a stored doc JSON (the migration's legacy key). The
@@ -263,7 +244,11 @@ const pruneDocuments = (
 const prepareIndex = (
   index: DocumentsIndex,
   protectId?: string,
-): { index: DocumentsIndex; writes: Record<string, string | null> } => {
+): {
+  index: DocumentsIndex;
+  writes: Record<string, string | null>;
+  removed: string[];
+} => {
   const pruned = pruneDocuments(index.documents, protectId);
   const next: DocumentsIndex = { ...index, documents: pruned.documents };
   const writes: Record<string, string | null> = { [DOCS_INDEX_KEY]: JSON.stringify(next) };
@@ -272,7 +257,7 @@ const prepareIndex = (
     writes[versionsKey(removed.id)] = null;
     writes[docRevisionKey(removed.id)] = null;
   }
-  return { index: next, writes };
+  return { index: next, writes, removed: pruned.removed.map((entry) => entry.id) };
 };
 
 const metaFor = ({
@@ -335,14 +320,29 @@ export const documentsFor = (
   backend: ContentBackend = localBackend(storage),
 ): DocumentsStore => {
   const readText = (id: string) => readDocumentText(backend, id);
-  const commit = (writes: Record<string, string | null>): boolean => {
+  const commit = (
+    writes: Record<string, string | null>,
+    removed: readonly string[] = [],
+  ): boolean => {
     if (!storage) return false;
     const ok = applyStorageWrites(storage, writes);
-    if (ok) notifyIndexChanged();
+    if (ok) {
+      notifyIndexChanged();
+      if (removed.length > 0) {
+        // the index is the source of truth; once it no longer names these
+        // documents, their bodies/timelines are garbage
+        void backend
+          .writeBatch(removed.map((id) => ({ id, doc: null, versions: null })))
+          .catch(() => {});
+      }
+    }
     return ok;
   };
   const meta = (id: string) =>
     readIndex(storage).index.documents.find((entry) => entry.id === id) ?? null;
+
+  const commitPrepared = (prepared: ReturnType<typeof prepareIndex>): boolean =>
+    commit(prepared.writes, prepared.removed);
 
   const ensureMeta = async (id: string, at: string): Promise<DocumentMeta | null> => {
     const existing = meta(id);
@@ -359,33 +359,47 @@ export const documentsFor = (
   const unindex = async (id: string): Promise<DocumentSnapshot | null> => {
     if (!storage) return null;
     const raw = await backend.readDoc(id);
-    let parsedStored: StoredDocument | null = null;
-    if (raw !== null) {
-      try {
-        const parsed: unknown = JSON.parse(raw);
-        parsedStored = isStoredDocument(parsed) ? parsed : null;
-      } catch {
-        parsedStored = null;
-      }
-    }
+    const parsedStored = raw === null ? null : parseStoredDocument(raw);
     const versions = (await readVersions(backend, id)).state;
     const existing = meta(id);
     if (!parsedStored && !existing) return null;
     const { index, corrupt } = readIndex(storage);
+    // A tombstone revision makes an interrupted save's journal stale: the
+    // journal's base/next can no longer match the record, so recovery cannot
+    // re-index a document the user deleted.
+    const tombstone = parsedStored
+      ? await (async () => {
+          const revision = localId();
+          const result = await backend.writeDoc(
+            id,
+            JSON.stringify({ ...parsedStored, revision }),
+            parsedStored.revision,
+          );
+          return result === "ok" ? revision : null;
+        })()
+      : localId();
+    if (parsedStored && tombstone === null) return null;
     if (!corrupt) {
       const removed = commit({
         [DOCS_INDEX_KEY]: JSON.stringify({
           ...index,
           documents: index.documents.filter((entry) => entry.id !== id),
         }),
-        [docRevisionKey(id)]: null,
+        [docRevisionKey(id)]: tombstone,
       });
       if (!removed) return null;
     }
+    clearJournal(storage, id);
+    const fallbackRevision = tombstone ?? localId();
     return {
       id,
       meta: existing,
-      stored: parsedStored ?? { version: 1, text: "", doc: textToDoc("") },
+      stored: parsedStored ?? {
+        version: STORED_DOCUMENT_VERSION,
+        revision: fallbackRevision,
+        text: "",
+        doc: textToDoc(""),
+      },
       versions,
     };
   };
@@ -415,7 +429,7 @@ export const documentsFor = (
         index.documents.map(async (entry): Promise<DocumentModel | null> => {
           const text = await readText(entry.id);
           if (text === null) return null;
-          const versions = (await readVersions(backend, entry.id)).state.entries;
+          const read = await readVersions(backend, entry.id);
           return {
             id: entry.id,
             title: entry.title,
@@ -423,7 +437,8 @@ export const documentsFor = (
             updatedAt: entry.updatedAt,
             starred: entry.starred,
             text,
-            versions,
+            versions: read.state.entries,
+            versionsCorrupt: read.corrupt,
           };
         }),
       );
@@ -432,23 +447,29 @@ export const documentsFor = (
     async create({ text, index: withIndex, protectId }) {
       const id = localId();
       if (!storage) return id;
-      const stored: StoredDocument = { version: 1, text, doc: textToDoc(text) };
-      if (!(await backend.writeDoc(id, JSON.stringify(stored)))) return null;
+      const stored: StoredDocument = {
+        version: STORED_DOCUMENT_VERSION,
+        revision: localId(),
+        text,
+        doc: textToDoc(text),
+      };
+      if ((await backend.writeDoc(id, JSON.stringify(stored))) !== "ok") return null;
       if (withIndex) {
         const current = readIndex(storage);
         if (!current.corrupt) {
           const at = new Date().toISOString();
-          const prepared = prepareIndex(
-            {
-              ...current.index,
-              documents: upsertMeta(
-                current.index.documents,
-                metaFor({ id, text, at, starred: false, versions: emptyVersions() }),
-              ),
-            },
-            protectId,
+          commitPrepared(
+            prepareIndex(
+              {
+                ...current.index,
+                documents: upsertMeta(
+                  current.index.documents,
+                  metaFor({ id, text, at, starred: false, versions: emptyVersions() }),
+                ),
+              },
+              protectId,
+            ),
           );
-          commit(prepared.writes);
         }
       }
       return id;
@@ -475,11 +496,11 @@ export const documentsFor = (
         versionCount: existing?.versionCount ?? 0,
         versionBytes: existing?.versionBytes ?? 0,
       };
-      commit(
+      commitPrepared(
         prepareIndex({
           ...index,
           documents: upsertMeta(index.documents, next),
-        }).writes,
+        }),
       );
     },
     updateVersionMeta(id, { count, bytes }) {
@@ -488,7 +509,7 @@ export const documentsFor = (
       if (corrupt) return;
       const existing = index.documents.find((entry) => entry.id === id);
       if (!existing) return;
-      commit(
+      commitPrepared(
         prepareIndex({
           ...index,
           documents: upsertMeta(index.documents, {
@@ -496,7 +517,7 @@ export const documentsFor = (
             versionCount: count,
             versionBytes: bytes,
           }),
-        }).writes,
+        }),
       );
     },
     rename(id, rawTitle, fallbackText = "") {
@@ -523,11 +544,11 @@ export const documentsFor = (
         title: trimmed === "" ? null : trimmed,
         updatedAt: at,
       };
-      commit(
+      commitPrepared(
         prepareIndex({
           ...index,
           documents: upsertMeta(index.documents, next),
-        }).writes,
+        }),
       );
       return next;
     },
@@ -540,11 +561,11 @@ export const documentsFor = (
         index.documents.find((entry) => entry.id === id) ?? (await ensureMeta(id, at));
       if (!existing) return false;
       if (existing.starred === starred) return true;
-      commit(
+      commitPrepared(
         prepareIndex({
           ...index,
           documents: upsertMeta(index.documents, { ...existing, starred }),
-        }).writes,
+        }),
       );
       return true;
     },
@@ -561,7 +582,8 @@ export const documentsFor = (
       return snapshot;
     },
     unindex,
-    purge(id) {
+    async purge(id) {
+      clearJournal(storage, id);
       return backend.writeBatch([{ id, doc: null, versions: null }]);
     },
     readmit(id, nextMeta) {
@@ -577,7 +599,7 @@ export const documentsFor = (
       );
       // the restored content is a new revision for any other open tab
       prepared.writes[docRevisionKey(id)] = localId();
-      return commit(prepared.writes);
+      return commitPrepared(prepared);
     },
     async restore(snapshot) {
       if (!storage) return false;
@@ -598,7 +620,7 @@ export const documentsFor = (
         },
       ]);
       if (!contentOk) return false;
-      return commit(prepared.writes);
+      return commitPrepared(prepared);
     },
     async importAll(models, at, protectId) {
       if (!storage) return false;
@@ -608,7 +630,8 @@ export const documentsFor = (
       let documents = current.index.documents;
       for (const model of models) {
         const stored: StoredDocument = {
-          version: 1,
+          version: STORED_DOCUMENT_VERSION,
+          revision: localId(),
           text: model.text,
           doc: textToDoc(model.text),
         };
@@ -641,7 +664,7 @@ export const documentsFor = (
       const prepared = prepareIndex({ ...current.index, documents }, protectId);
       // imported content is a new revision for every imported document
       for (const model of models) prepared.writes[docRevisionKey(model.id)] = localId();
-      return commit(prepared.writes);
+      return commitPrepared(prepared);
     },
     reset() {
       if (!storage) return false;

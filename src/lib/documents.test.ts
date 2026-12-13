@@ -1,5 +1,7 @@
+import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, test } from "vite-plus/test";
 
+import { openContentBackend, localBackend } from "@/lib/content-backend";
 import {
   DOCS_INDEX_KEY,
   MAX_DOCUMENTS,
@@ -12,6 +14,7 @@ import {
   readIndex,
 } from "@/lib/documents";
 import type { DocumentModel } from "@/lib/documents";
+import { recoverJournals, writeJournal } from "@/lib/journal";
 import { textToDoc } from "@/lib/share-link";
 import { testSchema } from "@/test/schema";
 import { MemoryStorage } from "@/test/storages";
@@ -247,6 +250,44 @@ describe("documentsFor", () => {
     expect(index.documents.some((meta) => meta.id === "doc-0")).toBe(false);
     expect(storage.getItem(docKey("doc-0"))).toBeNull();
     expect(index.documents.some((meta) => meta.id === `doc-${MAX_DOCUMENTS + 1}`)).toBe(true);
+  });
+
+  test("the cap purge removes the pruned body from IndexedDB", async () => {
+    const storage = new MemoryStorage();
+    const backend = openContentBackend({ storage, factory: new IDBFactory() });
+    const store = documentsFor(storage, backend);
+    const models = Array.from({ length: MAX_DOCUMENTS + 1 }, (_, index) =>
+      model(index, { updatedAt: new Date(2026, 0, index + 1).toISOString() }),
+    );
+
+    expect(await store.importAll(models, AT)).toBe(true);
+    expect(store.meta("doc-0")).toBeNull();
+    // commit() purges after the synchronous index write; give the backend a
+    // turn before asserting
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await backend.readDoc("doc-0")).toBeNull();
+    expect(await backend.readVersions("doc-0")).toBeNull();
+    expect(await backend.readDoc("doc-1")).not.toBeNull();
+  });
+
+  test("a stale journal cannot resurrect a deleted document", async () => {
+    const storage = new MemoryStorage();
+    const backend = localBackend(storage);
+    const store = documentsFor(storage, backend);
+    const id = (await store.create({ text: "Level", index: true }))!;
+    await store.unindex(id);
+    // simulate a journal that was written before the delete but survived it
+    writeJournal(storage, id, {
+      id,
+      at: AT,
+      base: null,
+      next: "rev-2",
+      stored: { version: 2, revision: "rev-2", text: "Level", doc: textToDoc("Level") },
+    });
+
+    expect(await recoverJournals(storage, backend, store)).toHaveLength(0);
+    expect(store.meta(id)).toBeNull();
+    expect(await backend.readDoc(id)).toContain("Level");
   });
 
   test("an undo never prunes the document it restores", async () => {

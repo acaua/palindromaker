@@ -5,7 +5,7 @@ import { localBackend, openContentBackend } from "@/lib/content-backend";
 import { docKey, versionsKey } from "@/lib/content-keys";
 import { MemoryStorage } from "@/test/storages";
 
-const DOC = JSON.stringify({ version: 1, text: "Level" });
+const DOC = JSON.stringify({ version: 2, revision: "rev-1", text: "Level" });
 const VERSIONS = JSON.stringify({ version: 1, entries: [] });
 
 class FailingKeyStorage extends MemoryStorage {
@@ -18,12 +18,12 @@ class FailingKeyStorage extends MemoryStorage {
 }
 
 describe("the localStorage backend", () => {
-  test("reads and writes the legacy document and version keys", async () => {
+  test("reads and writes document and version keys", async () => {
     const storage = new MemoryStorage();
     const backend = localBackend(storage);
 
     expect(await backend.readDoc("one")).toBeNull();
-    expect(await backend.writeDoc("one", DOC)).toBe(true);
+    expect(await backend.writeDoc("one", DOC)).toBe("ok");
     expect(storage.getItem(docKey("one"))).toBe(DOC);
     expect(await backend.readDoc("one")).toBe(DOC);
 
@@ -34,6 +34,17 @@ describe("the localStorage backend", () => {
     expect(await backend.removeVersions("one")).toBe(true);
     expect(await backend.readDoc("one")).toBeNull();
     expect(await backend.readVersions("one")).toBeNull();
+  });
+
+  test("compare-and-write rejects a stale revision", async () => {
+    const storage = new MemoryStorage();
+    const backend = localBackend(storage);
+
+    expect(await backend.writeDoc("one", DOC, null)).toBe("ok");
+    const next = JSON.stringify({ version: 2, revision: "rev-2", text: "Noon" });
+    expect(await backend.writeDoc("one", next, "rev-1")).toBe("ok");
+    expect(await backend.writeDoc("one", DOC, "rev-1")).toBe("conflict");
+    expect(await backend.writeDoc("one", DOC, null)).toBe("conflict");
   });
 
   test("clear removes content keys but not preferences or the index", async () => {
@@ -77,7 +88,7 @@ describe("the localStorage backend", () => {
 
   test("without storage every write reports failure", async () => {
     const backend = localBackend(null);
-    expect(await backend.writeDoc("one", DOC)).toBe(false);
+    expect(await backend.writeDoc("one", DOC)).toBe("failed");
     expect(await backend.writeVersions("one", VERSIONS)).toBe(false);
     expect(await backend.removeDoc("one")).toBe(false);
     expect(await backend.clear()).toBe(false);
@@ -95,7 +106,7 @@ describe("the IndexedDB backend", () => {
     const { storage, backend } = make();
 
     expect(await backend.readDoc("one")).toBeNull();
-    expect(await backend.writeDoc("one", DOC)).toBe(true);
+    expect(await backend.writeDoc("one", DOC)).toBe("ok");
     expect(await backend.writeVersions("one", VERSIONS)).toBe(true);
     expect(await backend.readDoc("one")).toBe(DOC);
     expect(await backend.readVersions("one")).toBe(VERSIONS);
@@ -104,21 +115,32 @@ describe("the IndexedDB backend", () => {
     expect(await backend.removeVersions("one")).toBe(true);
     expect(await backend.readDoc("one")).toBeNull();
     expect(await backend.readVersions("one")).toBeNull();
-    // writes never touch the legacy keys once IndexedDB is in use
+    // writes never touch the localStorage keys once IndexedDB is in use
     expect(storage.getItem(docKey("one"))).toBeNull();
   });
 
-  test("reading a legacy key copies it across and removes the local copy", async () => {
+  test("copies a v2 localStorage fallback into IndexedDB", async () => {
     const { storage, backend } = make();
-    storage.setItem(docKey("legacy"), DOC);
-    storage.setItem(versionsKey("legacy"), VERSIONS);
+    storage.setItem(docKey("fallback"), DOC);
+    storage.setItem(versionsKey("fallback"), VERSIONS);
 
-    expect(await backend.readDoc("legacy")).toBe(DOC);
-    expect(await backend.readVersions("legacy")).toBe(VERSIONS);
-    expect(storage.getItem(docKey("legacy"))).toBeNull();
-    expect(storage.getItem(versionsKey("legacy"))).toBeNull();
-    // the copy is in IndexedDB now, so a second read still finds it
-    expect(await backend.readDoc("legacy")).toBe(DOC);
+    expect(await backend.readDoc("fallback")).toBe(DOC);
+    expect(await backend.readVersions("fallback")).toBe(VERSIONS);
+    // the fallback was written while IndexedDB was unavailable; it moves
+    // back into the primary store and the local copy is removed
+    expect(storage.getItem(docKey("fallback"))).toBeNull();
+    expect(storage.getItem(versionsKey("fallback"))).toBeNull();
+    expect(await backend.readDoc("fallback")).toBe(DOC);
+  });
+
+  test("compare-and-write is atomic in IndexedDB", async () => {
+    const { backend } = make();
+
+    expect(await backend.writeDoc("one", DOC, null)).toBe("ok");
+    const next = JSON.stringify({ version: 2, revision: "rev-2", text: "Noon" });
+    expect(await backend.writeDoc("one", next, "rev-1")).toBe("ok");
+    expect(await backend.writeDoc("one", DOC, "rev-1")).toBe("conflict");
+    expect(await backend.readDoc("one")).toBe(next);
   });
 
   test("a batch writes and deletes documents together", async () => {
@@ -142,7 +164,7 @@ describe("the IndexedDB backend", () => {
     expect(await backend.readDoc("two")).toBe(DOC);
   });
 
-  test("clear empties both stores and the legacy keys", async () => {
+  test("clear empties both stores and the local keys", async () => {
     const { storage, backend } = make();
     await backend.writeDoc("one", DOC);
     await backend.writeVersions("one", VERSIONS);
@@ -164,11 +186,30 @@ describe("the IndexedDB backend", () => {
     empty.close();
 
     const backend = openContentBackend({ storage: new MemoryStorage(), factory });
-    expect(await backend.writeDoc("one", DOC)).toBe(true);
+    expect(await backend.writeDoc("one", DOC)).toBe("ok");
     expect(await backend.readDoc("one")).toBe(DOC);
   });
 
-  test("a broken factory falls back to the legacy keys", async () => {
+  test("a failed open is retried instead of cached for the session", async () => {
+    const storage = new MemoryStorage();
+    const real = new IDBFactory();
+    let calls = 0;
+    const flaky = {
+      open: (name: string, version?: number) => {
+        calls += 1;
+        if (calls === 1) throw new Error("transient block");
+        return real.open(name, version);
+      },
+    } as unknown as IDBFactory;
+    const backend = openContentBackend({ storage, factory: flaky });
+
+    expect(await backend.readDoc("one")).toBeNull();
+    expect(await backend.writeDoc("one", DOC)).toBe("ok");
+    expect(await backend.readDoc("one")).toBe(DOC);
+    expect(calls).toBeGreaterThanOrEqual(2);
+  });
+
+  test("a broken factory falls back to the localStorage keys", async () => {
     const storage = new MemoryStorage();
     const broken = {
       open: () => {
@@ -177,7 +218,7 @@ describe("the IndexedDB backend", () => {
     } as unknown as IDBFactory;
     const backend = openContentBackend({ storage, factory: broken });
 
-    expect(await backend.writeDoc("one", DOC)).toBe(true);
+    expect(await backend.writeDoc("one", DOC)).toBe("ok");
     expect(storage.getItem(docKey("one"))).toBe(DOC);
   });
 });

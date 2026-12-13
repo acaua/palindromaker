@@ -99,6 +99,7 @@ function DocumentView({ id }: { id: string }) {
             docId: id,
             content: textToDoc(sampleContent(uiLanguage)),
             text: sampleContent(uiLanguage),
+            revision: "",
             mirrorEnabled: preferences.mirrorEnabled,
             finderOpen: preferences.finderOpen,
             starred: false,

@@ -1,4 +1,5 @@
 import { docKey, versionsKey } from "@/lib/content-keys";
+import { revisionOfRaw } from "@/lib/stored-document";
 import { applyStorageWrites } from "@/lib/storage-transaction";
 import { readRaw, storageKeys } from "@/lib/storage";
 import type { StorageLike } from "@/lib/storage";
@@ -6,8 +7,8 @@ import type { StorageLike } from "@/lib/storage";
 // Document bodies and timelines are JSON strings in two stores. The index and
 // preferences stay in localStorage: the library must render synchronously,
 // and those values are tiny. IndexedDB is where a library of 500 documents
-// actually fits, and the localStorage keys remain as the legacy read path
-// until a document is touched.
+// actually fits, and the localStorage keys remain the fallback path when
+// IndexedDB is unavailable.
 export interface ContentWrite {
   id: string;
   // undefined leaves the value alone; null removes it
@@ -15,9 +16,16 @@ export interface ContentWrite {
   versions?: string | null;
 }
 
+// `conflict` means the record moved since the caller read it; the caller must
+// surface a conflict rather than overwrite. `failed` means the write itself
+// could not land.
+export type DocWriteResult = "ok" | "conflict" | "failed";
+
 export interface ContentBackend {
   readDoc: (id: string) => Promise<string | null>;
-  writeDoc: (id: string, json: string) => Promise<boolean>;
+  // expectedRevision is undefined for a forced write (create/import), null
+  // for "only if no record exists", and a revision for compare-and-write.
+  writeDoc: (id: string, json: string, expectedRevision?: string | null) => Promise<DocWriteResult>;
   removeDoc: (id: string) => Promise<boolean>;
   readVersions: (id: string) => Promise<string | null>;
   writeVersions: (id: string, json: string) => Promise<boolean>;
@@ -45,6 +53,23 @@ export const localBackend = (storage: StorageLike | null): ContentBackend => {
       return false;
     }
   };
+  const writeDoc = async (
+    id: string,
+    json: string,
+    expectedRevision?: string | null,
+  ): Promise<DocWriteResult> => {
+    if (!storage) return "failed";
+    const key = docKey(id);
+    if (expectedRevision !== undefined) {
+      if (revisionOfRaw(readRaw(storage, key)) !== expectedRevision) return "conflict";
+    }
+    try {
+      storage.setItem(key, json);
+      return "ok";
+    } catch {
+      return "failed";
+    }
+  };
   const remove = async (key: string): Promise<boolean> => {
     if (!storage) return false;
     try {
@@ -56,7 +81,7 @@ export const localBackend = (storage: StorageLike | null): ContentBackend => {
   };
   return {
     readDoc: (id) => read(docKey(id)),
-    writeDoc: (id, json) => write(docKey(id), json),
+    writeDoc,
     removeDoc: (id) => remove(docKey(id)),
     readVersions: (id) => read(versionsKey(id)),
     writeVersions: (id, json) => write(versionsKey(id), json),
@@ -167,6 +192,28 @@ const writeValue = async (
   return true;
 };
 
+// The compare-and-write happens inside one readwrite transaction: reading the
+// old record and putting the new one are a single unit, so two tabs cannot
+// both pass the check.
+const writeDocValue = async (
+  database: IDBDatabase,
+  id: string,
+  value: string,
+  expectedRevision?: string | null,
+): Promise<DocWriteResult> => {
+  const transaction = database.transaction(DOC_STORE, "readwrite");
+  const store = transaction.objectStore(DOC_STORE);
+  const current = await requestResult(store.get(id));
+  const actual = typeof current === "string" ? revisionOfRaw(current) : null;
+  if (expectedRevision !== undefined && actual !== expectedRevision) {
+    transaction.abort();
+    return "conflict";
+  }
+  store.put(value, id);
+  await transactionDone(transaction);
+  return "ok";
+};
+
 const deleteValue = async (database: IDBDatabase, store: string, id: string): Promise<boolean> => {
   const transaction = database.transaction(store, "readwrite");
   transaction.objectStore(store).delete(id);
@@ -199,14 +246,18 @@ const clearStores = async (database: IDBDatabase): Promise<boolean> => {
   return true;
 };
 
-// IndexedDB first, the legacy localStorage key second. Reading a legacy
-// document copies it across and then removes the local copy, so a library
-// migrates as it is used (and completely on the first backup).
+// IndexedDB first; the per-document localStorage keys are the fallback when
+// IndexedDB is unavailable. There is no legacy single-document migration.
 const idbBackend = (storage: StorageLike | null, factory: IDBFactory): ContentBackend => {
   const local = localBackend(storage);
   let database: Promise<IDBDatabase | null> | null = null;
   const open = (): Promise<IDBDatabase | null> => {
-    database ??= openDatabase(factory);
+    database ??= openDatabase(factory).then((db) => {
+      // do not cache a failed open for the whole session: a transient block
+      // should be retried on the next operation
+      if (!db) database = null;
+      return db;
+    });
     return database;
   };
 
@@ -217,33 +268,37 @@ const idbBackend = (storage: StorageLike | null, factory: IDBFactory): ContentBa
       try {
         const value = await readValue(db, DOC_STORE, id);
         if (value !== null) return value;
-        const legacy = await local.readDoc(id);
-        if (legacy !== null) {
-          try {
-            if (await writeValue(db, DOC_STORE, id, legacy)) await local.removeDoc(id);
-          } catch {
-            // the legacy key still holds it; the next read retries
+        const fallback = await local.readDoc(id);
+        if (fallback !== null) {
+          // a v2 document written while IndexedDB was unavailable is copied
+          // back on the next successful read; an old v1 record is not
+          if (revisionOfRaw(fallback) !== null) {
+            try {
+              if (await writeValue(db, DOC_STORE, id, fallback)) await local.removeDoc(id);
+            } catch {
+              // the fallback still holds it; the next read retries
+            }
           }
         }
-        return legacy;
+        return fallback;
       } catch {
         return local.readDoc(id);
       }
     },
-    writeDoc: async (id, json) => {
+    writeDoc: async (id, json, expectedRevision) => {
       const db = await open();
-      if (!db) return local.writeDoc(id, json);
+      if (!db) return local.writeDoc(id, json, expectedRevision);
       try {
-        return await writeValue(db, DOC_STORE, id, json);
+        return await writeDocValue(db, id, json, expectedRevision);
       } catch {
-        return false;
+        return "failed";
       }
     },
     removeDoc: async (id) => {
       const db = await open();
       if (!db) return local.removeDoc(id);
       const idbOk = await deleteValue(db, DOC_STORE, id).catch(() => false);
-      // the legacy copy is best effort; IndexedDB is the copy that matters
+      // the local fallback is best effort; IndexedDB is the copy that matters
       await local.removeDoc(id);
       return idbOk;
     },
@@ -253,15 +308,17 @@ const idbBackend = (storage: StorageLike | null, factory: IDBFactory): ContentBa
       try {
         const value = await readValue(db, VERSION_STORE, id);
         if (value !== null) return value;
-        const legacy = await local.readVersions(id);
-        if (legacy !== null) {
+        const fallback = await local.readVersions(id);
+        if (fallback !== null) {
           try {
-            if (await writeValue(db, VERSION_STORE, id, legacy)) await local.removeVersions(id);
+            if (await writeValue(db, VERSION_STORE, id, fallback)) {
+              await local.removeVersions(id);
+            }
           } catch {
-            // the legacy key still holds it; the next read retries
+            // the fallback still holds it; the next read retries
           }
         }
-        return legacy;
+        return fallback;
       } catch {
         return local.readVersions(id);
       }

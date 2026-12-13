@@ -210,24 +210,28 @@ check or test blocks the deploy. A production build defaults to
 `WORKERS_CI_COMMIT_SHA=$(git rev-parse HEAD)` when deploying manually so the
 Sentry release and uploaded source maps match the bundle.
 
-### Rollback
+### Storage schema v2
 
-This release moves document bodies into IndexedDB. That migration is one-way:
-a build from before the document model cannot read IndexedDB, so rolling the
-Worker back would not show documents created or edited after this release.
+The current release stores each document as a **v2 record** with its own
+revision. That revision is compared and written in one IndexedDB transaction,
+so two tabs cannot both save the same base. The legacy single-document
+migration and the `documents-v1` rollback path were removed; an older build
+cannot read v2 content.
 
-Before rolling back:
+Before moving from a pre-v2 build:
 
 1. Export a backup from `/saved` (**Back up**). It is the portable copy.
-2. Do not clear site data.
-3. Roll the Worker version back, not the data.
+2. Clear site data only after the backup is saved; v2 does not import v1
+   records.
+3. An older `documents-v1` build will not show v2 documents. Restore the
+   backup only into a build that understands the v2 content model.
 
-The legacy `palindromaker:doc:v1` and per-document localStorage keys remain,
-so an older build still shows the pre-migration document. Documents in
-IndexedDB are not deleted; redeploying this release restores access. Restore
-the backup only into a build that understands the document model.
-
-The release is tagged `documents-v1`; deploy that tag to restore access.
+After the first successful save the app asks the browser for persistent
+storage (`navigator.storage.persist()`); a denial is quiet. That is a
+best-effort protection against eviction, not a backup. The schema and its
+safety rules are recorded in
+[ADR-0012](docs/adr/0012-stored-document-revisions.md); the backup remains the
+only durable copy and is not a sync service.
 
 ### CI setup (Workers Builds)
 

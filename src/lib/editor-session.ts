@@ -14,6 +14,8 @@ export interface DocumentSession {
   // the reading at mount: a pending document's title can index an accurate
   // meta without waiting on IndexedDB
   text: string;
+  // the record revision the first save compares against
+  revision: string;
   mirrorEnabled: boolean;
   finderOpen: boolean;
   starred: boolean;
@@ -42,6 +44,7 @@ export const openDocumentSession = async ({
     docId: id,
     content: stored.doc,
     text: stored.text,
+    revision: stored.revision,
     mirrorEnabled: preferences.mirrorEnabled,
     finderOpen: preferences.finderOpen,
     starred: meta?.starred ?? false,

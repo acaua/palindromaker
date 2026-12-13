@@ -74,6 +74,13 @@ The starter palindrome shown when storage holds nothing usable. One per UI langu
 One local text being written, with its own version history. It joins the library as a draft once it has letters; the editor always edits one document.
 _Avoid_: palindrome, note
 
+**Revision**:
+The compare-and-write token carried by a stored document. Two tabs cannot save the same base revision; a conflict is resolved by loading the other version or rebasing on it. It is not a timeline **Version**.
+_Avoid_: version (for the concurrency token)
+
+**Stored document**:
+The content backend's record for a document: its current text, TipTap JSON and revision. Schema v2; a pre-v2 record is not read.
+
 **Draft**:
 A document that is autosaved in this browser but not yet in the saved collection. Drafts are what the cap cleans up; they appear in the Drafts view.
 _Avoid_: unsaved (the draft is saved locally, just not promoted), temporary

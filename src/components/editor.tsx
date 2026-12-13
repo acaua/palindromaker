@@ -320,6 +320,7 @@ export default function Editor({
     storage,
     schema,
     docId: session.docId,
+    revision: session.revision,
     getText,
     onSaved: onPersisted,
     onSaveError: onSaveProblem,

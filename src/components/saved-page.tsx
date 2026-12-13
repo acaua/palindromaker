@@ -189,7 +189,9 @@ export default function SavedPage() {
   // document whose key can no longer be read.
   const backupJson = async (): Promise<string | null> => {
     const models = await documents.listModels();
-    const missing = Math.max(0, view.index.documents.length - models.length);
+    const missingDocuments = Math.max(0, view.index.documents.length - models.length);
+    const corruptTimelines = models.filter((model) => model.versionsCorrupt).length;
+    const missing = missingDocuments + corruptTimelines;
     missingRef.current = missing;
     setUnreadable(missing);
     const json = serializeBackup(buildBackup({ documents: models, at: new Date().toISOString() }));

@@ -4,9 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useAppEnvironment } from "@/components/app-environment-context";
 import { useI18n } from "@/hooks/use-i18n";
 import { clearShareFragment } from "@/lib/editor-session";
-import { schema } from "@/lib/editor-schema";
 import { recoverJournals } from "@/lib/journal";
-import { migrateStorage } from "@/lib/migrate";
 import { createLocalDocument } from "@/lib/open-document";
 import { sampleContent } from "@/lib/sample";
 import { readShareText } from "@/lib/share-link";
@@ -33,7 +31,6 @@ export default function HomePage() {
       // recover anything a save could not finish before choosing a document;
       // this updates the index too, so a recovered first edit is visible
       await recoverJournals(storage, backend, documents);
-      const migration = await migrateStorage(storage, schema, backend);
       // expired trash is purged on the same load, before a document is chosen
       void trashFor(storage, documents).sweep();
 
@@ -69,12 +66,11 @@ export default function HomePage() {
         }
       }
 
-      // no pointer: the most recently updated document, else the one the
-      // migration just created
+      // no pointer: the most recently updated document
       const recent = [...documents.index().index.documents].sort(
         (left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt),
       )[0];
-      const candidate = recent?.id ?? migration.firstDocId;
+      const candidate = recent?.id;
       if (candidate) {
         const text = await documents.readText(candidate);
         if (text !== null) {

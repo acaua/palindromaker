@@ -29,6 +29,7 @@ const makeSession = (overrides: Partial<DocumentSession> = {}): DocumentSession 
   docId: "test-doc",
   content: textToDoc("A b, b a"),
   text: "A b, b a",
+  revision: "rev-1",
   mirrorEnabled: false,
   finderOpen: false,
   starred: false,
@@ -97,7 +98,7 @@ describe("Editor", () => {
     const long = "a".repeat(2001);
     localStorage.setItem(
       docKey("test-doc"),
-      JSON.stringify({ version: 1, text: long, doc: textToDoc(long) }),
+      JSON.stringify({ version: 2, revision: "rev-long", text: long, doc: textToDoc(long) }),
     );
     renderEditor(makeSession({ content: textToDoc(long) }));
 

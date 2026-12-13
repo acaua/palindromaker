@@ -73,6 +73,7 @@ const makePersistence = (
   createPersistence(editor, {
     backend: localBackend(storage),
     docId: DOC_ID,
+    revision: null,
     storage,
     schema: testSchema,
     getText: () => "Ab, ba",
@@ -118,10 +119,14 @@ describe("readStoredDocument", () => {
 
   test("returns the stored text and doc", async () => {
     const storage = new MemoryStorage();
-    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Ab, ba", doc: docWith("Ab, ba") }));
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: 2, revision: "rev-1", text: "Ab, ba", doc: docWith("Ab, ba") }),
+    );
 
     expect(await readStoredDocument(localBackend(storage), testSchema, DOC_ID)).toEqual({
-      version: 1,
+      version: 2,
+      revision: "rev-1",
       text: "Ab, ba",
       doc: docWith("Ab, ba"),
     });
@@ -140,7 +145,8 @@ describe("createPersistence", () => {
     await settle();
 
     expect(JSON.parse(stored(storage) ?? "{}")).toEqual({
-      version: 1,
+      version: 2,
+      revision: expect.any(String),
       text: "Ab, ba",
       doc: editor.doc,
     });
@@ -159,7 +165,7 @@ describe("createPersistence", () => {
       onSaveError,
       backend: {
         ...localBackend(storage),
-        writeDoc: async () => false,
+        writeDoc: async () => "failed" as const,
       },
     });
 
@@ -181,7 +187,10 @@ describe("createPersistence", () => {
     const storage = new MemoryStorage();
     const editor = new FakeEditor();
     makePersistence(editor, storage);
-    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Level", doc: docWith("Level") }));
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: 2, revision: "rev-other", text: "Level", doc: docWith("Level") }),
+    );
 
     const events = new EventTarget();
     const persistence = makePersistence(editor, storage, { storageEvents: events });
@@ -200,7 +209,10 @@ describe("createPersistence", () => {
     makePersistence(editor, storage, { storageEvents: events, onConflict });
 
     editor.emit("update");
-    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Level", doc: docWith("Level") }));
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: 2, revision: "rev-other", text: "Level", doc: docWith("Level") }),
+    );
     events.dispatchEvent(storageEvent());
     await settle();
 
@@ -214,7 +226,10 @@ describe("createPersistence", () => {
     const events = new EventTarget();
     const persistence = makePersistence(editor, storage, { storageEvents: events });
     editor.emit("update");
-    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Level", doc: docWith("Level") }));
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: 2, revision: "rev-other", text: "Level", doc: docWith("Level") }),
+    );
     events.dispatchEvent(storageEvent());
     await settle();
 
@@ -236,7 +251,10 @@ describe("createPersistence", () => {
     makePersistence(editor, storage, { storageEvents: events, getText: () => text });
 
     editor.emit("update");
-    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Other", doc: docWith("Other") }));
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
+    );
     storage.setItem(REVISION, "other-revision");
     events.dispatchEvent(storageEvent());
     await settle();
@@ -257,7 +275,10 @@ describe("createPersistence", () => {
     const persistence = makePersistence(editor, storage, { storageEvents: events });
 
     editor.emit("update");
-    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Other", doc: docWith("Other") }));
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
+    );
     events.dispatchEvent(storageEvent());
     await settle();
     expect(storage.getItem(conflictKey(DOC_ID))).not.toBeNull();
@@ -273,11 +294,14 @@ describe("createPersistence", () => {
     const events = new EventTarget();
     const persistence = makePersistence(editor, storage, {
       storageEvents: events,
-      backend: { ...localBackend(storage), writeDoc: async () => false },
+      backend: { ...localBackend(storage), writeDoc: async () => "failed" as const },
     });
 
     editor.emit("update");
-    storage.setItem(KEY, JSON.stringify({ version: 1, text: "Other", doc: docWith("Other") }));
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
+    );
     events.dispatchEvent(storageEvent());
     await settle();
 
@@ -286,6 +310,39 @@ describe("createPersistence", () => {
     await settle();
     // the write failed, so the recovery copy must survive
     expect(storage.getItem(conflictKey(DOC_ID))).not.toBeNull();
+  });
+
+  test("two tabs saving the same revision produce one winner and one conflict", async () => {
+    const storage = new MemoryStorage();
+    const first = new FakeEditor();
+    const second = new FakeEditor();
+    const saved = vi.fn();
+    const conflicted = vi.fn();
+    const events = new EventTarget();
+
+    makePersistence(first, storage, {
+      revision: null,
+      getText: () => "one",
+      storageEvents: events,
+      onSaved: saved,
+      onConflict: conflicted,
+    });
+    makePersistence(second, storage, {
+      revision: null,
+      getText: () => "two",
+      storageEvents: events,
+      onSaved: saved,
+      onConflict: conflicted,
+    });
+
+    first.emit("update");
+    second.emit("update");
+    vi.advanceTimersByTime(500);
+    await settle();
+
+    expect(saved).toHaveBeenCalledTimes(1);
+    expect(conflicted).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(stored(storage) ?? "{}").text).toBeTruthy();
   });
 
   test("unmounting flushes a pending save", async () => {

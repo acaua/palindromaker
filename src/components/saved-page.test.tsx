@@ -38,7 +38,10 @@ const seed = (documents: DocumentMeta[], texts: Record<string, string>) => {
     JSON.stringify({ version: 1, documents, lastBackupAt: null }),
   );
   for (const [id, text] of Object.entries(texts)) {
-    localStorage.setItem(docKey(id), JSON.stringify({ version: 1, text, doc: textToDoc(text) }));
+    localStorage.setItem(
+      docKey(id),
+      JSON.stringify({ version: 2, revision: `rev-${id}`, text, doc: textToDoc(text) }),
+    );
   }
 };
 
@@ -340,7 +343,15 @@ describe("the library", () => {
 
   test("a corrupt index offers raw export and a reset that clears the orphan keys", async () => {
     localStorage.setItem(DOCS_INDEX_KEY, "{broken");
-    localStorage.setItem(docKey("orphan"), JSON.stringify({ version: 1, text: "Level" }));
+    localStorage.setItem(
+      docKey("orphan"),
+      JSON.stringify({
+        version: 2,
+        revision: "rev-orphan",
+        text: "Level",
+        doc: textToDoc("Level"),
+      }),
+    );
     await renderLibrary();
 
     expect(screen.getByText(/couldn’t be read/)).not.toBeNull();
@@ -367,6 +378,20 @@ describe("the library", () => {
       lastBackupAt: string | null;
     };
     // a partial backup is not a completed backup
+    expect(index.lastBackupAt).toBeNull();
+  });
+
+  test("a backup counts a corrupt timeline as unreadable and does not mark backed up", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+    localStorage.setItem(versionsKey("one"), "{broken");
+    await renderLibrary();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back up" }));
+
+    expect(await screen.findByText(/1 document couldn’t be read/)).not.toBeNull();
+    const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+      lastBackupAt: string | null;
+    };
     expect(index.lastBackupAt).toBeNull();
   });
 
