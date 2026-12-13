@@ -48,7 +48,7 @@ jobs:
           cache: true
           run-install: |
             - args: ["--frozen-lockfile"]
-      - run: pnpm exec playwright install chromium --with-deps
+      - run: pnpm exec playwright install chromium firefox webkit --with-deps
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

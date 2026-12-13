@@ -30,7 +30,8 @@ the same six languages as the dictionaries, and an About page explains the idea.
   [Sentry](https://sentry.io/) (EU) for scrubbed browser error reports; source
   maps upload from the production build.
 - Vitest (unit, split between a node and a happy-dom environment) and Playwright
-  (Chromium e2e, including axe accessibility sweeps)
+  (Chromium full suite plus Firefox/WebKit/mobile-Safari smoke, including axe
+  accessibility sweeps)
 
 ## Getting started
 
@@ -46,16 +47,16 @@ Open http://localhost:5173.
 
 ## Scripts
 
-| Script               | What it does                                        |
-| -------------------- | --------------------------------------------------- |
-| `pnpm dev`           | Start the dev server                                |
-| `pnpm build`         | Production build to `dist/`                         |
-| `pnpm preview`       | Serve the production build                          |
-| `pnpm deploy`        | Build and deploy to Cloudflare                      |
-| `pnpm test`          | Unit tests (Vitest)                                 |
-| `pnpm test:coverage` | Unit tests with a coverage summary                  |
-| `pnpm test:e2e`      | Browser tests (Playwright, Chromium)                |
-| `pnpm check`         | Format, lint, type-check, unit tests, license check |
+| Script               | What it does                                               |
+| -------------------- | ---------------------------------------------------------- |
+| `pnpm dev`           | Start the dev server                                       |
+| `pnpm build`         | Production build to `dist/`                                |
+| `pnpm preview`       | Serve the production build                                 |
+| `pnpm deploy`        | Build and deploy to Cloudflare                             |
+| `pnpm test`          | Unit tests (Vitest)                                        |
+| `pnpm test:coverage` | Unit tests with a coverage summary                         |
+| `pnpm test:e2e`      | Browser tests (Playwright, Chromium + cross-browser smoke) |
+| `pnpm check`         | Format, lint, type-check, unit tests, license check        |
 
 ## Word finder
 

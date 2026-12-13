@@ -1,4 +1,5 @@
 import { BSKY_API, atUriFor, parseAtUri } from "@/lib/bluesky-post";
+import { anySignal } from "@/lib/abort-signal";
 import type { FacetRange } from "@/lib/annotated-text";
 import { isDidAccount, isHandleAccount } from "@/lib/bluesky-account";
 import { activeLabels, authorLabelValues, recordLabelValues } from "@/lib/bluesky-labels";
@@ -194,9 +195,7 @@ export const requestSignal = (
   signal?: AbortSignal,
   timeoutMs: number = REQUEST_TIMEOUT_MS,
 ): AbortSignal =>
-  signal
-    ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
-    : AbortSignal.timeout(timeoutMs);
+  signal ? anySignal([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
 
 export const fetchPost = async (
   uri: string,

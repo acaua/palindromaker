@@ -1,4 +1,18 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
+
+// macOS 27 TCC protects the real Firefox app-data directory, so Playwright's
+// Firefox 159 exits with "Could not find profile folder" when launched as a
+// bare binary. A fresh CFFIXED_USER_HOME is the documented workaround
+// (microsoft/playwright#42768); Linux CI does not need it.
+const firefoxHome =
+  process.platform === "darwin" ? mkdtempSync(join(tmpdir(), "palindromaker-firefox-")) : undefined;
+const launchEnv = Object.fromEntries(
+  Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
+);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -21,6 +35,31 @@ export default defineConfig({
       name: "mobile",
       testMatch: /(reader|word-finder-mobile)\.spec\.ts/,
       use: { ...devices["Pixel 7"] },
+    },
+    {
+      // the cross-browser contract; the full suite stays on Chromium
+      name: "firefox",
+      testMatch: /smoke\.spec\.ts/,
+      use: {
+        ...devices["Desktop Firefox"],
+        ...(firefoxHome
+          ? {
+              launchOptions: {
+                env: { ...launchEnv, CFFIXED_USER_HOME: firefoxHome },
+              },
+            }
+          : {}),
+      },
+    },
+    {
+      name: "webkit",
+      testMatch: /smoke\.spec\.ts/,
+      use: { ...devices["Desktop Safari"] },
+    },
+    {
+      name: "mobile-safari",
+      testMatch: /smoke\.spec\.ts/,
+      use: { ...devices["iPhone 15"] },
     },
   ],
   webServer: {

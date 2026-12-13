@@ -6,13 +6,13 @@ Palindromaker: a React 19 + TypeScript (strict) single-page editor for crafting 
 
 Toolchain lives in `vp` (installed automatically as a devDependency; scripts run it through pnpm).
 
-| Command                       | Purpose                                       |
-| ----------------------------- | --------------------------------------------- |
-| `pnpm dev`                    | Dev server at http://localhost:5173           |
-| `pnpm test`                   | Unit tests (Vitest), single run               |
-| `pnpm test:coverage`          | Unit tests plus a coverage summary            |
-| `pnpm test:e2e`               | Playwright (Chromium), auto-starts `pnpm dev` |
-| `pnpm build` / `pnpm preview` | Static build to `dist/` / serve it            |
+| Command                       | Purpose                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| `pnpm dev`                    | Dev server at http://localhost:5173                                      |
+| `pnpm test`                   | Unit tests (Vitest), single run                                          |
+| `pnpm test:coverage`          | Unit tests plus a coverage summary                                       |
+| `pnpm test:e2e`               | Playwright (Chromium full + cross-browser smoke), auto-starts `pnpm dev` |
+| `pnpm build` / `pnpm preview` | Static build to `dist/` / serve it                                       |
 
 - `pnpm check` = format + lint + typecheck (`vp check`) **plus unit tests** (`vp test run`) and the production license check (`pnpm check:licenses`) — a full check. Type checks run through Vite+'s bundled tsgo because `lint.options.typeCheck` is on in `vite.config.ts`; there is no separate `typecheck` script.
 - `pnpm deploy` (`wrangler deploy`) builds via `build.command` in `wrangler.jsonc`, which is `pnpm check && vp build` — the bare `vp check` runs format/lint/typechecks but **no tests**, so the deploy spells out the `pnpm check` script (`vp check && vp test run && pnpm check:licenses`) and a failing test or disallowed production license blocks it too.
@@ -96,7 +96,8 @@ Toolchain lives in `vp` (installed automatically as a devDependency; scripts run
   (`reuseExistingServer`): a stale dev server from another toolchain state
   makes the whole e2e suite fail with render timeouts for no test-visible
   reason — `lsof -nP -iTCP:5173 -sTCP:LISTEN` and kill it first.
-- Playwright tests need Chromium installed: `pnpm exec playwright install chromium`.
+- Playwright tests need Chromium, Firefox and WebKit installed: `pnpm exec playwright install chromium firefox webkit`. `pnpm test:e2e` runs the full suite on Chromium, the reader/finder touch specs on a Pixel 7 Chromium project, and `e2e/smoke.spec.ts` on Chromium, Firefox, WebKit and mobile Safari.
+- On macOS 27, Playwright's Firefox 159 exits with "Could not find profile folder" when launched as a bare binary because TCC protects the real Firefox app-data directory. `playwright.config.ts` gives the Firefox project a fresh `CFFIXED_USER_HOME` on darwin (the Playwright issue #42768 workaround); do not remove it. CI on Linux does not need it.
 - Decoration styling comes from `src/lib/letter-palette.ts` (`CENTER_BACKGROUND`, `GAP_BACKGROUND`, `PIVOT_BACKGROUND`, `MIRROR_BACKGROUND`, `CENTER_CLASSES` and `letterClasses()`), with the `pm-center1`/`pm-center2` bracket rules in `src/styles/globals.css`; the e2e suite asserts on those class names, so a palette change updates the module and its assertions together.
 - `e2e/navigation.spec.ts` opens `/about` directly and expects it to render; that relies on `not_found_handling: "single-page-application"` in `wrangler.jsonc` (the static host serves the SPA for every path) — a local preview that lacks the fallback will fail this test.
 - `e2e/share.spec.ts` copies the link by opening the Share dropdown and clicking Copy link, whose "Copied!" feedback **renames the trigger**: locate asserted states by the copied name, not the resting one. Clipboard coverage grants `test.use({ permissions: ["clipboard-read", "clipboard-write"] })` and polls `navigator.clipboard.readText` because the read races the copy.
