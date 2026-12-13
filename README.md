@@ -90,10 +90,11 @@ The word lists keep their own licenses. The application code is **MIT**
 IME-USP source page, and the other five lists are MIT. The full notices,
 including the bundled dependencies, are in
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md); the short data notice is
-[`public/dictionary/NOTICE`](public/dictionary/NOTICE). The IME-USP list was
-prepared from the GPL-2.0 `br.ispell` dictionary; written confirmation of the
-list's license is pending, and
-[ADR-0011](docs/adr/0011-mit-code-and-cc-by-data.md) records the fallback.
+[`public/dictionary/NOTICE`](public/dictionary/NOTICE). The project relies on
+the IME-USP page's published CC BY 4.0 statement for the list. The IME-USP
+list was prepared from the GPL-2.0 `br.ispell` dictionary;
+[ADR-0011](docs/adr/0011-mit-code-and-cc-by-data.md) records that origin and
+the fallback if a rights holder ever objects.
 [ADR-0007](docs/adr/0007-pt-br-dictionary-licensing.md) is superseded.
 
 ## Daily challenge

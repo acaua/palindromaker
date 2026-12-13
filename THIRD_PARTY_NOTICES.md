@@ -15,9 +15,10 @@ licenses, described below. This file does not relicense them.
   International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
 - **Underlying dictionary:** the source page states the list was prepared from
   the `br.ispell` dictionary by Ricardo Ueda Karpischek. The `br.ispell`
-  project is GPL-2.0. See
+  project is GPL-2.0. The project relies on the IME-USP page's published
+  CC BY 4.0 statement for the list; see
   [ADR-0011](docs/adr/0011-mit-code-and-cc-by-data.md) for the licensing
-  decision and the pending written confirmation.
+  decision and the recorded origin.
 - The file is redistributed unmodified as `pt-br.txt`: 2,927,338 bytes,
   261,788 lines, SHA-256
   `36ae3cead899c9746d116d2332422bc5ba23476132449d9f06911ef396bf3558`.

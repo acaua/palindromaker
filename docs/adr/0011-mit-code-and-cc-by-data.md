@@ -32,15 +32,17 @@ Apache-2.0 or Unlicense. None is GPL or AGPL.
 - The code license does not override the data licenses; the notices state
   which license applies to what.
 
-## Risk and follow-up
+## License basis and fallback
 
 The IME-USP page also says the list was prepared from the GPL-2.0 `br.ispell`
-dictionary. The source page is the best evidence for the list's license, but
-the derivative-work question is not settled by it. Written confirmation from
-IME-USP is being sought. If the rights holder says the list is GPL-2.0-only,
-the fallback is to relicense the application as GPL-2.0 or replace the word
-list; the MIT code license itself is unaffected, only the combined
-distribution is.
+dictionary. The project relies on the IME-USP page as the authoritative
+license statement for the list: the page publishes CC BY 4.0, so no separate
+permission or written confirmation is being sought. The underlying GPL-2.0
+origin is recorded here for transparency.
+
+If a rights holder later asserts that the list is GPL-2.0-only, the fallback
+is to relicense the application as GPL-2.0 or replace the word list; the MIT
+code license itself is unaffected, only the combined distribution is.
 
 ADR-0007 is superseded: its “choosing MIT requires replacing the data”
 conclusion followed from the incorrect GPL premise. Its dictionary-quality
@@ -53,6 +55,6 @@ analysis remains useful if the data ever has to be replaced.
 - A production license check should keep GPL/AGPL/SSPL code dependencies out
   of an MIT bundle; Apache-2.0, BSD and ISC dependencies are acceptable with
   notices.
-- The public release proceeds on the CC BY 4.0 interpretation while written
-  confirmation is pending. The ADR records the fallback rather than hiding
-  the risk.
+- The public release relies on the IME-USP page's published CC BY 4.0
+  statement. The ADR records the factual GPL-2.0 origin and the fallback if a
+  rights holder ever objects.
