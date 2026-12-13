@@ -20,7 +20,7 @@ The version timeline could lose the reading a writer cares about:
 
 - Version gains `pinned` and `palindromic`. The ordinary 30-version / 200k caps count unpinned versions only; pins add up to 50 / 1M, oldest pin released first. Never coalesce a pinned or palindromic entry; prune unpinned non-palindromes first.
 - Pins bypass the three-letter floor (a two-letter palindrome is a real reading); `MAX_VERSION_TEXT` still applies.
-- Save = pin + star. Pin failures still star and warn. Version results are typed (`appended | duplicate | too_long | too_short | failed`).
+- Save = star + pin (the star lands first). Pin failures still star and warn. Version results are typed (`appended | duplicate | too_long | too_short | failed`).
 - Baseline on open for indexed documents only, recorded as `manual`, never firing the version hint.
 - History drawer: "Kept" badge, Clear unpinned (two-step), corrupt timeline keeps "Reset history (all)", restore blocked only on a failed snapshot.
 - Undo/redo buttons in the status bar, session-scoped.
@@ -37,3 +37,10 @@ The version timeline could lose the reading a writer cares about:
 - `06` conflict recovery
 - `07` durable trash
 - `08` e2e and docs
+
+### Follow-ups
+
+- `09` per-row Keep (needs-triage)
+- `10` "that was a palindrome" restore strip (needs-triage)
+- `11` persist storage + backup nudge (needs-triage)
+- `12` raw export for schema-invalid documents (needs-triage)
