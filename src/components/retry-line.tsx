@@ -1,5 +1,7 @@
 import { useI18n } from "@/hooks/use-i18n";
 import { useCountdown } from "@/hooks/use-countdown";
+import { RATE_LIMIT_SECONDS } from "@/lib/bluesky-api";
+import type { SearchPartial } from "@/lib/bluesky-api";
 import { retryIn } from "@/lib/i18n";
 import type { ThrottleInfo } from "@/lib/throttle";
 
@@ -51,6 +53,32 @@ export const ThrottledRetry = ({
       onRetry={onRetry}
       retryLabel={remaining > 0 ? retryIn(lang, remaining) : t("explore.retry")}
       disabled={remaining > 0}
+    />
+  );
+};
+
+// A merged tag search can answer for some spellings and be throttled on
+// others. The list is still shown, but the surface says it is incomplete and
+// holds the retry until the cooldown ends — the same countdown as a fully
+// throttled search, because the missing spelling will be rate-limited by the
+// same endpoint.
+export const PartialResults = ({
+  partial,
+  onRetry,
+}: {
+  partial: SearchPartial;
+  onRetry: () => void;
+}) => {
+  const { lang, t } = useI18n();
+  const remaining = useCountdown(partial.rateLimited ? RATE_LIMIT_SECONDS : 0, partial.retryAt);
+  const held = partial.rateLimited && remaining > 0;
+  return (
+    <RetryLine
+      message={partial.rateLimited ? t("explore.partialRateLimited") : t("explore.partialError")}
+      tone="warn"
+      onRetry={onRetry}
+      retryLabel={held ? retryIn(lang, remaining) : t("explore.retry")}
+      disabled={held}
     />
   );
 };

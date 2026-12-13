@@ -136,6 +136,8 @@ export const en = {
   "explore.loading": "Loading posts…",
   "explore.empty": "No posts found right now. Try another language or check back later.",
   "explore.rateLimited": "Bluesky is rate-limiting requests. Try again in a moment.",
+  "explore.partialError": "Some hashtags couldn’t be loaded, so this list may be incomplete.",
+  "explore.partialRateLimited": "Some hashtags are rate-limited, so this list may be incomplete.",
   "explore.error": "Couldn’t load posts.",
   "explore.badRequest": "Bluesky couldn’t process this search.",
   "explore.offline": "You’re offline. Reconnect to load posts.",

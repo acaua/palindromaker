@@ -141,6 +141,10 @@ export const it: Table = {
   "explore.loading": "Caricamento dei post…",
   "explore.empty": "Nessun post trovato al momento. Prova un’altra lingua o torna più tardi.",
   "explore.rateLimited": "Bluesky sta limitando le richieste. Riprova tra un momento.",
+  "explore.partialError":
+    "Non è stato possibile caricare alcuni hashtag, quindi questo elenco potrebbe essere incompleto.",
+  "explore.partialRateLimited":
+    "Alcuni hashtag sono limitati, quindi questo elenco potrebbe essere incompleto.",
   "explore.error": "Impossibile caricare i post.",
   "explore.badRequest": "Bluesky non ha potuto elaborare questa ricerca.",
   "explore.offline": "Nessuna connessione. Riconnettiti per caricare i post.",

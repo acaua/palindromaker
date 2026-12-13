@@ -43,8 +43,9 @@ const MODES: Record<SurfaceName, ModerationMode> = {
 };
 
 const LISTING_SURFACES: Record<ListingSurface, SurfaceRule> = {
-  // the legacy filter: post labels only, and the result must really carry the
-  // tag the search ran for
+  // the result must really carry the tag the search ran for; content labels
+  // (post and self-record) match the reader's, so a restricted post cannot
+  // slip into the list only to lose its palindrome when opened
   hashtagExplore: {
     candidate: (post, context) => !context.tags || isTaggedWith(post, context.tags),
     includes: (_post, view) => !view.restricted,

@@ -19,18 +19,39 @@ describe("surfaceListing", () => {
     expect(listing.items.map(({ post }) => post)).toEqual([tagged]);
   });
 
-  test("hashtag explore keeps the legacy post-label filter", () => {
+  test("hashtag explore applies content labels but keeps ignoring account access labels", () => {
     const adult = makePost({ tags: ["palindromo"], labels: ["porn"] });
+    const hidden = makePost({
+      uri: `${makePost().uri}2`,
+      tags: ["palindromo"],
+      labels: ["!hide"],
+    });
+    const selfLabeled = makePost({
+      uri: `${makePost().uri}3`,
+      tags: ["palindromo"],
+      recordLabels: ["!hide"],
+    });
+    const malformed = makePost({
+      uri: `${makePost().uri}4`,
+      tags: ["palindromo"],
+      recordLabels: ["!malformed-label"],
+    });
     const accountHidden = makePost({
+      uri: `${makePost().uri}5`,
       tags: ["palindromo"],
       author: { ...makePost().author, accountLabels: ["!hide"] },
     });
 
-    const listing = surfaceListing([adult, accountHidden], "hashtagExplore", { tags });
+    const listing = surfaceListing(
+      [adult, hidden, selfLabeled, malformed, accountHidden],
+      "hashtagExplore",
+      { tags },
+    );
 
-    // the legacy filter reads post labels only: an account-level access label
-    // does not hide the post here
+    // content labels match the reader; an account-level access label still
+    // does not hide the post from a public hashtag search
     expect(listing.items.map(({ post }) => post)).toEqual([accountHidden]);
+    expect(listing.restricted).toBe(4);
     expect(listing.allRestricted).toBe(false);
   });
 

@@ -143,6 +143,10 @@ export const fr: Table = {
   "explore.empty":
     "Aucune publication trouvée pour l’instant. Essayez une autre langue ou revenez plus tard.",
   "explore.rateLimited": "Bluesky limite les requêtes. Réessayez dans un instant.",
+  "explore.partialError":
+    "Certains hashtags n’ont pas pu être chargés, cette liste peut donc être incomplète.",
+  "explore.partialRateLimited":
+    "Certains hashtags sont limités, cette liste peut donc être incomplète.",
   "explore.error": "Impossible de charger les publications.",
   "explore.badRequest": "Bluesky n’a pas pu traiter cette recherche.",
   "explore.offline": "Vous êtes hors ligne. Reconnectez-vous pour charger les publications.",

@@ -36,9 +36,18 @@ export interface BlueskyAuthorFeedPage {
 
 export type SearchSort = "top" | "latest";
 
+// A merged tag search can succeed for some spellings and fail for others.
+// `failed` is how many queries did not answer; a throttled one also carries
+// the cooldown deadline so the surface can hold its retry.
+export interface SearchPartial {
+  failed: number;
+  rateLimited: boolean;
+  retryAt?: number;
+}
+
 export type ApiFailureReason = "notFound" | "rateLimited" | "badRequest" | "error" | "offline";
 
-export type ApiResult<T> = { ok: true; value: T } | ApiFailure;
+export type ApiResult<T> = { ok: true; value: T; partial?: SearchPartial } | ApiFailure;
 
 export type ApiFailure = {
   ok: false;
@@ -156,7 +165,22 @@ export const mapPost = (
 
 const RATE_LIMIT_TTL = 60_000;
 export const RATE_LIMIT_SECONDS = RATE_LIMIT_TTL / 1000;
+// a session can touch many searches/threads/feeds; expired keys are useless
+// and an unbounded map is a leak
+const RATE_LIMIT_MAX_ENTRIES = 100;
 const rateLimitUntil = new Map<string, number>();
+
+const pruneRateLimits = (): void => {
+  const now = Date.now();
+  for (const [key, retryAt] of rateLimitUntil) {
+    if (retryAt <= now) rateLimitUntil.delete(key);
+  }
+  while (rateLimitUntil.size >= RATE_LIMIT_MAX_ENTRIES) {
+    const oldest = rateLimitUntil.keys().next().value;
+    if (oldest === undefined) break;
+    rateLimitUntil.delete(oldest);
+  }
+};
 
 const rateLimitFailure = (key: string): ApiFailure | null => {
   const retryAt = rateLimitUntil.get(key);
@@ -167,6 +191,7 @@ const rateLimitFailure = (key: string): ApiFailure | null => {
 };
 
 const rememberRateLimit = (key: string): number => {
+  pruneRateLimits();
   const retryAt = Date.now() + RATE_LIMIT_TTL;
   rateLimitUntil.set(key, retryAt);
   return retryAt;
@@ -478,17 +503,19 @@ export const searchQueries = async (
     if (result.ok) lists.push(result.value);
     else failures.push(result);
   }
+  const rateLimited = failures.some((failure) => failure.reason === "rateLimited");
+  const retryAt = Math.max(
+    0,
+    ...failures
+      .filter((failure) => failure.reason === "rateLimited" && failure.retryAt !== undefined)
+      .map((failure) => failure.retryAt!),
+  );
   if (lists.length === 0) {
-    const reason = failures.some((failure) => failure.reason === "rateLimited")
+    const reason = rateLimited
       ? "rateLimited"
       : failures.some((failure) => failure.reason === "badRequest")
         ? "badRequest"
         : "error";
-    const retryAt = Math.max(
-      ...failures
-        .filter((failure) => failure.reason === "rateLimited" && failure.retryAt !== undefined)
-        .map((failure) => failure.retryAt!),
-    );
     return retryAt > 0 ? { ok: false, reason, retryAt } : { ok: false, reason };
   }
 
@@ -504,5 +531,17 @@ export const searchQueries = async (
       if (merged.length >= SEARCH_LIMIT) break;
     }
   }
-  return { ok: true, value: merged };
+  return {
+    ok: true,
+    value: merged,
+    ...(failures.length > 0
+      ? {
+          partial: {
+            failed: failures.length,
+            rateLimited,
+            ...(retryAt > 0 ? { retryAt } : {}),
+          } satisfies SearchPartial,
+        }
+      : {}),
+  };
 };

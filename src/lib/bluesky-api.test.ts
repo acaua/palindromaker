@@ -678,7 +678,8 @@ describe("isRestrictedPost", () => {
     );
 
     expect(result.ok && isRestrictedPost(result.value)).toBe(true);
-    expect(result.ok && isRestrictedPost(result.value, "hashtagExplore")).toBe(false);
+    // the public listing applies the same malformed-label rule
+    expect(result.ok && isRestrictedPost(result.value, "hashtagExplore")).toBe(true);
   });
 
   test("does not treat record hashtags as Explore facets", async () => {
@@ -856,7 +857,7 @@ describe("searchQueries", () => {
     });
   });
 
-  test("a partial throttle still returns what succeeded", async () => {
+  test("a partial throttle still returns what succeeded, marked partial", async () => {
     const fetchImpl: typeof fetch = async (input) =>
       queryOf(input) === "#a"
         ? jsonResponse({ posts: [postView()] })
@@ -865,7 +866,37 @@ describe("searchQueries", () => {
     expect(await searchQueries(["#a", "#b"], "top", fetchImpl)).toEqual({
       ok: true,
       value: [expect.objectContaining({ uri: URI })],
+      partial: { failed: 1, rateLimited: true, retryAt: expect.any(Number) },
     });
+  });
+
+  test("a partial non-throttle failure is marked but does not hold a retry", async () => {
+    const fetchImpl: typeof fetch = async (input) =>
+      queryOf(input) === "#a"
+        ? jsonResponse({ posts: [postView()] })
+        : new Response("", { status: 401 });
+
+    expect(await searchQueries(["#a", "#b"], "top", fetchImpl)).toEqual({
+      ok: true,
+      value: [expect.objectContaining({ uri: URI })],
+      partial: { failed: 1, rateLimited: false },
+    });
+  });
+
+  test("the rate-limit map is pruned to a cap so a session cannot leak keys", async () => {
+    let calls = 0;
+    const fetchImpl: typeof fetch = async () => {
+      calls += 1;
+      return new Response("", { status: 403 });
+    };
+    for (let index = 0; index < 105; index++) {
+      await searchTaggedPosts(`#q${index}`, "top", fetchImpl);
+    }
+    // #q0 is older than the 100-entry cap, so it was evicted instead of
+    // answering from the throttle map; the request goes out again
+    const before = calls;
+    await searchTaggedPosts("#q0", "top", fetchImpl);
+    expect(calls).toBe(before + 1);
   });
 
   test("all throttled is rateLimited, all failing is an error, 400 is badRequest", async () => {

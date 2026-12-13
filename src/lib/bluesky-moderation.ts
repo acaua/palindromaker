@@ -18,7 +18,10 @@ export const isRestrictedPost = (
   mode: ModerationMode = "loggedOut",
 ): boolean => {
   if (mode === "hashtagExplore") {
-    return post.labels.some((label) => LEGACY_HASHTAG_LABELS.has(label));
+    // a public search must apply the same content labels as the reader,
+    // including self-labels carried on the record, or a post could appear
+    // here and have its palindrome withheld when opened
+    return [...post.labels, ...post.recordLabels].some((label) => RESTRICTED_LABELS.has(label));
   }
   const labels = [...post.labels, ...post.recordLabels];
   if (mode === "loggedOut") {

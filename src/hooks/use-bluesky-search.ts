@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { searchQueries, unwrapApiResult } from "@/lib/bluesky-api";
-import type { SearchSort } from "@/lib/bluesky-api";
+import { BlueskyRequestError, RATE_LIMIT_SECONDS, searchQueries } from "@/lib/bluesky-api";
+import type { SearchPartial, SearchSort } from "@/lib/bluesky-api";
 import { surfaceListing } from "@/lib/bluesky-surface";
 import type { SurfacePost } from "@/lib/bluesky-surface";
 import { readState } from "@/lib/read-state";
@@ -15,7 +15,15 @@ export interface BlueskySearchState {
   status: ReadStatus;
   items: readonly SurfacePost[];
   failure: ReadFailure | null;
+  // set when some tag spellings failed while others answered: the list is
+  // usable but incomplete, and a throttle holds the retry
+  partial?: SearchPartial | null;
   retry: () => void;
+}
+
+interface SearchData {
+  items: SurfacePost[];
+  partial: SearchPartial | null;
 }
 
 export const useBlueskySearch = (lang: UiLanguage, sort: SearchSort): BlueskySearchState => {
@@ -23,12 +31,21 @@ export const useBlueskySearch = (lang: UiLanguage, sort: SearchSort): BlueskySea
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: blueskyKeys.search(tags, sort),
-    queryFn: async ({ signal }) => {
-      const posts = unwrapApiResult(await searchQueries(tags.map(tagQuery), sort, fetch, signal));
+    queryFn: async ({ signal }): Promise<SearchData> => {
+      const result = await searchQueries(tags.map(tagQuery), sort, fetch, signal);
+      if (!result.ok) throw new BlueskyRequestError(result.reason, result.retryAt);
+      const posts = result.value;
       for (const post of posts) queryClient.setQueryData(blueskyKeys.post(post.uri), post);
-      return surfaceListing(posts, "hashtagExplore", { tags }).items;
+      return {
+        items: surfaceListing(posts, "hashtagExplore", { tags }).items,
+        partial: result.partial ?? null,
+      };
     },
-    staleTime: REMOTE_STALE_TIME,
+    // a partial answer must not sit in the cache for the full remote window:
+    // once the throttle cooldown ends, the next visit re-runs the missing
+    // spellings instead of showing the incomplete list for five minutes
+    staleTime: (cached) =>
+      cached.state.data?.partial ? RATE_LIMIT_SECONDS * 1000 : REMOTE_STALE_TIME,
     gcTime: REMOTE_GC_TIME,
   });
   const retry = () => {
@@ -47,7 +64,8 @@ export const useBlueskySearch = (lang: UiLanguage, sort: SearchSort): BlueskySea
 
   return {
     ...read,
-    items: read.status === "ready" ? (query.data ?? []) : [],
+    items: read.status === "ready" ? (query.data?.items ?? []) : [],
+    partial: read.status === "ready" ? (query.data?.partial ?? null) : null,
     retry,
   };
 };

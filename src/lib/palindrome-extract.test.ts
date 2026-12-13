@@ -68,6 +68,18 @@ describe("extractPalindrome", () => {
     expect(extractPalindrome("ab, ba")).toBe("ab, ba");
   });
 
+  test("compares Hangul by its normalized letters, not one chunk per syllable", () => {
+    // syllable-level palindromes (가나가, 토마토) are not letter palindromes:
+    // the checker decomposes each syllable, so the card must not badge them
+    expect(extractPalindrome("가나가")).toBeNull();
+    expect(extractPalindrome("토마토")).toBeNull();
+    // conjoining Jamo are ordinary letters and this run really is symmetric
+    expect(extractPalindrome("가ᄀ")).toBe("가ᄀ");
+    // a Latin palindrome beside Hangul still extracts, and its slice is
+    // exactly what the reader will check
+    expect(extractPalindrome("가나가 level")).toBe("level");
+  });
+
   test("a hashtag splits the text whether or not it is a facet", () => {
     const text = "abc #zzz cba";
     expect(extractPalindrome(text, [rangeOf(text, "#zzz")])).toBeNull();

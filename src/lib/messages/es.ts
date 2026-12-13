@@ -142,6 +142,10 @@ export const es: Table = {
     "No se encontraron publicaciones ahora mismo. Prueba otro idioma o vuelve más tarde.",
   "explore.rateLimited":
     "Bluesky está limitando las solicitudes. Inténtalo de nuevo en un momento.",
+  "explore.partialError":
+    "No se pudieron cargar algunas etiquetas, así que esta lista puede estar incompleta.",
+  "explore.partialRateLimited":
+    "Algunas etiquetas están limitadas, así que esta lista puede estar incompleta.",
   "explore.error": "No se pudieron cargar las publicaciones.",
   "explore.badRequest": "Bluesky no pudo procesar esta búsqueda.",
   "explore.offline": "Estás sin conexión. Reconéctate para cargar las publicaciones.",

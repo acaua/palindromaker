@@ -15,12 +15,51 @@ interface Letter {
   end: number;
 }
 
+// A source character can normalize into several letters (a Hangul
+// syllable); a palindrome may only start and end on a whole source
+// character, or the raw slice handed to the reader would carry extra
+// letters the checker never paired. Expand a candidate to its groups'
+// edges and keep it only if the expanded run still reads both ways.
+const firstOfGroup = (letters: readonly Letter[], index: number): number => {
+  let lo = index;
+  while (
+    lo > 0 &&
+    letters[lo - 1].start === letters[lo].start &&
+    letters[lo - 1].end === letters[lo].end
+  ) {
+    lo -= 1;
+  }
+  return lo;
+};
+
+const lastOfGroup = (letters: readonly Letter[], index: number): number => {
+  let hi = index;
+  while (
+    hi + 1 < letters.length &&
+    letters[hi + 1].start === letters[hi].start &&
+    letters[hi + 1].end === letters[hi].end
+  ) {
+    hi += 1;
+  }
+  return hi;
+};
+
+const isSymmetric = (letters: readonly Letter[], lo: number, hi: number): boolean => {
+  for (; lo < hi; lo += 1, hi -= 1) {
+    if (letters[lo].char !== letters[hi].char) return false;
+  }
+  return true;
+};
+
 // longest palindrome in an array of comparable letters, returned as an
 // inclusive [lo, hi] range (or [0, -1] for none)
-const longestPalindrome = (letters: readonly string[]): [number, number] => {
+const longestPalindrome = (letters: readonly Letter[]): [number, number] => {
   let bestLo = 0;
   let bestHi = -1;
-  const consider = (lo: number, hi: number) => {
+  const consider = (from: number, to: number) => {
+    const lo = firstOfGroup(letters, from);
+    const hi = lastOfGroup(letters, to);
+    if (!isSymmetric(letters, lo, hi)) return;
     if (hi - lo > bestHi - bestLo) {
       bestLo = lo;
       bestHi = hi;
@@ -29,14 +68,14 @@ const longestPalindrome = (letters: readonly string[]): [number, number] => {
   for (let center = 0; center < letters.length; center++) {
     let lo = center;
     let hi = center;
-    while (lo >= 0 && hi < letters.length && letters[lo] === letters[hi]) {
+    while (lo >= 0 && hi < letters.length && letters[lo].char === letters[hi].char) {
       consider(lo, hi);
       lo -= 1;
       hi += 1;
     }
     lo = center;
     hi = center + 1;
-    while (lo >= 0 && hi < letters.length && letters[lo] === letters[hi]) {
+    while (lo >= 0 && hi < letters.length && letters[lo].char === letters[hi].char) {
       consider(lo, hi);
       lo -= 1;
       hi += 1;
@@ -131,8 +170,13 @@ export const extractPalindrome = (
     } else {
       inAnnotation = false;
       const normalized = normalizeText(String.fromCodePoint(codePoint));
-      if (normalized !== "" && isLetter(normalized)) {
-        segment.push({ char: normalized, start: index, end: index + length });
+      // a character can normalize into several letters (a Hangul syllable);
+      // each is compared on its own, exactly as the checker sees them, while
+      // all keep the source span of the character they came from
+      for (const unit of normalized) {
+        if (isLetter(unit)) {
+          segment.push({ char: unit, start: index, end: index + length });
+        }
       }
     }
     index += length;
@@ -141,7 +185,7 @@ export const extractPalindrome = (
 
   let best: { letters: Letter[]; lo: number; hi: number } | null = null;
   for (const letters of segments) {
-    const [lo, hi] = longestPalindrome(letters.map((letter) => letter.char));
+    const [lo, hi] = longestPalindrome(letters);
     if (hi < lo) continue;
     if (!best || hi - lo > best.hi - best.lo) best = { letters, lo, hi };
   }

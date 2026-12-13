@@ -41,6 +41,23 @@ describe("useBlueskySearch", () => {
     ]);
   });
 
+  test("a partial answer is ready, keeps its items and reports the missing tags", async () => {
+    const tagged = makePost({ uri: `at://${BSKY_DID}/app.bsky.feed.post/1`, tags: ["palindromo"] });
+    mockedSearch.mockResolvedValue({
+      ok: true,
+      value: [tagged],
+      partial: { failed: 1, rateLimited: true, retryAt: Date.now() + 60_000 },
+    });
+
+    const { result } = renderHook(() => useBlueskySearch("pt", "top"), {
+      wrapper: queryWrapper(client),
+    });
+
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.items.map(({ post }) => post)).toEqual([tagged]);
+    expect(result.current.partial).toMatchObject({ failed: 1, rateLimited: true });
+  });
+
   test("a throttle and a malformed query get their own failure", async () => {
     mockedSearch.mockResolvedValue({ ok: false, reason: "rateLimited" });
     const limited = renderHook(() => useBlueskySearch("en", "latest"), {

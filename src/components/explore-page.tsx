@@ -9,7 +9,7 @@ import PageHeading from "@/components/page-heading";
 import PostLinkForm from "@/components/post-link-form";
 import PostSkeletonGrid from "@/components/post-skeleton-grid";
 import ReaderMain from "@/components/reader-main";
-import { RetryLine, ThrottledRetry } from "@/components/retry-line";
+import { PartialResults, RetryLine, ThrottledRetry } from "@/components/retry-line";
 import { buttonClass, cardClass, segmentedItemClass, segmentedTrackClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { useOpenPost } from "@/hooks/use-open-post";
@@ -96,6 +96,12 @@ const ExploreSearchMode = () => {
             total: formatCount(lang, state.items.length),
           })}
         </p>
+      )}
+
+      {state.status === "ready" && state.partial && (
+        <div className="mt-3">
+          <PartialResults partial={state.partial} onRetry={state.retry} />
+        </div>
       )}
 
       <div className="mt-4">

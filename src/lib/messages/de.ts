@@ -142,6 +142,10 @@ export const de: Table = {
   "explore.empty":
     "Gerade keine Beiträge gefunden. Versuch eine andere Sprache oder schau später wieder vorbei.",
   "explore.rateLimited": "Bluesky begrenzt gerade die Anfragen. Versuch es gleich noch einmal.",
+  "explore.partialError":
+    "Einige Hashtags konnten nicht geladen werden, daher kann diese Liste unvollständig sein.",
+  "explore.partialRateLimited":
+    "Einige Hashtags sind begrenzt, daher kann diese Liste unvollständig sein.",
   "explore.error": "Beiträge konnten nicht geladen werden.",
   "explore.badRequest": "Bluesky konnte diese Suche nicht verarbeiten.",
   "explore.offline": "Keine Verbindung. Verbinde dich erneut, um Beiträge zu laden.",

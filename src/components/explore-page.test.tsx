@@ -177,6 +177,41 @@ describe("ExplorePage", () => {
     expect(within(daily as HTMLElement).queryByText("Radar")).toBeNull();
   });
 
+  test("a partial answer stays visible and says the list is incomplete", async () => {
+    const retry = vi.fn();
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [post],
+      failure: null,
+      partial: { failed: 1, rateLimited: true, retryAt: Date.now() + 30_000 },
+      retry,
+    });
+    renderExplorePage();
+
+    expect(await screen.findByText(/Some hashtags are rate-limited/)).not.toBeNull();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    const button = screen.getByRole("button", { name: /Try again in \d+s/ });
+    expect(button.getAttribute("disabled")).toBe("");
+  });
+
+  test("a partial non-throttle failure can be retried at once", async () => {
+    const retry = vi.fn();
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [post],
+      failure: null,
+      partial: { failed: 1, rateLimited: false },
+      retry,
+    });
+    renderExplorePage();
+
+    expect(await screen.findByText(/Some hashtags couldn’t be loaded/)).not.toBeNull();
+    const button = screen.getByRole("button", { name: "Try again" });
+    expect(button.getAttribute("disabled")).toBeNull();
+    fireEvent.click(button);
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   test("a throttle gets its own message and a held retry", async () => {
     const retry = vi.fn();
     mockedSearch.mockReturnValue({

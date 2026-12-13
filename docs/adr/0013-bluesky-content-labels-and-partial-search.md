@@ -1,0 +1,47 @@
+# Bluesky surfaces agree on content labels, and partial searches say so
+
+The hashtag Explore listing applied only the API's post labels, while the
+reader applied post labels, record self-labels and malformed label containers.
+A self-labeled post could therefore be listed with a palindrome badge and then
+lose that palindrome when opened. The merged tag search had the opposite
+problem: one throttled spelling was silently dropped, the answer was cached
+for the full remote window, and the page looked complete.
+
+## Decisions
+
+- **Hashtag Explore shares the reader's content labels.** `hashtagExplore`
+  applies `post.labels` and `post.recordLabels` against the same restricted
+  set as `loggedOut`, malformed containers included. Account-level access
+  labels remain surface-specific: a public hashtag search does not hide a post
+  just because the account is `!hide`, the same rule `accountExplore` already
+  uses. The card and the reader can no longer disagree about whether a listed
+  post has a palindrome.
+- **A partial search is a first-class answer.** `searchQueries` returns
+  `partial: { failed, rateLimited, retryAt }` when some spellings answered and
+  others did not. Explore keeps the results, says the list may be incomplete,
+  and holds the retry on the throttle countdown. A partial answer uses a
+  `RATE_LIMIT_SECONDS` stale time instead of the five-minute remote window, so
+  the missing spelling is tried again after the cooldown. Only a search where
+  every spelling failed is the ordinary failure state.
+- **The rate-limit map is bounded.** Expired entries are pruned and the map is
+  capped at 100 keys, so a long session touching searches, threads and feeds
+  cannot grow it without limit.
+- **Extraction compares the checker's letters and keeps whole source
+  characters.** A character that normalizes into several letters (a Hangul
+  syllable) contributes one letter per normalized code point. A candidate is
+  expanded to its source characters' edges and must still be symmetric; the
+  raw slice returned is therefore a palindrome the reader will validate the
+  same way. A syllable-level palindrome such as "가나가" is not one.
+- **Astral letters are not letters to the library either.** The document,
+  reader, library count and dedupe all use the checker's UTF-16 unit walk. A
+  text the editor reports as having no letters is not called a palindrome by
+  the library.
+
+## Consequences
+
+- `letters.ts`'s counts and keys match `doc-analysis.ts`; astral code points
+  whose surrogate halves the checker cannot see do not count.
+- Explore can show a partial list with a warning and a held retry, which is
+  more useful than an empty page and more honest than a complete-looking one.
+- The tests pin the moderation parity, a Hangul syllable versus a Jamo run,
+  the partial metadata/countdown, and the rate-limit cap.
