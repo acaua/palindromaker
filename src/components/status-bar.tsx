@@ -87,13 +87,17 @@ export default function StatusBar({
         <MirrorSwitch enabled={facts.mirrorEnabled} onToggle={onToggleMirror} />
         <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden" />
         <SaveButton status={saveStatus} saved={saved} disabled={saveDisabled} onSave={onSave} />
-        <UndoRedoButton kind="undo" enabled={canUndo} onClick={onUndo} />
-        <UndoRedoButton kind="redo" enabled={canRedo} onClick={onRedo} />
-        <HistoryButton
-          open={historyOpen}
-          onToggle={onToggleHistory}
-          triggerRef={historyTriggerRef}
-        />
+        {/* the time controls wrap as one unit, so Undo/Redo can never split */}
+        <span className="inline-flex shrink-0 items-center gap-0.5">
+          <UndoRedoButton kind="undo" enabled={canUndo} onClick={onUndo} />
+          <UndoRedoButton kind="redo" enabled={canRedo} onClick={onRedo} />
+          <span aria-hidden="true" className="mx-1 hidden h-4 w-px bg-gray-200 md:block" />
+          <HistoryButton
+            open={historyOpen}
+            onToggle={onToggleHistory}
+            triggerRef={historyTriggerRef}
+          />
+        </span>
         <ShareMenu facts={facts} origin={origin} onShared={onShared} />
         <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden xl:hidden" />
         <FindWordsTrigger ref={triggerRef} expanded={finderOpen} onToggle={onToggleFinder} />

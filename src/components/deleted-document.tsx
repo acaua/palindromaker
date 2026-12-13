@@ -82,7 +82,7 @@ export default function DeletedDocument({
               <button
                 type="button"
                 onClick={() => setConfirmPurge(true)}
-                className={buttonClass({ variant: "ghost" })}
+                className={buttonClass({ variant: "danger" })}
               >
                 {t("deleted.purge")}
               </button>

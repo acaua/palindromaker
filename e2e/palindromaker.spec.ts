@@ -383,6 +383,17 @@ test("the footer stays tappable on a phone", async ({ page }) => {
     const box = await page.getByRole("button", { name, exact: true }).boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
   }
+
+  // undo, redo and the clock wrap as one unit; none may sit on its own row
+  const times = await Promise.all(
+    ["Undo", "Redo", "History"].map((name) =>
+      page.getByRole("button", { name, exact: true }).boundingBox(),
+    ),
+  );
+  const [undo, redo, history] = times;
+  expect(undo).not.toBeNull();
+  expect(Math.abs((undo?.y ?? 0) - (redo?.y ?? 0))).toBeLessThan(1);
+  expect(Math.abs((undo?.y ?? 0) - (history?.y ?? 0))).toBeLessThan(1);
 });
 
 test("keeps working when the browser blocks site storage", async ({ page }) => {
