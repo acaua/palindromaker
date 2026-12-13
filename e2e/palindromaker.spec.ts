@@ -319,6 +319,81 @@ test.describe("two tabs", () => {
     await second.reload();
     await expect(editor(second)).toContainText("level");
   });
+
+  test("a conflicted tab can recover its text after a reload", async ({ context }) => {
+    const first = await openTab(context);
+    const second = await openTab(context);
+
+    await replaceAll(second, "level");
+    await saved(second, "level");
+    await expect(editor(first)).toContainText("level");
+
+    await replaceAll(first, "racecar");
+    await saved(first, "racecar");
+    await expect(conflictBar(second)).toContainText("edited in another tab");
+
+    // the losing tab is reloaded without answering: its text lived only in
+    // memory, and the recovery copy is what brings it back
+    await second.reload();
+    await expect(editor(second)).toContainText("racecar");
+
+    const recovery = second.getByRole("alert").filter({ hasText: "unsaved text from another tab" });
+    await expect(recovery).toBeVisible();
+    await recovery.getByRole("button", { name: "Recover it" }).click();
+
+    await expect(editor(second)).toContainText("level");
+    await expect(recovery).toHaveCount(0);
+  });
+});
+
+test("undo and redo work from the footer", async ({ page }) => {
+  await page.goto("/");
+  await replaceAll(page, "level");
+  await page.waitForTimeout(200);
+
+  const undo = page.getByRole("button", { name: "Undo" });
+  const redo = page.getByRole("button", { name: "Redo" });
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(editor(page)).not.toContainText("level");
+
+  await expect(redo).toBeEnabled();
+  await redo.click();
+  await expect(editor(page)).toContainText("level");
+});
+
+test("the footer stays tappable on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/");
+  await expect(editor(page)).toBeVisible();
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  // every footer control keeps the 44px touch target on a phone
+  for (const name of ["Undo", "Redo", "History", "Save", "Share", "Find words", "Mirror editing"]) {
+    const box = await page.getByRole("button", { name, exact: true }).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  // the icon-only controls are square enough to hit
+  for (const name of ["Undo", "Redo", "History"]) {
+    const box = await page.getByRole("button", { name, exact: true }).boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  }
+
+  // undo, redo and the clock wrap as one unit; none may sit on its own row
+  const times = await Promise.all(
+    ["Undo", "Redo", "History"].map((name) =>
+      page.getByRole("button", { name, exact: true }).boundingBox(),
+    ),
+  );
+  const [undo, redo, history] = times;
+  expect(undo).not.toBeNull();
+  expect(Math.abs((undo?.y ?? 0) - (redo?.y ?? 0))).toBeLessThan(1);
+  expect(Math.abs((undo?.y ?? 0) - (history?.y ?? 0))).toBeLessThan(1);
 });
 
 test("keeps working when the browser blocks site storage", async ({ page }) => {
@@ -337,6 +412,9 @@ test("keeps working when the browser blocks site storage", async ({ page }) => {
 
   await expect(editor(page)).toContainText(SAMPLE_CONTENT);
   await expect(greenStatus(page)).toBeVisible();
+  // the strip says nothing is being saved, and offers the escape hatch
+  await expect(page.getByRole("alert")).toContainText("blocks site storage");
+  await expect(page.getByRole("button", { name: "Copy my text" })).toBeVisible();
 
   // a title cannot be written without storage, but the typed value must stay
   const title = page.getByLabel("Document title");

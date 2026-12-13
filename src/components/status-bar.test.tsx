@@ -35,15 +35,23 @@ const Harness = ({
   historyOpen = false,
   onToggleHistory = () => {},
   onShared = () => {},
+  canUndo = false,
+  canRedo = false,
+  onUndo = () => {},
+  onRedo = () => {},
 }: {
   value: EditorFacts;
   onSave?: () => void;
   saved?: boolean;
-  saveStatus?: "idle" | "saved" | "already" | "unavailable";
+  saveStatus?: "idle" | "saved" | "savedNoVersion" | "already" | "removed" | "unavailable";
   saveDisabled?: boolean;
   historyOpen?: boolean;
   onToggleHistory?: () => void;
   onShared?: () => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }) => {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   return (
@@ -61,6 +69,10 @@ const Harness = ({
       historyOpen={historyOpen}
       onToggleHistory={onToggleHistory}
       onShared={onShared}
+      canUndo={canUndo}
+      canRedo={canRedo}
+      onUndo={onUndo}
+      onRedo={onRedo}
     />
   );
 };
@@ -96,7 +108,25 @@ describe("StatusBar save", () => {
 
     expect(screen.getByRole("button", { name: "Saved" })).not.toBeNull();
     expect(container.querySelector('span[role="status"].sr-only')?.textContent).toContain(
-      "Saved to your library",
+      "Saved — a version was kept.",
+    );
+  });
+
+  test("undo and redo follow their availability and call back", () => {
+    const onUndo = vi.fn();
+    const onRedo = vi.fn();
+    render(<Harness value={facts()} canUndo onUndo={onUndo} onRedo={onRedo} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Redo" }).getAttribute("disabled")).toBe("");
+  });
+
+  test("a save without a kept version still says the document was saved", () => {
+    const { container } = render(<Harness value={facts()} saved saveStatus="savedNoVersion" />);
+
+    expect(container.querySelector('span[role="status"].sr-only')?.textContent).toContain(
+      "Saved, but a version couldn’t be kept.",
     );
   });
 

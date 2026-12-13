@@ -16,7 +16,8 @@ import { textToDoc } from "@/lib/share-link";
 import { testSchema } from "@/test/schema";
 import { MemoryStorage } from "@/test/storages";
 import { versionsKey } from "@/lib/versions";
-import { docRevisionKey, journalKey } from "@/lib/content-keys";
+import { conflictKey } from "@/lib/conflict-recovery";
+import { TRASH_KEY, docRevisionKey, journalKey } from "@/lib/content-keys";
 
 const AT = "2026-12-07T10:00:00.000Z";
 
@@ -153,6 +154,21 @@ describe("documentsFor", () => {
     expect(storage.getItem(versionsKey(id!))).toContain("Level");
   });
 
+  test("unindex keeps the content for the trash and readmit puts it back", async () => {
+    const storage = new MemoryStorage();
+    const store = documentsFor(storage);
+    const id = (await store.create({ text: "Level", index: true }))!;
+
+    const snapshot = await store.unindex(id);
+    expect(snapshot?.id).toBe(id);
+    expect(store.meta(id)).toBeNull();
+    expect(await store.readText(id)).toBe("Level");
+
+    expect(store.readmit(id, snapshot!.meta!)).toBe(true);
+    expect(store.meta(id)).toMatchObject({ id, starred: false });
+    expect(await store.readText(id)).toBe("Level");
+  });
+
   test("version counts are mirrored into the index", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
@@ -261,13 +277,17 @@ describe("documentsFor", () => {
     storage.setItem(docRevisionKey("orphan"), "rev");
     storage.setItem(journalKey("orphan"), "{}");
     storage.setItem(journalKey("other"), "{}");
+    storage.setItem(conflictKey("orphan"), "{}");
+    storage.setItem(TRASH_KEY, "{}");
     storage.setItem("palindromaker:prefs:v1", "{}");
 
     expect(await documentsFor(storage).clear()).toBe(true);
     expect(storage.getItem(DOCS_INDEX_KEY)).toBeNull();
+    expect(storage.getItem(TRASH_KEY)).toBeNull();
     expect(storage.getItem(docKey("orphan"))).toBeNull();
     expect(storage.getItem(versionsKey("orphan"))).toBeNull();
     expect(storage.getItem(docRevisionKey("orphan"))).toBeNull();
+    expect(storage.getItem(conflictKey("orphan"))).toBeNull();
     expect(storage.getItem(journalKey("orphan"))).toBeNull();
     expect(storage.getItem(journalKey("other"))).toBeNull();
     // preferences are not part of the library

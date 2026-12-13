@@ -6,13 +6,16 @@ import { buttonClass, cardClass, iconButtonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { textChange, truncateChange } from "@/lib/version-diff";
-import type { VersionsRead } from "@/lib/versions";
+import { versionsBytes } from "@/lib/versions";
+import type { AppendOutcome, VersionsRead } from "@/lib/versions";
 
 // The open document's timeline: an inline panel under the card, the same
 // disclosure shape as the word finder, so it never collides with the fixed
-// finder on desktop. Restore keeps the current text as a version first. The
-// timeline is in IndexedDB, so it is read when the panel opens and after every
-// explicit save/restore; `revision` catches an automatic capture too.
+// finder on desktop. Restore keeps the current text as a version first — and
+// refuses to restore when that snapshot could not be written, because the
+// current reading would otherwise be replaced with no copy. The timeline is in
+// IndexedDB, so it is read when the panel opens and after every explicit
+// save/restore/clear; `revision` catches an automatic capture too.
 export default function HistoryDrawer({
   docId,
   open,
@@ -26,17 +29,19 @@ export default function HistoryDrawer({
   open: boolean;
   onClose: () => void;
   currentText: string;
-  onSaveVersion: () => Promise<boolean>;
+  onSaveVersion: () => Promise<AppendOutcome>;
   onRestore: (text: string) => void;
   revision?: number;
 }) {
-  const { versions } = useAppEnvironment();
+  const { versions, documents } = useAppEnvironment();
   const { lang, t } = useI18n();
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const [loaded, setLoaded] = useState<{ key: string; read: VersionsRead } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [problem, setProblem] = useState<"restore" | "save" | null>(null);
   const readKey = `${docId}|${revision}|${reloadKey}`;
 
   useEffect(() => {
@@ -65,16 +70,57 @@ export default function HistoryDrawer({
   const rows = timeline
     .map((entry, index) => ({ entry, newer: timeline[index + 1]?.text ?? currentText }))
     .reverse();
+  const hasUnpinned = rows.some(({ entry }) => !entry.pinned);
+
+  const refreshMeta = async () => {
+    const next = await versions.read(docId);
+    documents.updateVersionMeta(docId, {
+      count: next.state.entries.length,
+      bytes: versionsBytes(next.state),
+    });
+  };
 
   const save = () => {
-    void onSaveVersion().then(() => setReloadKey((value) => value + 1));
+    void (async () => {
+      const outcome = await onSaveVersion();
+      setProblem(outcome === "failed" || outcome === "too_long" ? "save" : null);
+      setReloadKey((value) => value + 1);
+    })();
   };
 
   const restore = (text: string) => {
     void (async () => {
-      if (currentText !== text) await onSaveVersion();
+      if (currentText !== text) {
+        const outcome = await onSaveVersion();
+        // a failed write or a text too long to snapshot means the current
+        // reading has no copy; do not overwrite it
+        if (outcome === "failed" || outcome === "too_long") {
+          setProblem("restore");
+          return;
+        }
+      }
+      setProblem(null);
       onRestore(text);
       setReloadKey((value) => value + 1);
+    })();
+  };
+
+  const clearUnpinned = () => {
+    void (async () => {
+      if (await versions.clearUnpinned(docId)) {
+        await refreshMeta();
+        setReloadKey((value) => value + 1);
+      }
+      setConfirmClear(false);
+    })();
+  };
+
+  const resetAll = () => {
+    void (async () => {
+      if (await versions.clear(docId)) {
+        await refreshMeta();
+        setReloadKey((value) => value + 1);
+      }
     })();
   };
 
@@ -107,10 +153,47 @@ export default function HistoryDrawer({
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-gray-600">{t("history.hint")}</p>
-        <button type="button" onClick={save} className={buttonClass()}>
-          {t("history.save")}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={save} className={buttonClass()}>
+            {t("history.save")}
+          </button>
+          {read && !read.corrupt && hasUnpinned && (
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              className={buttonClass({ variant: "link", size: "sm" })}
+            >
+              {t("history.clear")}
+            </button>
+          )}
+        </div>
       </div>
+
+      {confirmClear && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-2">
+          <p className="text-sm text-amber-900">{t("history.clearConfirm")}</p>
+          <button
+            type="button"
+            onClick={clearUnpinned}
+            className="rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
+          >
+            {t("history.clearConfirmAction")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmClear(false)}
+            className={buttonClass({ variant: "link", size: "sm" })}
+          >
+            {t("saved.cancel")}
+          </button>
+        </div>
+      )}
+
+      {problem && (
+        <p role="alert" className="mt-2 text-sm text-amber-900">
+          {problem === "restore" ? t("history.restoreFailed") : t("history.saveFailed")}
+        </p>
+      )}
 
       {read === null ? (
         <p role="status" className="mt-4 text-sm text-gray-500">
@@ -123,12 +206,10 @@ export default function HistoryDrawer({
           </p>
           <button
             type="button"
-            onClick={() => {
-              void versions.clear(docId).then(() => setReloadKey((value) => value + 1));
-            }}
+            onClick={resetAll}
             className="mt-2 rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
           >
-            {t("history.clear")}
+            {t("history.resetAll")}
           </button>
         </div>
       ) : rows.length === 0 ? (
@@ -155,8 +236,13 @@ export default function HistoryDrawer({
                   </p>
                 )}
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-gray-500">
+                  <span className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
                     {formatRelativeTime(entry.at, lang)}
+                    {entry.pinned && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
+                        {t("history.kept")}
+                      </span>
+                    )}
                   </span>
                   <button
                     type="button"

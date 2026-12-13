@@ -17,6 +17,9 @@ export interface DocumentSession {
   mirrorEnabled: boolean;
   finderOpen: boolean;
   starred: boolean;
+  // true when the document is already in the library index at mount; a
+  // pending document is not captured as a baseline version
+  indexed: boolean;
 }
 
 export const openDocumentSession = async ({
@@ -42,6 +45,7 @@ export const openDocumentSession = async ({
     mirrorEnabled: preferences.mirrorEnabled,
     finderOpen: preferences.finderOpen,
     starred: meta?.starred ?? false,
+    indexed: meta !== null,
   };
 };
 

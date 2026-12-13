@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import {
+  MAX_PINNED,
   MAX_VERSIONS,
   MAX_VERSION_BYTES,
   MAX_VERSION_TEXT,
@@ -144,6 +145,150 @@ describe("appendVersion", () => {
   });
 });
 
+describe("pins and palindromes", () => {
+  test("a pin may be shorter than the capture floor", () => {
+    const short = appendVersion(emptyVersions(), { text: "aa", at: AT, kind: "manual" });
+    expect(short.appended).toBe(false);
+    expect(short.reason).toBe("too_short");
+
+    const pinned = appendVersion(emptyVersions(), {
+      text: "aa",
+      at: AT,
+      kind: "manual",
+      pinned: true,
+    });
+    expect(pinned.appended).toBe(true);
+    expect(pinned.pinned).toBe(true);
+    expect(pinned.state.entries[0]).toMatchObject({ text: "aa", pinned: true, palindromic: true });
+  });
+
+  test("a duplicate pin keeps the existing version instead of adding one", () => {
+    const state = appendVersion(emptyVersions(), { text: "level", at: AT, kind: "auto" }).state;
+    const result = appendVersion(state, { text: "level", at: LATER, kind: "manual", pinned: true });
+
+    expect(result.appended).toBe(true);
+    expect(result.state.entries).toHaveLength(1);
+    expect(result.state.entries[0]).toMatchObject({ kind: "auto", pinned: true });
+  });
+
+  test("typed reasons tell a duplicate from a policy skip", () => {
+    const state = { version: 1 as const, entries: [entry("spoon")] };
+
+    expect(appendVersion(state, { text: "spoon", at: LATER, kind: "auto" }).reason).toBe(
+      "duplicate",
+    );
+    expect(appendVersion(state, { text: "ab", at: LATER, kind: "auto" }).reason).toBe("too_short");
+    expect(
+      appendVersion(state, {
+        text: `abc ${"x".repeat(MAX_VERSION_TEXT)}`,
+        at: LATER,
+        kind: "auto",
+      }).reason,
+    ).toBe("too_long");
+  });
+
+  test("a palindromic version is never coalesced away", () => {
+    const base = appendVersion(emptyVersions(), { text: "racecar", at: AT, kind: "auto" });
+    expect(base.state.entries[0]?.palindromic).toBe(true);
+
+    // mirror editing deletes a letter and its mirror: the text stays a
+    // palindrome while it shrinks
+    const shorter = appendVersion(base.state, {
+      text: "aceca",
+      at: "2026-12-07T10:05:00.000Z",
+      kind: "auto",
+    });
+    expect(shorter.state.entries).toHaveLength(2);
+    expect(shorter.state.entries[0]?.text).toBe("racecar");
+  });
+
+  test("a pinned version is never coalesced away", () => {
+    const base = appendVersion(emptyVersions(), { text: "spoon", at: AT, kind: "auto" }).state;
+    const pinned = appendVersion(base, {
+      text: "spoon",
+      at: LATER,
+      kind: "manual",
+      pinned: true,
+    }).state;
+    const next = appendVersion(pinned, {
+      text: "spoon fork",
+      at: "2026-12-07T10:05:00.000Z",
+      kind: "auto",
+    });
+
+    expect(next.state.entries).toHaveLength(2);
+    expect(next.state.entries[0]?.text).toBe("spoon");
+  });
+
+  test("pruning drops non-palindromes before palindromes", () => {
+    let state = appendVersion(emptyVersions(), { text: "aha", at: AT, kind: "manual" }).state;
+    for (let index = 0; index < MAX_VERSIONS; index += 1) {
+      state = appendVersion(state, {
+        text: `note ${index}`,
+        at: AT,
+        kind: "manual",
+      }).state;
+    }
+
+    expect(state.entries).toHaveLength(MAX_VERSIONS);
+    expect(state.entries.some((item) => item.text === "aha")).toBe(true);
+    // the oldest draft went instead of the palindrome
+    expect(state.entries.some((item) => item.text === "note 0")).toBe(false);
+  });
+
+  test("the oldest pin is released once the pin budget is crossed", () => {
+    let state = emptyVersions();
+    for (let index = 0; index < MAX_PINNED + 1; index += 1) {
+      state = appendVersion(state, {
+        text: `note ${index}`,
+        at: AT,
+        kind: "manual",
+        pinned: true,
+      }).state;
+    }
+
+    const pins = state.entries.filter((item) => item.pinned);
+    expect(pins).toHaveLength(MAX_PINNED);
+    expect(pins[0]?.text).toBe("note 1");
+    // the released pin is still a version; it simply lost its protection
+    expect(state.entries.find((item) => item.text === "note 0")?.pinned).toBe(false);
+  });
+
+  test("pinned readings do not consume the draft budget", () => {
+    let state = emptyVersions();
+    for (let index = 0; index < 10; index += 1) {
+      state = appendVersion(state, {
+        text: `${index}${"x".repeat(19_999)}`,
+        at: AT,
+        kind: "manual",
+        pinned: true,
+      }).state;
+    }
+    state = appendVersion(state, {
+      text: "a fresh draft",
+      at: "2026-12-07T11:00:00.000Z",
+      kind: "manual",
+    }).state;
+
+    expect(state.entries.filter((item) => item.pinned)).toHaveLength(10);
+    expect(state.entries.some((item) => item.text === "a fresh draft")).toBe(true);
+  });
+
+  test("entries stored before the flags existed are classified on read", () => {
+    expect(parseVersionFlags("abba")).toMatchObject({ palindromic: true, pinned: false });
+    expect(parseVersionFlags("spoon")).toMatchObject({ palindromic: false, pinned: false });
+    expect(
+      parseVersions({
+        version: 1,
+        entries: [{ id: "a", text: "abba", at: AT, kind: "auto", pinned: true }],
+      })?.entries[0],
+    ).toMatchObject({ pinned: true, palindromic: true });
+  });
+});
+
+const parseVersionFlags = (text: string) =>
+  parseVersions({ version: 1, entries: [{ id: "a", text, at: AT, kind: "auto" }] })?.entries[0];
+
 describe("mergeVersions", () => {
   test("keeps both sides once and sorts by time", () => {
     const current = { version: 1 as const, entries: [entry("one", "2026-12-07T09:00:00.000Z")] };
@@ -154,6 +299,23 @@ describe("mergeVersions", () => {
     ]);
 
     expect(merged.entries.map((item) => item.text)).toEqual(["three", "one", "two"]);
+  });
+
+  test("merge never loses a pin or a palindrome flag", () => {
+    const current = { version: 1 as const, entries: [entry("one")] };
+    const upgraded = mergeVersions(current, [{ ...entry("one"), pinned: true }]);
+    expect(upgraded.entries[0]?.pinned).toBe(true);
+
+    const pinned = { version: 1 as const, entries: [{ ...entry("two"), pinned: true }] };
+    expect(mergeVersions(pinned, [entry("two")]).entries[0]?.pinned).toBe(true);
+
+    const unflagged = {
+      version: 1 as const,
+      entries: [{ ...entry("three"), palindromic: false }],
+    };
+    expect(
+      mergeVersions(unflagged, [{ ...entry("three"), palindromic: true }]).entries[0]?.palindromic,
+    ).toBe(true);
   });
 });
 
@@ -167,6 +329,18 @@ describe("versionsFor", () => {
       count: 1,
     });
     expect((await readVersions(localBackend(storage), "doc")).state.entries[0]?.text).toBe("spoon");
+  });
+
+  test("a short pin lands and a failed pin reports the reason", async () => {
+    const storage = new MemoryStorage();
+    const store = versionsFor(localBackend(storage));
+
+    expect(
+      await store.append("doc", { text: "aa", at: AT, kind: "manual", pinned: true }),
+    ).toMatchObject({ appended: true, pinned: true, count: 1 });
+    expect(
+      await store.append("doc", { text: "aa", at: LATER, kind: "manual", pinned: true }),
+    ).toMatchObject({ appended: false, pinned: true, reason: "duplicate" });
   });
 
   test("a failed write is not reported as a captured version", async () => {

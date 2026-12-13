@@ -11,6 +11,7 @@ import { createLocalDocument } from "@/lib/open-document";
 import { sampleContent } from "@/lib/sample";
 import { readShareText } from "@/lib/share-link";
 import { readFromParam } from "@/lib/source-doc";
+import { trashFor } from "@/lib/trash";
 
 // The home route is a launcher: it resolves (or creates) the document to
 // edit, then hands off to /d/:id, where the editor actually mounts. A shared
@@ -33,6 +34,8 @@ export default function HomePage() {
       // this updates the index too, so a recovered first edit is visible
       await recoverJournals(storage, backend, documents);
       const migration = await migrateStorage(storage, schema, backend);
+      // expired trash is purged on the same load, before a document is chosen
+      void trashFor(storage, documents).sweep();
 
       const shared = readShareText(window.location.hash);
       if (shared) {

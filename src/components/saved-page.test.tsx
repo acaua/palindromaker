@@ -225,6 +225,44 @@ describe("the library", () => {
     expect(await screen.findByText("2 documents")).not.toBeNull();
   });
 
+  test("a deleted document waits in Recently deleted and can be restored", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+    await renderLibrary();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("Recently deleted")).not.toBeNull();
+    // the content is still there; only the index entry is gone
+    expect(localStorage.getItem(docKey("one"))).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+
+    expect(await screen.findByRole("link", { name: "Level" })).not.toBeNull();
+    expect(screen.queryByText("Recently deleted")).toBeNull();
+  });
+
+  test("restoring a draft from the trash brings the Drafts view back", async () => {
+    seed([meta("one", "Level", { starred: true }), meta("two", "Noon")], {
+      one: "Level",
+      two: "Noon",
+    });
+    await renderLibrary();
+
+    fireEvent.click(screen.getByRole("button", { name: "Drafts" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Recently deleted")).not.toBeNull();
+
+    // restores from the Saved view, where the draft would otherwise vanish
+    fireEvent.click(screen.getByRole("button", { name: "Saved" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+
+    expect(await screen.findByText("Restored to drafts.")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Drafts" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(await screen.findByRole("link", { name: "Noon" })).not.toBeNull();
+  });
+
   test("Read opens the reader with the document's text and its source id", async () => {
     seed([meta("one", "A man, a plan, a canal: Panama", { starred: true })], {
       one: "A man, a plan, a canal: Panama",

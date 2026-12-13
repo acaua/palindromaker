@@ -140,6 +140,47 @@ test("a new document can be deleted and undone", async ({ page }) => {
   await expect(page.getByText("2 documents")).toBeVisible();
 });
 
+test("a deleted document waits in the trash across a reload", async ({ page }) => {
+  await page.goto("/");
+  await replaceAll(page, "noon");
+  await page.waitForTimeout(900);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+  await openSaved(page);
+  await page.getByRole("button", { name: "Delete" }).first().click();
+  await expect(page.getByRole("heading", { name: "Recently deleted" })).toBeVisible();
+
+  // the pointer, not the content, is what a reload has to find
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Recently deleted" })).toBeVisible();
+  await page.getByRole("button", { name: "Restore" }).click();
+
+  await expect(page.getByRole("link", { name: "noon" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recently deleted" })).toHaveCount(0);
+});
+
+test("a deleted document's URL opens the restore card, not the editor", async ({ page }) => {
+  await page.goto("/");
+  await replaceAll(page, "noon");
+  await page.waitForTimeout(900);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const docPath = new URL(page.url()).pathname;
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+  await openSaved(page);
+  await page.getByRole("button", { name: "Delete" }).first().click();
+  await expect(page.getByRole("heading", { name: "Recently deleted" })).toBeVisible();
+
+  // the content is still in IndexedDB, but the URL must not edit it back in
+  await page.goto(docPath);
+  await expect(page.getByRole("heading", { name: "This document was deleted" })).toBeVisible();
+  await expect(editor(page)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Restore" }).click();
+  await expect(editor(page)).toContainText("noon");
+});
+
 test("Read then Edit this returns to the document instead of duplicating it", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, PALINDROME);

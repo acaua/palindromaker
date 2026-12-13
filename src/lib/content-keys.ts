@@ -15,3 +15,14 @@ export const journalKey = (id: string): string => `${JOURNAL_PREFIX}${id}:v1`;
 // events, so a tiny synchronous revision is what tells another tab that a
 // document changed.
 export const docRevisionKey = (id: string): string => `palindromaker:docrev:${id}:v1`;
+
+// Deleted documents keep their content in IndexedDB; this small pointer is the
+// only record of them, so the trash survives a reload without the index. It is
+// in the key vocabulary (not the trash module) because a library reset clears
+// it alongside the other app keys.
+export const TRASH_KEY = "palindromaker:trash:v1";
+
+// Per-document conflict recovery copies. A reset clears them with the rest of
+// the per-document keys.
+export const CONFLICT_PREFIX = "palindromaker:conflict:";
+export const conflictKey = (id: string): string => `${CONFLICT_PREFIX}${id}:v1`;

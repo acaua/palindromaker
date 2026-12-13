@@ -36,6 +36,8 @@ import {
   MAX_COPY_BACKUP_CHARS,
 } from "@/lib/backup";
 import { normalizeText } from "@/lib/check-palindrome";
+import { clearConflictCopy } from "@/lib/conflict-recovery";
+import { TRASH_KEY } from "@/lib/content-keys";
 import { dayKey } from "@/lib/daily-palindrome";
 import { MAX_DOCUMENTS } from "@/lib/documents";
 import type { DocumentMeta, DocumentSnapshot } from "@/lib/documents";
@@ -44,6 +46,8 @@ import { formatBytes } from "@/lib/format-bytes";
 import { formatCount, interpolate, UI_LANGUAGE_LOCALES } from "@/lib/i18n";
 import { createLocalDocument } from "@/lib/open-document";
 import { formatRelativeTime } from "@/lib/relative-time";
+import { saveDocument } from "@/lib/save-document";
+import { trashFor } from "@/lib/trash";
 
 // The library has two collections: drafts (autosaved, cleaned up at the cap)
 // and saved (the permanent collection). Palindrome status cuts across both.
@@ -63,6 +67,9 @@ export default function SavedPage() {
   const navigate = useNavigate();
   const view = useDocuments();
   const storageEstimate = useStorageEstimate(view.raw);
+  const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
+  const [trashEntries, setTrashEntries] = useState(() => trash.list());
+  const [trashStatus, setTrashStatus] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("saved");
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
@@ -77,6 +84,7 @@ export default function SavedPage() {
   const [report, setReport] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [backupTooLarge, setBackupTooLarge] = useState(false);
+  const [pinWarning, setPinWarning] = useState(false);
   const missingRef = useRef(0);
   const undoRef = useRef<HTMLButtonElement>(null);
   const unstarRef = useRef<HTMLButtonElement>(null);
@@ -84,6 +92,22 @@ export default function SavedPage() {
 
   const needle = normalizeText(query.trim());
   const debouncedNeedle = useDebouncedValue(needle, 200);
+
+  // a delete can leave an expired entry behind; purge it on the first load
+  useEffect(() => {
+    void trash.sweep().then(() => setTrashEntries(trash.list()));
+  }, [trash]);
+
+  // another tab's delete or restore is a localStorage write, not an index
+  // event, so the trash section listens for its own key
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === TRASH_KEY) setTrashEntries(trash.list());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [trash]);
 
   useEffect(() => {
     if (debouncedNeedle === "") return;
@@ -239,9 +263,18 @@ export default function SavedPage() {
   };
 
   const toggleStar = async (meta: DocumentMeta) => {
-    const next = !meta.starred;
-    if (!(await documents.setStarred(meta.id, next))) return;
-    setUnstarred(next ? null : meta);
+    if (meta.starred) {
+      if (!(await documents.setStarred(meta.id, false))) return;
+      setUnstarred(meta);
+      view.refresh();
+      return;
+    }
+    // Saving keeps the reading as a pinned version first; the star still
+    // lands when the snapshot could not, and says so.
+    const result = await saveDocument(environment, { id: meta.id });
+    if (!result.starred) return;
+    setUnstarred(null);
+    setPinWarning(result.kept === "failed" || result.kept === "too_long");
     view.refresh();
   };
 
@@ -253,11 +286,26 @@ export default function SavedPage() {
   };
 
   const remove = async (id: string) => {
-    const snapshot = await documents.remove(id);
-    if (!snapshot) return;
+    const meta = documents.meta(id);
+    if (!meta) return;
+    setTrashStatus(null);
+    // the pointer goes first: if unindexing fails, the sweep drops a pointer
+    // that points at a live document, and the delete never happened
+    trash.add({ id, meta });
+    const snapshot = await documents.unindex(id);
+    if (!snapshot) {
+      trash.remove(id);
+      return;
+    }
+    // the recovery copy belongs to a document the library no longer lists
+    clearConflictCopy(storage, id);
     if (prefs.read().lastDocId === id) prefs.write({ lastDocId: "" });
     if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
     setRemoved((previous) => [...previous, snapshot]);
+    setTrashEntries(trash.list());
+    // drain any pointer the ten-entry cap pushed out; the just-deleted one is
+    // fresh and the sweep leaves it alone
+    void trash.sweep().then(() => setTrashEntries(trash.list()));
     view.refresh();
   };
 
@@ -265,7 +313,29 @@ export default function SavedPage() {
     const snapshot = removed[removed.length - 1];
     if (!snapshot) return;
     if (!(await documents.restore(snapshot))) return;
+    trash.remove(snapshot.id);
     setRemoved((previous) => previous.slice(0, -1));
+    setTrashEntries(trash.list());
+    view.refresh();
+  };
+
+  const restoreFromTrash = async (id: string) => {
+    const entry = trashEntries.find((item) => item.id === id);
+    if (!(await trash.restore(id))) {
+      // the pointer may already be gone (content evicted); refresh so the
+      // stale row does not sit there looking clickable
+      setTrashEntries(trash.list());
+      setTrashStatus(t("saved.restoreFailedDoc"));
+      return;
+    }
+    prefs.write({ lastDocId: id });
+    if (entry && !entry.meta.starred) {
+      setFilter("drafts");
+      setTrashStatus(t("saved.restoredToDrafts"));
+    } else {
+      setTrashStatus(t("saved.restored"));
+    }
+    setTrashEntries(trash.list());
     view.refresh();
   };
 
@@ -301,6 +371,10 @@ export default function SavedPage() {
           ? t("saved.emptySavedWithDrafts")
           : t("saved.emptyDrafts");
 
+  // a live document owns its content: the 60-second settle window must not
+  // show it as "Recently deleted"
+  const visibleTrash = trashEntries.filter((entry) => documents.meta(entry.id) === null);
+
   return (
     <ReaderMain>
       <div className="mx-auto w-full max-w-3xl">
@@ -310,6 +384,11 @@ export default function SavedPage() {
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 md:text-base md:leading-7">
               {t("saved.hint")}
             </p>
+            {pinWarning && (
+              <p role="alert" className="mt-2 text-sm text-amber-800">
+                {t("save.savedNoVersion")}
+              </p>
+            )}
           </div>
           {!libraryEmpty && (
             <button type="button" onClick={() => void newDocument()} className={buttonClass()}>
@@ -664,6 +743,44 @@ export default function SavedPage() {
                   {t("saved.undo")}
                 </button>
               </p>
+            )}
+
+            {trashStatus && (
+              <p role="status" className="mt-4 text-sm text-gray-600">
+                {trashStatus}
+              </p>
+            )}
+
+            {visibleTrash.length > 0 && (
+              <section className={`mt-5 p-4 ${cardClass}`}>
+                <h2 className="text-base font-semibold text-gray-900">
+                  {t("saved.recentlyDeleted")}
+                </h2>
+                <ul className="mt-2 list-none space-y-2 p-0">
+                  {visibleTrash.map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 p-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="line-clamp-2 break-words text-sm text-gray-900">
+                          {entry.meta.title ?? entry.meta.preview}
+                        </p>
+                        <p className="mt-0.5 text-xs text-gray-500">
+                          {formatRelativeTime(entry.deletedAt, lang)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void restoreFromTrash(entry.id)}
+                        className={ACTION}
+                      >
+                        {t("saved.restoreDeleted")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
           </>
         )}

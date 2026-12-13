@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import type { Schema } from "@tiptap/pm/model";
 
 import type { ContentBackend } from "@/lib/content-backend";
+import { clearConflictCopy, writeConflictCopy } from "@/lib/conflict-recovery";
 import { docRevisionKey } from "@/lib/content-keys";
 import { clearJournal, clearJournalIfMatches, readJournal, writeJournal } from "@/lib/journal";
 import { localId } from "@/lib/local-id";
@@ -112,7 +113,15 @@ export const createPersistence = (
   let conflicted = false;
   let sequence = 0;
 
+  // The losing side of a conflict used to exist only in memory. Keep a
+  // synchronous copy before the user decides, and refresh it on every save
+  // attempt and whenever the page hides.
+  const rememberMine = () => {
+    writeConflictCopy(storage, docId, { text: getText(), doc: editor.getJSON() });
+  };
+
   const raiseConflict = () => {
+    rememberMine();
     if (conflicted) return;
     conflicted = true;
     onConflict?.();
@@ -124,6 +133,7 @@ export const createPersistence = (
     syncedWith = readRaw(storage, revisionKey);
     editedHere = false;
     conflicted = false;
+    clearConflictCopy(storage, docId);
     if (readJournal(storage, docId)) clearJournal(storage, docId);
   };
 
@@ -162,6 +172,7 @@ export const createPersistence = (
         }
         syncedWith = next;
         clearJournalIfMatches(storage, docId, at);
+        clearConflictCopy(storage, docId);
         onSaved?.();
       })
       .catch(() => onSaveError?.());
@@ -204,9 +215,19 @@ export const createPersistence = (
     scheduleSave();
   };
 
-  const handleUnload = () => flush();
+  const rememberIfConflicted = () => {
+    if (conflicted) rememberMine();
+  };
+
+  const handleUnload = () => {
+    flush();
+    rememberIfConflicted();
+  };
   const handleVisibilityChange = () => {
-    if (document.visibilityState === "hidden") flush();
+    if (document.visibilityState === "hidden") {
+      flush();
+      rememberIfConflicted();
+    }
   };
 
   editor.on("update", scheduleSave);
@@ -231,6 +252,7 @@ export const createPersistence = (
         document.removeEventListener("visibilitychange", handleVisibilityChange);
       }
       flush();
+      rememberIfConflicted();
     },
     resolveConflict,
   };
