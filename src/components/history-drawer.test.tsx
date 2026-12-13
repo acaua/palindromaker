@@ -142,6 +142,12 @@ describe("HistoryDrawer", () => {
     expect(await screen.findByText(/couldn’t be read/)).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Reset history (all)" }));
 
+    // the destructive reset is a two-step confirm, like Clear
+    expect(screen.getByText("Delete every version, including kept ones?")).not.toBeNull();
+    expect(storage.getItem(versionsKey("doc"))).toBe("{broken");
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete all versions" }));
+
     expect(await screen.findByText("No versions yet.")).not.toBeNull();
     await waitFor(() =>
       expect(storage.getItem(versionsKey("doc"))).toBe('{"version":1,"entries":[]}'),

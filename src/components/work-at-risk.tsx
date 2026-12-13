@@ -13,13 +13,14 @@ export type RiskKind = "blocked" | "failed" | "version";
 
 export default function WorkAtRisk({ raw, kind }: { raw: string; kind: RiskKind }) {
   const { t } = useI18n();
-  const { copied, copy } = useCopyFeedback();
+  const { copied, failed, copy } = useCopyFeedback();
   const message =
     kind === "blocked"
       ? t("atRisk.blocked")
       : kind === "version"
         ? t("atRisk.versionFailed")
         : t("atRisk.failed");
+  const copyLabel = failed ? t("share.copyFailed") : copied ? t("share.copied") : t("atRisk.copy");
 
   return (
     <div
@@ -33,9 +34,9 @@ export default function WorkAtRisk({ raw, kind }: { raw: string; kind: RiskKind 
         className={buttonClass({ variant: "secondary", size: "sm" })}
       >
         <ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4" />
-        {copied ? t("share.copied") : t("atRisk.copy")}
+        {copyLabel}
       </button>
-      {copied && <CopyStatus label={t("share.copied")} />}
+      {(copied || failed) && <CopyStatus label={copyLabel} />}
     </div>
   );
 }

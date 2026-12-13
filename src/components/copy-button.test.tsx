@@ -15,6 +15,7 @@ const renderCopyButton = (getText: () => string) =>
       label="Copy text"
       title="Copy it"
       copiedLabel="Copied!"
+      failedLabel="Couldn’t copy"
       getText={getText}
       icon={<span aria-hidden="true">icon</span>}
     />,
@@ -54,7 +55,7 @@ describe("CopyButton", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  test("leaves the label alone when the write fails", async () => {
+  test("says so when the write fails", async () => {
     stubClipboard(async () => {
       throw new Error("denied");
     });
@@ -64,8 +65,8 @@ describe("CopyButton", () => {
       fireEvent.click(screen.getByRole("button"));
     });
 
-    expect(screen.getByRole("button").textContent).toContain("Copy text");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("button").textContent).toContain("Couldn’t copy");
+    expect(screen.getByRole("status").textContent).toBe("Couldn’t copy");
   });
 
   test("never writes when disabled", async () => {
@@ -76,6 +77,7 @@ describe("CopyButton", () => {
         label="Share"
         title="not now"
         copiedLabel="Copied!"
+        failedLabel="Couldn’t copy"
         getText={() => "text"}
         icon={null}
         disabled

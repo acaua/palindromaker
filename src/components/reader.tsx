@@ -188,6 +188,7 @@ export default function Reader({
             label={t("reader.copyText")}
             title={t("reader.copyText")}
             copiedLabel={t("share.copied")}
+            failedLabel={t("share.copyFailed")}
             className="max-md:min-h-11"
             icon={<ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
             getText={() => text}

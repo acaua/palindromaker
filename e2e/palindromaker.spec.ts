@@ -340,6 +340,28 @@ test("undo and redo work from the footer", async ({ page }) => {
   await expect(editor(page)).toContainText("level");
 });
 
+test("the header links keep the editor and its undo history", async ({ page }) => {
+  await page.goto("/");
+  await replaceAll(page, "level");
+  await page.waitForTimeout(200);
+
+  const undo = page.getByRole("button", { name: "Undo" });
+  const redo = page.getByRole("button", { name: "Redo" });
+
+  // both the brand and the Editor entry point at the document already open,
+  // so the editor is not unmounted and its history survives
+  await page.getByRole("link", { name: "Palindromaker" }).first().click();
+  await expect(editor(page)).toContainText("level");
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(editor(page)).not.toContainText("level");
+
+  await page.getByRole("link", { name: "Editor" }).click();
+  await expect(redo).toBeEnabled();
+  await redo.click();
+  await expect(editor(page)).toContainText("level");
+});
+
 test("the footer stays tappable on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/");

@@ -188,6 +188,23 @@ describe("StatusBar share menu", () => {
     );
   });
 
+  test("says so when the copy is refused", async () => {
+    stubClipboard(async () => {
+      throw new Error("denied");
+    });
+    const { container } = render(<Harness value={facts()} />);
+    const trigger = await openMenu();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy text" }));
+    });
+
+    expect(trigger.textContent).toContain("Couldn’t copy");
+    expect(container.querySelector('span[role="status"].sr-only')?.textContent).toContain(
+      "Couldn’t copy",
+    );
+  });
+
   test("copies the /p link from the menu", async () => {
     const written: string[] = [];
     stubClipboard(async (text) => {
@@ -258,6 +275,9 @@ describe("StatusBar share menu", () => {
 
     expect(shareTrigger().getAttribute("disabled")).toBe("");
     expect(shareTrigger().getAttribute("title")).toContain("Finish the palindrome");
+    const reasonId = shareTrigger().getAttribute("aria-describedby");
+    expect(reasonId).not.toBeNull();
+    expect(document.getElementById(reasonId!)?.textContent).toBe("Finish the palindrome first");
   });
 
   test("is disabled with the length reason when the text is over the cap", async () => {
@@ -266,6 +286,8 @@ describe("StatusBar share menu", () => {
 
     expect(shareTrigger().getAttribute("disabled")).toBe("");
     expect(shareTrigger().getAttribute("title")).toContain("too long to share");
+    const reasonId = shareTrigger().getAttribute("aria-describedby");
+    expect(document.getElementById(reasonId!)?.textContent).toContain("too long to share");
   });
 
   test("is disabled for the empty document despite its vacuous palindrome", async () => {
@@ -274,5 +296,7 @@ describe("StatusBar share menu", () => {
 
     expect(shareTrigger().getAttribute("disabled")).toBe("");
     expect(shareTrigger().getAttribute("title")).toContain("Finish the palindrome");
+    const reasonId = shareTrigger().getAttribute("aria-describedby");
+    expect(document.getElementById(reasonId!)?.textContent).toBe("Finish the palindrome first");
   });
 });

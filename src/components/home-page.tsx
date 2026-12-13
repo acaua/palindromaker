@@ -18,7 +18,7 @@ import { trashFor } from "@/lib/trash";
 export default function HomePage() {
   const environment = useAppEnvironment();
   const navigate = useNavigate();
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [failed, setFailed] = useState(false);
   // StrictMode's double effect must not create two documents
   const startedRef = useRef(false);
@@ -27,7 +27,7 @@ export default function HomePage() {
     if (startedRef.current) return;
     startedRef.current = true;
     void (async () => {
-      const { storage, prefs, uiLanguage, documents, backend } = environment;
+      const { storage, prefs, documents, backend } = environment;
       // recover anything a save could not finish before choosing a document;
       // this updates the index too, so a recovered first edit is visible
       await recoverJournals(storage, backend, documents);
@@ -80,14 +80,14 @@ export default function HomePage() {
         }
       }
 
-      const id = await createLocalDocument(environment, sampleContent(uiLanguage));
+      const id = await createLocalDocument(environment, sampleContent(lang));
       if (!id) {
         setFailed(true);
         return;
       }
       void navigate({ to: "/d/$id", params: { id }, replace: true, search: {} });
     })();
-  }, [environment, navigate]);
+  }, [environment, lang, navigate]);
 
   return (
     <main className="flex flex-1 items-center justify-center bg-paper p-6">

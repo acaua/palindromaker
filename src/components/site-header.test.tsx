@@ -99,10 +99,25 @@ describe("SiteHeader", () => {
   });
 
   test("marks the editor entry while a document is open", async () => {
-    await renderHeader("/d/test");
+    await renderHeader("/d/test?challenge=en-contains-moon");
 
     const editor = screen.getByRole("link", { name: "Editor" });
     expect(editor.getAttribute("aria-current")).toBe("page");
+    // both the Editor link and the brand stay on this document, so clicking
+    // them cannot remount the editor and lose its undo history; an attached
+    // challenge survives too
+    expect(editor.getAttribute("href")).toBe("/d/test?challenge=en-contains-moon");
+    for (const brand of screen.getAllByRole("link", { name: "Palindromaker" })) {
+      expect(brand.getAttribute("href")).toBe("/d/test?challenge=en-contains-moon");
+    }
+  });
+
+  test("the brand goes home outside a document", async () => {
+    await renderHeader("/about");
+
+    for (const brand of screen.getAllByRole("link", { name: "Palindromaker" })) {
+      expect(brand.getAttribute("href")).toBe("/");
+    }
   });
 
   test("the ☰ toggles the menu panel", async () => {

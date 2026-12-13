@@ -40,6 +40,7 @@ export const de: Table = {
   "finder.retry": "Erneut versuchen",
   "finder.noMatches": "Keine Treffer",
   "finder.idle": "Zum Suchen tippen…",
+  "finder.idleStart": "Tippe ein Wort, um das Wörterbuch zu laden.",
   "finder.hintMirrored":
     "Klicke auf ein Wort, um es an der Einfügemarke einzufügen – mit seinem Spiegel auf der anderen Seite.",
   "finder.hintPaused":
@@ -83,6 +84,7 @@ export const de: Table = {
   "share.disabled": "Vollende erst das Palindrom",
   "share.tooLong": "Dieses Palindrom ist zu lang zum Teilen",
   "share.copied": "Kopiert!",
+  "share.copyFailed": "Kopieren fehlgeschlagen",
   "share.image": "Als Bild teilen",
   "share.imageTitle": "Dieses Palindrom als Bild teilen",
   "share.imageAlt": "Bildkarte des Palindroms: {text}",
@@ -271,6 +273,11 @@ export const de: Table = {
   "saved.unstar": "Aus Gespeichert entfernen",
   "saved.read": "Lesen",
   "saved.delete": "Löschen",
+  "saved.starDoc": "„{title}“ speichern",
+  "saved.unstarDoc": "„{title}“ aus Gespeichert entfernen",
+  "saved.readDoc": "„{title}“ lesen",
+  "saved.deleteDoc": "„{title}“ löschen",
+  "saved.restoreDeletedDoc": "„{title}“ wiederherstellen",
   "saved.deleted": "Gelöscht.",
   "saved.deletedMany": "{count} gelöscht.",
   "saved.movedToDrafts": "Zu den Entwürfen verschoben.",
@@ -344,6 +351,8 @@ export const de: Table = {
   "history.clearConfirm": "Alle Versionen löschen, die nicht behalten wurden?",
   "history.clearConfirmAction": "Löschen",
   "history.resetAll": "Verlauf zurücksetzen (alles)",
+  "history.resetAllConfirm": "Alle Versionen löschen, auch behaltene?",
+  "history.resetAllAction": "Alle Versionen löschen",
   "history.restoreFailed":
     "Wiederherstellen braucht eine gespeicherte Kopie des aktuellen Textes, und die konnte nicht geschrieben werden.",
   "history.saveFailed": "Diese Lesart konnte nicht als Version gespeichert werden.",

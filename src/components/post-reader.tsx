@@ -108,6 +108,7 @@ export default function PostReader({
         label={t("post.copyLink")}
         title={t("post.copyLink")}
         copiedLabel={t("share.copied")}
+        failedLabel={t("share.copyFailed")}
         className="max-md:min-h-11"
         icon={<LinkIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
         getText={() => location.href}

@@ -2,24 +2,25 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { clipboardOrNull, copyText } from "@/lib/clipboard";
 
-// The one transient "Copied!" flag every copy action shares: the hook owns
-// the 2s timer and the failed-write silence (a blocked write shows
-// nothing), the caller renders the label and its sr-only live region.
+export type CopyFeedback = "idle" | "copied" | "failed";
+
+// The one transient feedback every copy action shares: the hook owns the 2s
+// timer and reports both outcomes, so a blocked or rejected write is visible
+// instead of silent (clipboard.ts never rejects).
 export const useCopyFeedback = () => {
-  const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState<CopyFeedback>("idle");
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const copy = useCallback((text: string, onSuccess?: () => void) => {
     void copyText(clipboardOrNull(), text).then((ok) => {
-      if (!ok) return;
-      setCopied(true);
+      setFeedback(ok ? "copied" : "failed");
       clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setCopied(false), 2000);
-      onSuccess?.();
+      timerRef.current = setTimeout(() => setFeedback("idle"), 2000);
+      if (ok) onSuccess?.();
     });
   }, []);
 
-  return { copied, copy };
+  return { copied: feedback === "copied", failed: feedback === "failed", copy };
 };

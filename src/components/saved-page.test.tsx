@@ -178,7 +178,7 @@ describe("the library", () => {
     expect(screen.getByText(/Nothing saved yet/)).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "View drafts" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save “Level”$/ }));
 
     await waitFor(() => {
       const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
@@ -189,14 +189,16 @@ describe("the library", () => {
     // the row moved out of Drafts into Saved
     await waitFor(() => expect(screen.queryByText("Level")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Saved" }));
-    expect(await screen.findByRole("button", { name: "Remove from saved" })).not.toBeNull();
+    expect(
+      await screen.findByRole("button", { name: /^Remove “Level” from saved$/ }),
+    ).not.toBeNull();
   });
 
   test("unstarring moves a document to drafts and can be undone", async () => {
     seed([meta("one", "Level", { starred: true })], { one: "Level" });
     await renderLibrary();
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove from saved" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Remove “Level” from saved$/ }));
     expect(await screen.findByText("Moved to drafts.")).not.toBeNull();
     await waitFor(() => expect(screen.queryByText("Level")).toBeNull());
 
@@ -217,9 +219,9 @@ describe("the library", () => {
     });
     await renderLibrary();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Delete “/ })[0]!);
     expect(await screen.findByText("Deleted.")).not.toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Delete “/ })[0]!);
     expect(await screen.findByText("2 deleted.")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -232,13 +234,13 @@ describe("the library", () => {
     seed([meta("one", "Level", { starred: true })], { one: "Level" });
     await renderLibrary();
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Delete “/ }));
 
     expect(await screen.findByText("Recently deleted")).not.toBeNull();
     // the content is still there; only the index entry is gone
     expect(localStorage.getItem(docKey("one"))).not.toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Restore “/ }));
 
     expect(await screen.findByRole("link", { name: "Level" })).not.toBeNull();
     expect(screen.queryByText("Recently deleted")).toBeNull();
@@ -252,12 +254,12 @@ describe("the library", () => {
     await renderLibrary();
 
     fireEvent.click(screen.getByRole("button", { name: "Drafts" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Delete “/ }));
     expect(await screen.findByText("Recently deleted")).not.toBeNull();
 
     // restores from the Saved view, where the draft would otherwise vanish
     fireEvent.click(screen.getByRole("button", { name: "Saved" }));
-    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Restore “/ }));
 
     expect(await screen.findByText("Restored to drafts.")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Drafts" }).getAttribute("aria-pressed")).toBe(
@@ -272,7 +274,7 @@ describe("the library", () => {
     });
     await renderLibrary();
 
-    fireEvent.click(screen.getByRole("button", { name: "Read" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Read “/ }));
 
     const reader = (await screen.findByTestId("reader-hash")).textContent ?? "";
     expect(reader).toContain("doc=one");

@@ -31,9 +31,12 @@ const insertHintKeys: Record<WordInsertMode, MessageKey> = {
 };
 
 // the one muted note style the panel uses for its loading, idle and
-// no-match lines
+// no-match lines; every one is a live region so the panel speaks while its
+// results change
 const FinderNote = ({ children }: { children: ReactNode }) => (
-  <p className="px-4 pb-4 text-sm text-gray-500">{children}</p>
+  <p role="status" className="px-4 pb-4 text-sm text-gray-500">
+    {children}
+  </p>
 );
 
 // The finder panel. Below xl it is an ordinary block in the page flow,
@@ -176,10 +179,12 @@ export default function WordFinder({
           {t(insertHintKeys[insertMode])}
         </p>
 
+        {state.status === "idle" && <FinderNote>{t("finder.idleStart")}</FinderNote>}
+
         {state.status === "loading" && <FinderNote>{t("finder.loading")}</FinderNote>}
 
         {state.status === "failed" && (
-          <p className="px-4 pb-4 text-sm text-red-700">
+          <p role="alert" className="px-4 pb-4 text-sm text-red-700">
             {t("finder.error")}{" "}
             <button
               type="button"

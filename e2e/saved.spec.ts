@@ -37,12 +37,13 @@ test("a document is created, renamed and saved", async ({ page }) => {
   await expect(page.getByText("1 document")).toBeVisible();
   await expect(page.getByText("palindrome", { exact: true })).toBeVisible();
 
-  // the row's star is the explicit save, and it moves the document to Saved
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  // the row's star is the explicit save, and its accessible name carries
+  // the document title, not a bare "Save" shared with every row
+  await page.getByRole("button", { name: /^Save “My palindrome”$/ }).click();
   await expect(page.getByText(/No drafts yet/)).toBeVisible();
   await page.getByRole("button", { name: "Saved", exact: true }).click();
   await expect(page.getByRole("link", { name: "My palindrome", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove from saved" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove “.*” from saved$/ })).toBeVisible();
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
@@ -59,10 +60,12 @@ test("a document past the share cap still saves", async ({ page }) => {
 
   await openSaved(page);
   await expect(page.getByText("1 document")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove from saved", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove “.*” from saved$/ })).toBeVisible();
   // the reader loads the document by id, so long documents are readable
-  await page.getByRole("button", { name: "Read", exact: true }).click();
+  await page.getByRole("button", { name: /^Read “/ }).click();
   await expect(page.getByRole("heading", { name: "Your palindrome" })).toBeVisible();
+  // the loading page has a heading, and the loaded reader focuses it
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName ?? "")).toBe("H1");
 });
 
 test("the save shortcut does not index an empty document", async ({ page }) => {
@@ -172,7 +175,7 @@ test("Read then Edit this returns to the document instead of duplicating it", as
   const docPath = new URL(page.url()).pathname;
 
   await openSaved(page);
-  await page.getByRole("button", { name: "Read", exact: true }).click();
+  await page.getByRole("button", { name: /^Read “/ }).click();
   await expect(page.getByRole("heading", { name: "Your palindrome" })).toBeVisible();
   await expect(page).toHaveTitle(/A man, a plan/);
   await page.getByRole("link", { name: "Edit this" }).click();
@@ -214,7 +217,7 @@ test("a titled blank draft has no reader", async ({ page }) => {
   await expect(page.getByText(/Nothing saved yet/)).toBeVisible();
   await page.getByRole("button", { name: "View drafts" }).click();
   await expect(page.getByRole("link", { name: "Only a title", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Read", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Read “/ })).toHaveCount(0);
 });
 
 test("a backup downloads, survives cleared storage and imports with its stars", async ({
@@ -273,7 +276,7 @@ test("a backup downloads, survives cleared storage and imports with its stars", 
   // the import dialog may still be closing, and its textarea holds the same
   // text; the library row's link is the unambiguous assertion
   await expect(page.getByRole("link", { name: PALINDROME })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove from saved" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove “.*” from saved$/ })).toBeVisible();
 });
 
 test("the import dialog is centered and scrolls on a short phone", async ({ page }) => {
@@ -343,8 +346,8 @@ test.describe("on a phone", () => {
       const box = await page.getByRole("button", { name, exact: true }).boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
-    for (const name of ["Read", "Delete"]) {
-      const box = await page.getByRole("button", { name, exact: true }).first().boundingBox();
+    for (const name of [/^Read “/, /^Delete “/]) {
+      const box = await page.getByRole("button", { name }).first().boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
 

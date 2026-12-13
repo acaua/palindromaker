@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useId, useLayoutEffect, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import {
   ArrowUturnLeftIcon,
@@ -189,8 +189,9 @@ const ShareMenu = ({
   onShared: () => void;
 }) => {
   const { t } = useI18n();
-  const { copied, copy } = useCopyFeedback();
+  const { copied, failed, copy } = useCopyFeedback();
   const { open, toggle, close, triggerRef, panelRef, panelId } = useDisclosure();
+  const reasonId = useId();
   const { raw, shareable, overLimit } = facts;
   const [imageOpen, setImageOpen] = useState(false);
   // built here, not in the facts: it needs a grapheme count, and the post is
@@ -236,6 +237,11 @@ const ShareMenu = ({
       : t("share.disabled");
   // when the menu is open, shareable is true, so a missing URL means too long
   const postDisabled = blueskyUrl === null;
+  const triggerLabel = failed
+    ? t("share.copyFailed")
+    : copied
+      ? t("share.copied")
+      : t("share.label");
 
   return (
     <>
@@ -244,16 +250,24 @@ const ShareMenu = ({
         ref={triggerRef}
         aria-expanded={open}
         aria-controls={panelId}
+        // a disabled button cannot take focus, so the reason must be in the
+        // accessibility tree as a description, not only a hover title
+        aria-describedby={shareable ? undefined : reasonId}
         disabled={!shareable}
         title={triggerTitle}
         onClick={toggle}
         className={buttonClass({ variant: "ghost", size: "sm" })}
       >
         <LinkIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
-        {copied ? t("share.copied") : t("share.label")}
+        {triggerLabel}
         <ChevronDownIcon aria-hidden="true" className="h-3 w-3 text-gray-400" />
       </button>
-      {copied && <CopyStatus label={t("share.copied")} />}
+      {!shareable && (
+        <span id={reasonId} className="sr-only">
+          {triggerTitle}
+        </span>
+      )}
+      {(copied || failed) && <CopyStatus label={triggerLabel} />}
       <div
         id={panelId}
         ref={panelRef}

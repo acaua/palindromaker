@@ -112,7 +112,7 @@ export default function WordFinderResults({
         className={`flex items-center justify-between border-y border-gray-200 px-4 py-2 text-gray-500 ${eyebrowClass}`}
       >
         <span>{t("finder.word")}</span>
-        <span>
+        <span role="status">
           {t("finder.mirror")} · {resultCount(lang, words.length)}
         </span>
       </div>

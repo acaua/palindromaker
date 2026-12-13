@@ -129,6 +129,9 @@ describe("WordFinder", () => {
     renderPanel();
 
     expect(loadDictionary).not.toHaveBeenCalled();
+    // the rail is not blank before the first use: it invites one, as a live
+    // region so the state is announced
+    expect(screen.getByRole("status").textContent).toBe("Type a word to load the dictionary.");
 
     type("ovo");
     await waitFor(() =>
@@ -148,8 +151,10 @@ describe("WordFinder", () => {
     await openLoaded();
 
     type("ovo");
-    // the results header counts every match, not just the rendered rows
-    expect(await screen.findByText("Mirror · 1 result")).toBeTruthy();
+    // the results header counts every match, not just the rendered rows,
+    // and the count is a live region
+    const count = await screen.findByText("Mirror · 1 result");
+    expect(count.getAttribute("role")).toBe("status");
 
     type("zz");
     expect(await screen.findByText("No matches")).toBeTruthy();
@@ -159,7 +164,7 @@ describe("WordFinder", () => {
   test("a loaded dictionary with an empty search invites typing", async () => {
     await openLoaded();
 
-    expect(screen.getByText("Type to search…")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Type to search…");
 
     type("ovo");
     expect(await screen.findByText("Mirror · 1 result")).toBeTruthy();

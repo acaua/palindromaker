@@ -13,15 +13,12 @@ const desktopLinkClass = (active: boolean) =>
 const panelLinkClass = (active: boolean) =>
   `rounded-lg px-3 py-2.5 text-sm max-md:min-h-11 ${active ? "bg-violet-50 font-semibold text-violet-700" : "font-medium text-gray-700 transition hover:bg-gray-50"}`;
 
-// the brand goes home; the page's visible name lives in the header, not in
-// a heading, so each page carries its own h1
-const BrandLink = ({ compact = false }: { compact?: boolean }) => (
-  <Link
-    to="/"
-    className={`flex items-center gap-2 font-bold tracking-tight text-gray-900 ${
-      compact ? "text-xl" : "text-2xl"
-    }`}
-  >
+// the brand goes home; on an open document that is the document itself, so
+// the editor is not remounted and its undo history and caret survive. The
+// page's visible name lives in the header, not in a heading, so each page
+// carries its own h1
+const BrandContent = ({ compact = false }: { compact?: boolean }) => (
+  <>
     <span
       aria-hidden="true"
       className={`font-bold text-violet-600 ${compact ? "text-2xl" : "text-3xl"}`}
@@ -29,22 +26,56 @@ const BrandLink = ({ compact = false }: { compact?: boolean }) => (
       ↔
     </span>
     Palindromaker
-  </Link>
+  </>
 );
+
+const BrandLink = ({ compact = false, docId }: { compact?: boolean; docId?: string }) => {
+  const className = `flex items-center gap-2 font-bold tracking-tight text-gray-900 ${
+    compact ? "text-xl" : "text-2xl"
+  }`;
+  return docId ? (
+    <Link to="/d/$id" params={{ id: docId }} search={(previous) => previous} className={className}>
+      <BrandContent compact={compact} />
+    </Link>
+  ) : (
+    <Link to="/" className={className}>
+      <BrandContent compact={compact} />
+    </Link>
+  );
+};
 
 const NavLink = ({
   entry,
   pathname,
+  docId,
   className,
   onClick,
 }: {
   entry: NavEntry;
   pathname: string;
+  docId?: string;
   className: (active: boolean) => string;
   onClick?: () => void;
 }) => {
   const { t } = useI18n();
   const active = entry.activeWhen?.(pathname) ?? pathname === entry.path;
+  // Editor is already the current page while a document is open; pointing
+  // at that same document keeps the editor mounted instead of routing
+  // through the launcher and back.
+  if (docId && entry.path === "/") {
+    return (
+      <Link
+        to="/d/$id"
+        params={{ id: docId }}
+        search={(previous) => previous}
+        aria-current="page"
+        onClick={onClick}
+        className={className(active)}
+      >
+        {t(entry.labelKey)}
+      </Link>
+    );
+  }
   return (
     <Link
       to={entry.path}
@@ -60,14 +91,14 @@ const NavLink = ({
 // the phone menu: the ☰ button and the panel with the links and the
 // language select. Mounted keyed by the route, so any navigation remounts
 // it closed — no effect has to watch the route to reset the state.
-const MobileMenu = ({ pathname }: { pathname: string }) => {
+const MobileMenu = ({ pathname, docId }: { pathname: string; docId?: string }) => {
   const { t } = useI18n();
   const { open, toggle, close, triggerRef, panelRef, panelId } = useDisclosure();
 
   return (
     <nav aria-label={t("nav.aria")} className="md:hidden">
       <div className="flex h-14 w-full items-center gap-3 px-5">
-        <BrandLink compact />
+        <BrandLink compact docId={docId} />
         <button
           type="button"
           ref={triggerRef}
@@ -97,6 +128,7 @@ const MobileMenu = ({ pathname }: { pathname: string }) => {
               key={entry.path}
               entry={entry}
               pathname={pathname}
+              docId={docId}
               className={panelLinkClass}
               // same-page clicks leave the route unchanged, so the link
               // itself has to close the panel
@@ -120,6 +152,9 @@ export default function SiteHeader() {
   const pathname = useRouterState({
     select: ({ location }) => location.pathname,
   });
+  const docId = pathname.startsWith("/d/")
+    ? decodeURIComponent(pathname.slice(3).split("/")[0] ?? "")
+    : "";
 
   return (
     <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/90 shadow-sm backdrop-blur">
@@ -132,13 +167,14 @@ export default function SiteHeader() {
           pathname.startsWith("/d/") ? "max-w-[50.5rem] xl:max-w-[77rem]" : "max-w-[50.5rem]"
         }`}
       >
-        <BrandLink />
+        <BrandLink docId={docId || undefined} />
         <div className="ml-auto flex items-center gap-4">
           {NAV_ENTRIES.map((entry) => (
             <NavLink
               key={entry.path}
               entry={entry}
               pathname={pathname}
+              docId={docId || undefined}
               className={desktopLinkClass}
             />
           ))}
@@ -146,7 +182,7 @@ export default function SiteHeader() {
         </div>
       </nav>
 
-      <MobileMenu key={pathname} pathname={pathname} />
+      <MobileMenu key={pathname} pathname={pathname} docId={docId || undefined} />
     </header>
   );
 }

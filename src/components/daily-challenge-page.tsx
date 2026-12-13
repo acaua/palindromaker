@@ -7,6 +7,7 @@ import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
 import { buttonClass, cardClass, eyebrowClass, selectClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
+import { useToday } from "@/hooks/use-today";
 import { challengeById, challengeForDay, isTodayChallenge } from "@/lib/challenge";
 import type { Challenge } from "@/lib/challenge";
 import { readChallengeProgress } from "@/lib/challenge-progress";
@@ -188,8 +189,10 @@ export default function DailyChallengePage() {
     const stored = prefs.read();
     return stored.langChosen ? stored.lang : dictionaryLanguageForUi(uiLang);
   });
-  const [now] = useState(() => new Date());
-  const [progress, setProgress] = useState(() => readChallengeProgress(storage, dayKey(now)));
+  const now = useToday();
+  // the progress is a cheap localStorage read; a new day re-renders through
+  // `now`, and a language change re-renders through `setLanguage`
+  const progress = readChallengeProgress(storage, dayKey(now));
   const [starting, setStarting] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -227,9 +230,6 @@ export default function DailyChallengePage() {
   const changeLanguage = (next: Language) => {
     setLanguage(next);
     prefs.write({ lang: next, langChosen: true });
-    // the progress is language-independent; re-reading is cheap and picks
-    // up a completion from another tab
-    setProgress(readChallengeProgress(storage, dayKey(now)));
   };
 
   const dateLabel = new Intl.DateTimeFormat(UI_LANGUAGE_LOCALES[uiLang], {

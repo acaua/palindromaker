@@ -512,6 +512,7 @@ export default function SavedPage() {
                         label={t("saved.copyBackup")}
                         title={copyTooLarge ? t("saved.copyTooLarge") : t("saved.copyBackup")}
                         copiedLabel={t("share.copied")}
+                        failedLabel={t("share.copyFailed")}
                         getText={copyBackup}
                         onCopied={markBackedUp}
                         disabled={copyTooLarge}
@@ -685,8 +686,14 @@ export default function SavedPage() {
                           <button
                             type="button"
                             aria-pressed={meta.starred}
-                            aria-label={meta.starred ? t("saved.unstar") : t("saved.star")}
-                            title={meta.starred ? t("saved.unstar") : t("saved.star")}
+                            aria-label={interpolate(
+                              t(meta.starred ? "saved.unstarDoc" : "saved.starDoc"),
+                              { title: titleOf(meta) },
+                            )}
+                            title={interpolate(
+                              t(meta.starred ? "saved.unstarDoc" : "saved.starDoc"),
+                              { title: titleOf(meta) },
+                            )}
                             onClick={() => void toggleStar(meta)}
                             className="rounded-lg p-1.5 text-amber-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
                           >
@@ -699,12 +706,22 @@ export default function SavedPage() {
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-1">
                           {meta.letterCount > 0 && (
-                            <button type="button" onClick={() => read(meta)} className={ACTION}>
+                            <button
+                              type="button"
+                              aria-label={interpolate(t("saved.readDoc"), {
+                                title: titleOf(meta),
+                              })}
+                              onClick={() => read(meta)}
+                              className={ACTION}
+                            >
                               {t("saved.read")}
                             </button>
                           )}
                           <button
                             type="button"
+                            aria-label={interpolate(t("saved.deleteDoc"), {
+                              title: titleOf(meta),
+                            })}
                             onClick={() => void remove(meta.id)}
                             className={`ml-auto ${buttonClass({ variant: "danger", size: "sm" })}`}
                           >
@@ -774,6 +791,9 @@ export default function SavedPage() {
                       </div>
                       <button
                         type="button"
+                        aria-label={interpolate(t("saved.restoreDeletedDoc"), {
+                          title: entry.meta.title ?? (entry.meta.preview || t("editor.untitled")),
+                        })}
                         onClick={() => void restoreFromTrash(entry.id)}
                         className={ACTION}
                       >

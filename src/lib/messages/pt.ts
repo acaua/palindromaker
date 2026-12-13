@@ -40,6 +40,7 @@ export const pt: Table = {
   "finder.retry": "tentar novamente",
   "finder.noMatches": "Nenhum resultado",
   "finder.idle": "Digite para buscar…",
+  "finder.idleStart": "Digite uma palavra para carregar o dicionário.",
   "finder.hintMirrored":
     "Clique numa palavra para inseri-la no cursor, e o seu espelho do outro lado.",
   "finder.hintPaused":
@@ -83,6 +84,7 @@ export const pt: Table = {
   "share.disabled": "Termine o palíndromo primeiro",
   "share.tooLong": "Este palíndromo é longo demais para compartilhar",
   "share.copied": "Copiado!",
+  "share.copyFailed": "Não foi possível copiar",
   "share.image": "Compartilhar como imagem",
   "share.imageTitle": "Compartilhar este palíndromo como imagem",
   "share.imageAlt": "Cartão com a imagem do palíndromo: {text}",
@@ -265,6 +267,11 @@ export const pt: Table = {
   "saved.unstar": "Remover dos salvos",
   "saved.read": "Ler",
   "saved.delete": "Excluir",
+  "saved.starDoc": "Salvar “{title}”",
+  "saved.unstarDoc": "Remover “{title}” dos salvos",
+  "saved.readDoc": "Ler “{title}”",
+  "saved.deleteDoc": "Excluir “{title}”",
+  "saved.restoreDeletedDoc": "Restaurar “{title}”",
   "saved.deleted": "Excluído.",
   "saved.deletedMany": "{count} excluídos.",
   "saved.movedToDrafts": "Movido para rascunhos.",
@@ -338,6 +345,8 @@ export const pt: Table = {
   "history.clearConfirm": "Limpar todas as versões que não foram mantidas?",
   "history.clearConfirmAction": "Limpar",
   "history.resetAll": "Redefinir histórico (tudo)",
+  "history.resetAllConfirm": "Excluir todas as versões, inclusive as mantidas?",
+  "history.resetAllAction": "Excluir todas as versões",
   "history.restoreFailed":
     "Restaurar exige uma cópia salva do texto atual, e não foi possível gravá-la.",
   "history.saveFailed": "Não foi possível salvar esta leitura como versão.",

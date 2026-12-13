@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { createRootRoute, createRoute, Outlet } from "@tanstack/react-router";
 import type { ReactElement } from "react";
@@ -8,6 +8,8 @@ import Reader from "@/components/reader";
 import ReaderPage from "@/components/reader-page";
 import { useBlueskyPost } from "@/hooks/use-bluesky-post";
 import { useOpenPost } from "@/hooks/use-open-post";
+import { DOCS_INDEX_KEY, docKey } from "@/lib/documents";
+import { textToDoc } from "@/lib/share-link";
 import { BSKY_URI, makePost } from "@/test/bluesky-post";
 import { renderWithRouter } from "@/test/render-with-router";
 
@@ -248,6 +250,28 @@ describe("ReaderPage", () => {
 
     expect(await screen.findByText("Copy text")).not.toBeNull();
     expect(document.activeElement).toBe(container.querySelector("h1"));
+  });
+
+  test("a library read has a heading while loading and focuses it when the text arrives", async () => {
+    const id = "local-read";
+    localStorage.setItem(
+      DOCS_INDEX_KEY,
+      JSON.stringify({ version: 1, documents: [], lastBackupAt: null }),
+    );
+    localStorage.setItem(
+      docKey(id),
+      JSON.stringify({ version: 2, revision: "rev-1", text: "Level", doc: textToDoc("Level") }),
+    );
+
+    const { container } = await renderRouted(<ReaderPage />, `/p?doc=${id}`);
+
+    // the loading state owns a real heading instead of an unfocused status
+    expect(await screen.findByRole("heading", { name: "Your palindrome" })).not.toBeNull();
+
+    expect(await screen.findByText("Copy text")).not.toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(container.querySelector("h1")));
+    localStorage.removeItem(DOCS_INDEX_KEY);
+    localStorage.removeItem(docKey(id));
   });
 });
 

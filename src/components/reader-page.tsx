@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
@@ -86,6 +86,7 @@ function LocalDocReader({ id }: { id: string }) {
   const { documents, storage } = useAppEnvironment();
   const { t } = useI18n();
   const [text, setText] = useState<string | null | undefined>(undefined);
+  const mainRef = useRef<HTMLElement>(null);
   const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
   const [trashed, setTrashed] = useState(() => trash.has(id) && documents.meta(id) === null);
 
@@ -109,6 +110,13 @@ function LocalDocReader({ id }: { id: string }) {
     };
   }, [documents, id, trashed]);
 
+  // The page mounted on a loading status, so a first load has no heading to
+  // focus; once the document resolves, hand focus to the reader's heading.
+  useEffect(() => {
+    if (text === undefined) return;
+    mainRef.current?.querySelector<HTMLElement>("h1")?.focus();
+  }, [text]);
+
   if (trashed) {
     return (
       <ReaderMain>
@@ -119,9 +127,10 @@ function LocalDocReader({ id }: { id: string }) {
 
   if (text === undefined) {
     return (
-      <ReaderMain>
+      <ReaderMain mainRef={mainRef}>
         <div className="mx-auto w-full max-w-3xl">
-          <p role="status" className="mt-6 text-sm text-gray-500">
+          <PageHeading>{t("reader.localTitle")}</PageHeading>
+          <p role="status" className="mt-4 text-sm text-gray-500">
             {t("home.opening")}
           </p>
         </div>
@@ -131,7 +140,7 @@ function LocalDocReader({ id }: { id: string }) {
 
   if (text === null) {
     return (
-      <ReaderMain>
+      <ReaderMain mainRef={mainRef}>
         <div className="mx-auto w-full max-w-3xl">
           <PageHeading>{t("editor.notFoundTitle")}</PageHeading>
           <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
@@ -148,7 +157,7 @@ function LocalDocReader({ id }: { id: string }) {
   }
 
   return (
-    <ReaderMain>
+    <ReaderMain mainRef={mainRef}>
       <Reader
         text={text}
         sourceDocId={id}

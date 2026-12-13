@@ -41,6 +41,7 @@ export default function HistoryDrawer({
   const [loaded, setLoaded] = useState<{ key: string; read: VersionsRead } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [problem, setProblem] = useState<"restore" | "save" | null>(null);
   const readKey = `${docId}|${revision}|${reloadKey}`;
 
@@ -121,6 +122,7 @@ export default function HistoryDrawer({
         await refreshMeta();
         setReloadKey((value) => value + 1);
       }
+      setConfirmResetAll(false);
     })();
   };
 
@@ -204,13 +206,33 @@ export default function HistoryDrawer({
           <p role="alert" className="text-sm text-amber-900">
             {t("history.corrupt")}
           </p>
-          <button
-            type="button"
-            onClick={resetAll}
-            className="mt-2 rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
-          >
-            {t("history.resetAll")}
-          </button>
+          {confirmResetAll ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <p className="text-sm text-amber-900">{t("history.resetAllConfirm")}</p>
+              <button
+                type="button"
+                onClick={resetAll}
+                className="rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
+              >
+                {t("history.resetAllAction")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmResetAll(false)}
+                className={buttonClass({ variant: "link", size: "sm" })}
+              >
+                {t("saved.cancel")}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmResetAll(true)}
+              className="mt-2 rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
+            >
+              {t("history.resetAll")}
+            </button>
+          )}
         </div>
       ) : rows.length === 0 ? (
         <p role="status" className="mt-4 text-sm text-gray-500">
