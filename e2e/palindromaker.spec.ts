@@ -129,7 +129,6 @@ test("handles multiple paragraphs without crashing", async ({ page }) => {
 
   // decorations for the selected mirrored character must not crash
   await page.keyboard.press("Home");
-  await page.waitForTimeout(200);
   await expect(greenStatus(page)).toBeVisible();
 });
 
@@ -327,7 +326,6 @@ test.describe("two tabs", () => {
 test("undo and redo work from the footer", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "level");
-  await page.waitForTimeout(200);
 
   const undo = page.getByRole("button", { name: "Undo" });
   const redo = page.getByRole("button", { name: "Redo" });
@@ -343,7 +341,6 @@ test("undo and redo work from the footer", async ({ page }) => {
 test("the header links keep the editor and its undo history", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "level");
-  await page.waitForTimeout(200);
 
   const undo = page.getByRole("button", { name: "Undo" });
   const redo = page.getByRole("button", { name: "Redo" });
