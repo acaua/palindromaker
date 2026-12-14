@@ -4,10 +4,10 @@ import type { Schema } from "@tiptap/pm/model";
 import type { ContentBackend } from "@/lib/content-backend";
 import { clearConflictCopy, writeConflictCopy } from "@/lib/conflict-recovery";
 import { docRevisionKey } from "@/lib/content-keys";
-import { clearJournal, clearJournalIfMatches, readJournal, writeJournal } from "@/lib/journal";
-import { localId } from "@/lib/local-id";
-import { STORED_DOCUMENT_VERSION, readStoredDocument } from "@/lib/stored-document";
+import { clearJournal, readJournal } from "@/lib/journal";
+import { readStoredDocument, revisionOfRaw } from "@/lib/stored-document";
 import type { StoredDocument } from "@/lib/stored-document";
+import { writeStoredDocument } from "@/lib/stored-write";
 import type { StorageLike } from "@/lib/storage";
 
 export { readStoredDocument };
@@ -23,6 +23,11 @@ export interface PersistenceEditor {
 }
 
 export type ConflictChoice = "theirs" | "mine";
+
+// Where a conflicted tab rebases when it keeps its own text: the revision a
+// compare-and-write lost to, or "re-read" when the conflict came from another
+// tab's storage event and this tab never saw the losing write.
+type RebaseTarget = { revision: string | null } | "re-read";
 
 export interface StoreContext {
   storage: StorageLike | null;
@@ -49,12 +54,12 @@ export interface Persistence {
   resolveConflict: (choice: ConflictChoice) => void;
 }
 
-// Saves one document through the content backend: debounced on updates,
+// Saves one document through the stored-write protocol: debounced on updates,
 // flushed on destroy/unload/tab-hide. The record revision is the concurrency
-// token: the backend compares it and writes in one IndexedDB transaction, so
-// two tabs cannot both win. The localStorage journal is written
-// synchronously before the write so a page that goes away mid-write can
-// recover the last save.
+// token: the protocol compares it and writes in one IndexedDB transaction, so
+// two tabs cannot both win. Everything else here is the editor's side of a
+// conflict — the losing copy kept for recovery, and the state the notice
+// reads — not part of the write itself.
 export const createPersistence = (
   editor: PersistenceEditor,
   {
@@ -72,6 +77,8 @@ export const createPersistence = (
   }: PersistenceOptions,
 ): Persistence => {
   if (!storage) return { detach: () => {}, resolveConflict: () => {} };
+  // the key another tab writes when this document changed (the write itself
+  // lives in stored-write; this is only the notification to listen for)
   const revisionKey = docRevisionKey(docId);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let syncedWith: string | null = revision;
@@ -79,6 +86,9 @@ export const createPersistence = (
   let conflicted = false;
   let inFlight = false;
   let queued = false;
+  // Where "keep mine" should rebase. It starts as a re-read so a conflict
+  // raised before the first save still resolves against the record.
+  let rebaseOn: RebaseTarget = "re-read";
 
   // The losing side of a conflict used to exist only in memory. Keep a
   // synchronous copy before the user decides, and refresh it on every save
@@ -87,7 +97,8 @@ export const createPersistence = (
     writeConflictCopy(storage, docId, { text: getText(), doc: editor.getJSON() });
   };
 
-  const raiseConflict = () => {
+  const raiseConflict = (rebase: RebaseTarget) => {
+    rebaseOn = rebase;
     rememberMine();
     queued = false;
     if (conflicted) return;
@@ -117,40 +128,23 @@ export const createPersistence = (
       queued = true;
       return;
     }
-    const at = new Date().toISOString();
-    const next = localId();
-    const stored: StoredDocument = {
-      version: STORED_DOCUMENT_VERSION,
-      revision: next,
-      text: getText(),
-      doc: editor.getJSON(),
-    };
-    const base = syncedWith;
-    // synchronous, before any await: this is what survives the tab closing
-    writeJournal(storage, docId, { id: docId, at, base, next, stored });
     inFlight = true;
-    void backend
-      .writeDoc(docId, JSON.stringify(stored), base)
+    void writeStoredDocument(
+      { storage, backend },
+      { id: docId, text: getText(), doc: editor.getJSON(), base: syncedWith },
+    )
       .then((result) => {
         inFlight = false;
-        if (result === "conflict") {
-          raiseConflict();
+        if (result.status === "conflict") {
+          raiseConflict({ revision: result.currentRevision });
           return;
         }
-        if (result === "failed") {
+        if (result.status !== "written") {
           onSaveError?.();
           queued = false;
           return;
         }
-        syncedWith = next;
-        try {
-          storage.setItem(revisionKey, next);
-        } catch {
-          onSaveError?.();
-          queued = false;
-          return;
-        }
-        clearJournalIfMatches(storage, docId, at);
+        syncedWith = result.stored.revision;
         clearConflictCopy(storage, docId);
         onSaved?.();
         if (queued) {
@@ -181,7 +175,7 @@ export const createPersistence = (
   const handleStorage = (event: Event) => {
     if ((event as StorageEvent).key !== revisionKey) return;
     if (editedHere || inFlight) {
-      raiseConflict();
+      raiseConflict("re-read");
       return;
     }
     void readStoredDocument(backend, schema, docId).then((incoming) => {
@@ -199,12 +193,14 @@ export const createPersistence = (
       return;
     }
     // Keep this tab's text, but rebase on whatever the other tab stored so
-    // the CAS can succeed instead of immediately conflicting again.
-    void readStoredDocument(backend, schema, docId).then((incoming) => {
-      syncedWith = incoming?.revision ?? null;
+    // the compare-and-write can succeed instead of conflicting again.
+    const target = rebaseOn;
+    void (async () => {
+      syncedWith =
+        target === "re-read" ? revisionOfRaw(await backend.readDoc(docId)) : target.revision;
       editedHere = true;
       scheduleSave();
-    });
+    })();
   };
 
   const rememberIfConflicted = () => {

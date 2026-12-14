@@ -12,10 +12,12 @@ import {
   parseIndex,
   previewOf,
   readIndex,
+  recoverySinkFor,
 } from "@/lib/documents";
 import type { DocumentModel } from "@/lib/documents";
-import { recoverJournals, writeJournal } from "@/lib/journal";
+import { writeJournal } from "@/lib/journal";
 import { textToDoc } from "@/lib/share-link";
+import { recoverStoredDocuments } from "@/lib/stored-write";
 import { testSchema } from "@/test/schema";
 import { MemoryStorage } from "@/test/storages";
 import { versionsKey } from "@/lib/versions";
@@ -285,7 +287,9 @@ describe("documentsFor", () => {
       stored: { version: 2, revision: "rev-2", text: "Level", doc: textToDoc("Level") },
     });
 
-    expect(await recoverJournals(storage, backend, store)).toHaveLength(0);
+    expect(
+      await recoverStoredDocuments({ storage, backend }, { onRecovered: recoverySinkFor(store) }),
+    ).toEqual([{ id, status: "stale" }]);
     expect(store.meta(id)).toBeNull();
     expect(await backend.readDoc(id)).toContain("Level");
   });

@@ -297,6 +297,9 @@ export interface DocumentsStore {
   search: (query: string) => Promise<Set<string>>;
   create: (options: { text: string; index: boolean; protectId?: string }) => Promise<string | null>;
   updateFromEditor: (id: string, facts: { text: string; isPalindrome: boolean }) => void;
+  // a reading that arrives from outside the editor: the palindrome verdict is
+  // derived from the text here instead of trusted from the caller
+  recordReading: (id: string, text: string) => void;
   updateVersionMeta: (id: string, counts: { count: number; bytes: number }) => void;
   rename: (id: string, title: string, fallbackText?: string) => DocumentMeta | null;
   setStarred: (id: string, starred: boolean) => Promise<boolean>;
@@ -314,6 +317,16 @@ export interface DocumentsStore {
   reset: () => boolean;
   clear: () => Promise<boolean>;
 }
+
+// The sink a recovery needs: a recovered reading joins the library under its
+// own id, recorded the same way an editor save is. It lives here so the four
+// recovery call sites cannot each derive the palindrome verdict differently.
+export type RecoverySink = (id: string, stored: StoredDocument) => void;
+
+export const recoverySinkFor =
+  (documents: DocumentsStore): RecoverySink =>
+  (id, stored) =>
+    documents.recordReading(id, stored.text);
 
 export const documentsFor = (
   storage: StorageLike | null,
@@ -351,6 +364,43 @@ export const documentsFor = (
     if (text === null) return null;
     const versions = (await readVersions(backend, id)).state;
     return metaFor({ id, text, at, starred: false, versions });
+  };
+
+  const updateFromEditor = (
+    id: string,
+    { text, isPalindrome }: { text: string; isPalindrome: boolean },
+  ) => {
+    if (!storage) return;
+    const at = new Date().toISOString();
+    const { index, corrupt } = readIndex(storage);
+    if (corrupt) return;
+    const existing = index.documents.find((entry) => entry.id === id);
+    // an untouched pending document (the sample, a blank New) does not join
+    // the library until it has letters
+    if (!existing && letterCountOf(text) === 0) return;
+    const base = existing ?? metaFor({ id, text, at, starred: false, versions: emptyVersions() });
+    const next: DocumentMeta = {
+      ...base,
+      preview: previewOf(text),
+      isPalindrome,
+      letterCount: letterCountOf(text),
+      textLength: text.length,
+      updatedAt: at,
+      // the version timeline updates this through updateVersionMeta; keeping
+      // the existing counts here avoids an async read on every save
+      versionCount: existing?.versionCount ?? 0,
+      versionBytes: existing?.versionBytes ?? 0,
+    };
+    commitPrepared(
+      prepareIndex({
+        ...index,
+        documents: upsertMeta(index.documents, next),
+      }),
+    );
+  };
+
+  const recordReading = (id: string, text: string) => {
+    updateFromEditor(id, { text, isPalindrome: readsBothWays(text) });
   };
 
   // Removing a document from the library without touching its content: the
@@ -474,35 +524,8 @@ export const documentsFor = (
       }
       return id;
     },
-    updateFromEditor(id, { text, isPalindrome }) {
-      if (!storage) return;
-      const at = new Date().toISOString();
-      const { index, corrupt } = readIndex(storage);
-      if (corrupt) return;
-      const existing = index.documents.find((entry) => entry.id === id);
-      // an untouched pending document (the sample, a blank New) does not join
-      // the library until it has letters
-      if (!existing && letterCountOf(text) === 0) return;
-      const base = existing ?? metaFor({ id, text, at, starred: false, versions: emptyVersions() });
-      const next: DocumentMeta = {
-        ...base,
-        preview: previewOf(text),
-        isPalindrome,
-        letterCount: letterCountOf(text),
-        textLength: text.length,
-        updatedAt: at,
-        // the version timeline updates this through updateVersionMeta; keeping
-        // the existing counts here avoids an async read on every save
-        versionCount: existing?.versionCount ?? 0,
-        versionBytes: existing?.versionBytes ?? 0,
-      };
-      commitPrepared(
-        prepareIndex({
-          ...index,
-          documents: upsertMeta(index.documents, next),
-        }),
-      );
-    },
+    updateFromEditor,
+    recordReading,
     updateVersionMeta(id, { count, bytes }) {
       if (!storage) return;
       const { index, corrupt } = readIndex(storage);
