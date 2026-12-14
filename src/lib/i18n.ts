@@ -89,9 +89,12 @@ export const resultCount = (lang: UiLanguage, count: number): string =>
     formatCount(lang, count),
   );
 
-// "Try again in 42s": the retry cooldown's remaining seconds
+// "Try again in 42 seconds": the retry cooldown's remaining seconds
 export const retryIn = (lang: UiLanguage, seconds: number): string =>
-  fillCount(messages[lang]["explore.retryIn"], String(seconds));
+  fillCount(
+    messages[lang][seconds === 1 ? "explore.retryInOne" : "explore.retryInMany"],
+    String(seconds),
+  );
 
 const isUiLanguage = (value: unknown): value is UiLanguage =>
   typeof value === "string" && (UI_LANGUAGES as readonly string[]).includes(value);

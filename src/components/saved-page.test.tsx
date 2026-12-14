@@ -356,19 +356,21 @@ describe("the library", () => {
     );
     await renderLibrary();
 
-    expect(screen.getByText(/couldn’t be read/)).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Export raw data" }));
+    expect(screen.getByText(/Couldn’t open your library/)).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Download data copy" }));
     expect(downloadBlob).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset the library" }));
-    expect(screen.getByRole("button", { name: "Delete every document?" })).toBe(
-      document.activeElement,
-    );
+    expect(
+      screen.getByRole("button", { name: "Delete every document? This can’t be undone." }),
+    ).toBe(document.activeElement);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Reset the library" })).toBe(document.activeElement);
 
     fireEvent.click(screen.getByRole("button", { name: "Reset the library" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete every document?" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete every document? This can’t be undone." }),
+    );
 
     expect(await screen.findByText(/No documents yet/)).not.toBeNull();
     expect(screen.getByRole("heading", { name: "My palindromes" })).toBe(document.activeElement);

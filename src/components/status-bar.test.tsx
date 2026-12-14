@@ -108,7 +108,7 @@ describe("StatusBar save", () => {
 
     expect(screen.getByRole("button", { name: "Saved" })).not.toBeNull();
     expect(container.querySelector('span[role="status"].sr-only')?.textContent).toContain(
-      "Saved — a version was kept.",
+      "Saved to your library — a version was kept.",
     );
   });
 
@@ -126,7 +126,7 @@ describe("StatusBar save", () => {
     const { container } = render(<Harness value={facts()} saved saveStatus="savedNoVersion" />);
 
     expect(container.querySelector('span[role="status"].sr-only')?.textContent).toContain(
-      "Saved, but a version couldn’t be kept.",
+      "Saved to your library, but a version couldn’t be kept.",
     );
   });
 
@@ -242,6 +242,7 @@ describe("StatusBar share menu", () => {
     const post = screen.getByRole("button", { name: "Post to Bluesky" });
     expect(post.getAttribute("disabled")).toBe("");
     expect(post.getAttribute("title")).toContain("Too long");
+    expect(screen.getByText("Too long for a Bluesky post (300 characters max)")).not.toBeNull();
   });
 
   test("Esc closes the menu and refocuses the trigger", async () => {
@@ -274,10 +275,11 @@ describe("StatusBar share menu", () => {
     await screen.findByRole("status");
 
     expect(shareTrigger().getAttribute("disabled")).toBe("");
-    expect(shareTrigger().getAttribute("title")).toContain("Finish the palindrome");
+    expect(shareTrigger().getAttribute("title")).toContain("isn’t a palindrome yet");
     const reasonId = shareTrigger().getAttribute("aria-describedby");
     expect(reasonId).not.toBeNull();
-    expect(document.getElementById(reasonId!)?.textContent).toBe("Finish the palindrome first");
+    expect(document.getElementById(reasonId!)?.textContent).toBe("The text isn’t a palindrome yet");
+    expect(screen.getByText("The text isn’t a palindrome yet")).not.toBeNull();
   });
 
   test("is disabled with the length reason when the text is over the cap", async () => {
@@ -295,8 +297,8 @@ describe("StatusBar share menu", () => {
     await screen.findByRole("status");
 
     expect(shareTrigger().getAttribute("disabled")).toBe("");
-    expect(shareTrigger().getAttribute("title")).toContain("Finish the palindrome");
+    expect(shareTrigger().getAttribute("title")).toContain("isn’t a palindrome yet");
     const reasonId = shareTrigger().getAttribute("aria-describedby");
-    expect(document.getElementById(reasonId!)?.textContent).toBe("Finish the palindrome first");
+    expect(document.getElementById(reasonId!)?.textContent).toBe("The text isn’t a palindrome yet");
   });
 });

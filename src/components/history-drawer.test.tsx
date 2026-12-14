@@ -75,7 +75,7 @@ describe("HistoryDrawer", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
 
-    expect(await screen.findByText(/Restore needs a saved copy/)).not.toBeNull();
+    expect(await screen.findByText(/Couldn’t restore: a copy of the current text/)).not.toBeNull();
     expect(onSaveVersion).toHaveBeenCalledTimes(1);
     expect(onRestore).not.toHaveBeenCalled();
   });
@@ -98,7 +98,7 @@ describe("HistoryDrawer", () => {
     const onSaveVersion = vi.fn(async () => "saved" as AppendOutcome);
     renderDrawer(new MemoryStorage(), { onSaveVersion });
 
-    fireEvent.click(screen.getByRole("button", { name: "Save version" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep version" }));
 
     await waitFor(() => expect(onSaveVersion).toHaveBeenCalledTimes(1));
   });
@@ -118,7 +118,7 @@ describe("HistoryDrawer", () => {
     renderDrawer(storage);
 
     expect(await screen.findByText("Kept")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Clear unpinned history" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear versions that aren’t kept" }));
     expect(screen.getByRole("button", { name: "Clear them" })).toBe(document.activeElement);
     fireEvent.click(screen.getByRole("button", { name: "Clear them" }));
 
@@ -133,7 +133,7 @@ describe("HistoryDrawer", () => {
     renderDrawer(storage);
 
     expect(await screen.findByText("Kept")).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Clear unpinned history" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear versions that aren’t kept" })).toBeNull();
   });
 
   test("a corrupt timeline explains itself and can be reset", async () => {
@@ -142,7 +142,7 @@ describe("HistoryDrawer", () => {
     renderDrawer(storage);
 
     expect(await screen.findByText(/couldn’t be read/)).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Reset history (all)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete all history" }));
 
     // the destructive reset is a two-step confirm, like Clear
     expect(screen.getByText("Delete every version, including kept ones?")).not.toBeNull();
@@ -152,11 +152,9 @@ describe("HistoryDrawer", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Reset history (all)" })).toBe(
-      document.activeElement,
-    );
+    expect(screen.getByRole("button", { name: "Delete all history" })).toBe(document.activeElement);
 
-    fireEvent.click(screen.getByRole("button", { name: "Reset history (all)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete all history" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete all versions" }));
 
     expect(await screen.findByText("No versions yet.")).not.toBeNull();

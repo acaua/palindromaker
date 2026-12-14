@@ -12,7 +12,7 @@ import { afterEach, describe, expect, test } from "vite-plus/test";
 import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import DocumentPage from "@/components/document-page";
 import { openAppEnvironment } from "@/lib/app-environment";
-import { setUiLanguage } from "@/lib/i18n";
+import { messages, setUiLanguage } from "@/lib/i18n";
 import { liveDocumentId, setLiveDocumentId } from "@/lib/live-document";
 import { SAMPLE_CONTENT } from "@/lib/sample";
 import { MemoryStorage } from "@/test/storages";
@@ -71,6 +71,25 @@ describe("DocumentPage", () => {
 
     expect(await screen.findByRole("textbox", { name: "Palindrome editor" })).not.toBeNull();
     await waitFor(() => expect(liveDocumentId()).toBe(id));
+  });
+
+  test("the tagline is only shown until the document has a title", async () => {
+    const environment = openAppEnvironment({
+      storage: new MemoryStorage(),
+      detectedLanguages: ["en"],
+    });
+    const untitled = await environment.documents.create({ text: "", index: true });
+    renderDocument(environment, untitled!);
+
+    expect(await screen.findByText(messages.en["app.tagline"])).not.toBeNull();
+    cleanup();
+
+    const titled = await environment.documents.create({ text: "Level", index: true });
+    environment.documents.rename(titled!, "My title", "Level");
+    renderDocument(environment, titled!);
+
+    await screen.findByRole("textbox", { name: "Palindrome editor" });
+    expect(screen.queryByText(messages.en["app.tagline"])).toBeNull();
   });
 
   test("a missing document does not mark itself live", async () => {

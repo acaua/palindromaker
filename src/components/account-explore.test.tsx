@@ -60,8 +60,8 @@ describe("AccountExplore", () => {
     });
     renderAtExplore(<AccountExplore input="alice.bsky.social" />);
 
-    expect(await screen.findByText("Palindromes loaded: 2")).not.toBeNull();
-    expect(screen.getByText("Longest:").closest("p")?.textContent).toContain(
+    expect(await screen.findByText("Palindromes found: 2")).not.toBeNull();
+    expect(screen.getByText("Longest palindrome:").closest("p")?.textContent).toContain(
       "A man, a plan, a canal: Panama",
     );
   });

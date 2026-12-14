@@ -31,14 +31,14 @@ describe("ResultRow", () => {
   test("names the marker for a mirror that is also a word", () => {
     renderRow("amor", mirrorMatch(dictionary, "amor"));
 
-    expect(row().textContent).toBe("amorroma (mirror is also a word)");
+    expect(row().textContent).toBe("amorroma (its mirror is also a word)");
     expect(row().querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   });
 
   test("names the marker for a word that mirrors to itself", () => {
     renderRow("ovo", mirrorMatch(dictionary, "ovo"));
 
-    expect(row().textContent).toBe("ovoovo (palindrome word)");
+    expect(row().textContent).toBe("ovoovo (the word is a palindrome)");
   });
 
   test("clicking the row asks for the word to be inserted", () => {

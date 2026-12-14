@@ -9,7 +9,7 @@ test("the header navigates to About and back to the editor", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "About Palindromaker" })).toBeVisible();
   await expect(page).toHaveURL(/\/about$/);
 
-  await page.getByRole("link", { name: "Editor" }).click();
+  await page.getByRole("link", { name: "Write" }).click();
   await expect(page.getByRole("textbox", { name: "Palindrome editor" })).toBeVisible();
 });
 

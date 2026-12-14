@@ -84,7 +84,7 @@ describe("Editor", () => {
 
     const share = await screen.findByRole("button", { name: "Share" });
     expect((share as HTMLButtonElement).disabled).toBe(true);
-    expect(share.getAttribute("title")).toBe("Finish the palindrome first");
+    expect(share.getAttribute("title")).toBe("The text isn’t a palindrome yet");
   });
 
   test("toggling mirror editing flips the switch and writes the pref once", async () => {
@@ -98,6 +98,38 @@ describe("Editor", () => {
 
     await waitFor(() => expect(readPrefs(localStorage).mirrorEnabled).toBe(true));
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  test("the mirror hint turns mirror editing on once and marks itself seen", async () => {
+    renderEditor(makeSession());
+
+    expect(await screen.findByRole("note")).not.toBeNull();
+    const message = screen.getByText("Turn on mirror editing to write both sides at once.");
+    const enable = screen.getByRole("button", { name: "Turn on" });
+    expect(enable.getAttribute("aria-describedby")).toBe(message.id);
+    expect(screen.getByRole("button", { name: "Dismiss" }).getAttribute("aria-describedby")).toBe(
+      message.id,
+    );
+    fireEvent.click(enable);
+
+    await waitFor(() => {
+      const prefs = readPrefs(localStorage);
+      expect(prefs.mirrorEnabled).toBe(true);
+      expect(prefs.mirrorHintSeen).toBe(true);
+    });
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Mirror editing" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  test("dismissing the mirror hint remembers the choice", async () => {
+    renderEditor(makeSession());
+
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
+
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(readPrefs(localStorage).mirrorHintSeen).toBe(true);
   });
 
   test("a document past the share cap can still be saved", async () => {

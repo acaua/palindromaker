@@ -18,13 +18,13 @@ describe("WorkAtRisk", () => {
   test("a failed write uses the failure message", () => {
     render(<WorkAtRisk raw="level" kind="failed" />);
 
-    expect(screen.getByRole("alert").textContent).toContain("Couldn’t save in this browser");
+    expect(screen.getByRole("alert").textContent).toContain("Couldn’t keep your work");
   });
 
   test("a failed version says the document itself is saved", () => {
     render(<WorkAtRisk raw="level" kind="version" />);
 
-    expect(screen.getByRole("alert").textContent).toContain("The document is saved");
+    expect(screen.getByRole("alert").textContent).toContain("The text is kept");
   });
 
   test("a refused copy is visible instead of silent", async () => {

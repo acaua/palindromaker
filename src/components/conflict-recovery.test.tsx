@@ -12,7 +12,7 @@ describe("ConflictRecovery", () => {
     const at = new Date(Date.now() - 60_000).toISOString();
     render(<ConflictRecovery at={at} onRecover={onRecover} onDiscard={onDiscard} />);
 
-    expect(screen.getByRole("alert").textContent).toContain("unsaved text from another tab");
+    expect(screen.getByRole("alert").textContent).toContain("text from another tab");
     expect(screen.getByText("1 minute ago").getAttribute("dateTime")).toBe(at);
 
     fireEvent.click(screen.getByRole("button", { name: "Recover it" }));

@@ -115,7 +115,7 @@ describe("ThreadPalindromes", () => {
       name: "Longest palindromes in the replies",
     });
     expect(section.textContent).toContain("1 palindrome in the replies");
-    expect(section.textContent).toContain("also posted 2×");
+    expect(section.textContent).toContain("also posted 2 more times");
     expect(screen.getByRole("link", { name: /Read this post/ }).getAttribute("href")).toBe(
       `/p#${postHash(best.uri)}`,
     );
@@ -254,7 +254,7 @@ describe("ThreadPalindromes", () => {
     );
     await renderThread();
 
-    expect(await screen.findByText(/rate-limiting/)).not.toBeNull();
+    expect(await screen.findByText(/Bluesky asked for a pause/)).not.toBeNull();
     expect(screen.getByRole("button", { name: /Try again in/ })).not.toBeNull();
   });
 

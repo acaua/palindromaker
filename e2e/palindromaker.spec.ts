@@ -66,14 +66,14 @@ test("shows a legend explaining the highlights", async ({ page }) => {
 
   for (const label of [
     "center of the palindrome",
-    "breaks the palindrome",
+    "still breaks the symmetry",
     "mirror of your cursor",
   ]) {
     await expect(editorLegend).toContainText(label);
   }
 
   const finderLegend = page.locator('footer[aria-label="word finder legend"]');
-  for (const label of ["mirror is also a word", "palindrome word"]) {
+  for (const label of ["its mirror is also a word", "the word is a palindrome"]) {
     await expect(finderLegend).toContainText(label);
   }
 });
@@ -314,7 +314,7 @@ test.describe("two tabs", () => {
     await second.reload();
     await expect(editor(second)).toContainText("racecar");
 
-    const recovery = second.getByRole("alert").filter({ hasText: "unsaved text from another tab" });
+    const recovery = second.getByRole("alert").filter({ hasText: "text from another tab" });
     await expect(recovery).toBeVisible();
     await recovery.getByRole("button", { name: "Recover it" }).click();
 
@@ -353,7 +353,7 @@ test("the header links keep the editor and its undo history", async ({ page }) =
   await undo.click();
   await expect(editor(page)).not.toContainText("level");
 
-  await page.getByRole("link", { name: "Editor" }).click();
+  await page.getByRole("link", { name: "Write" }).click();
   await expect(redo).toBeEnabled();
   await redo.click();
   await expect(editor(page)).toContainText("level");
@@ -516,7 +516,7 @@ test("word finder recovers from a failed dictionary load", async ({ page }) => {
   await expect(results).toHaveCount(0);
 
   failing = false;
-  await page.getByRole("button", { name: "retry" }).click();
+  await page.getByRole("button", { name: "Retry" }).click();
 
   await expect(page.getByText("failed to load dictionary")).toHaveCount(0);
   await searchInput.fill("hello");

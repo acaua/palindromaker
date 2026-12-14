@@ -263,7 +263,7 @@ const ShareMenu = ({
         <ChevronDownIcon aria-hidden="true" className="h-3 w-3 text-gray-400" />
       </button>
       {!shareable && (
-        <span id={reasonId} className="sr-only">
+        <span id={reasonId} className="text-xs text-gray-500">
           {triggerTitle}
         </span>
       )}
@@ -320,6 +320,9 @@ const ShareMenu = ({
         >
           {t("bluesky.label")}
         </MenuAction>
+        {postDisabled && (
+          <p className="px-3 pb-2 text-xs leading-4 text-gray-500">{t("bluesky.tooLong")}</p>
+        )}
       </div>
 
       {imageOpen && (

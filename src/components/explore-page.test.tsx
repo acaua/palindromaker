@@ -119,7 +119,9 @@ describe("ExplorePage", () => {
     });
     renderExplorePage();
 
-    expect(await screen.findByText("No posts with a palindrome in this batch.")).not.toBeNull();
+    expect(
+      await screen.findByText("No posts with a palindrome among the ones loaded."),
+    ).not.toBeNull();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
 
     const allButton = screen.getByRole("button", { name: "All" });
@@ -216,10 +218,10 @@ describe("ExplorePage", () => {
     });
     renderExplorePage();
 
-    expect(await screen.findByText(/Some hashtags are rate-limited/)).not.toBeNull();
+    expect(await screen.findByText(/Some searches were paused by Bluesky/)).not.toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByText("1 post hidden by moderation")).not.toBeNull();
-    const button = screen.getByRole("button", { name: /Try again in \d+s/ });
+    const button = screen.getByRole("button", { name: /Try again in \d+ seconds/ });
     expect(button.getAttribute("disabled")).toBe("");
   });
 
@@ -236,7 +238,7 @@ describe("ExplorePage", () => {
     });
     renderExplorePage();
 
-    expect(await screen.findByText(/Some hashtags couldn’t be loaded/)).not.toBeNull();
+    expect(await screen.findByText(/Some results couldn’t be loaded/)).not.toBeNull();
     const button = screen.getByRole("button", { name: "Try again" });
     expect(button.getAttribute("disabled")).toBeNull();
     fireEvent.click(button);
@@ -255,9 +257,7 @@ describe("ExplorePage", () => {
     });
     renderExplorePage();
 
-    expect(
-      await screen.findByText("All of the results we could load were hidden by moderation."),
-    ).not.toBeNull();
+    expect(await screen.findByText("All loaded results were hidden by moderation.")).not.toBeNull();
     expect(screen.queryByText(/No posts found right now/)).toBeNull();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
@@ -291,8 +291,8 @@ describe("ExplorePage", () => {
     });
     renderExplorePage();
 
-    expect(await screen.findByText(/rate-limiting/)).not.toBeNull();
-    const button = screen.getByRole("button", { name: /Try again in \d+s/ });
+    expect(await screen.findByText(/Bluesky asked for a pause/)).not.toBeNull();
+    const button = screen.getByRole("button", { name: /Try again in \d+ seconds/ });
     expect(button.getAttribute("disabled")).toBe("");
   });
 
@@ -310,7 +310,7 @@ describe("ExplorePage", () => {
     mockedCountdown.mockReturnValue(0);
     renderExplorePage();
 
-    expect(await screen.findByText(/rate-limiting/)).not.toBeNull();
+    expect(await screen.findByText(/Bluesky asked for a pause/)).not.toBeNull();
     const button = screen.getByRole("button", { name: "Try again" });
     expect(button.getAttribute("disabled")).toBeNull();
     fireEvent.click(button);

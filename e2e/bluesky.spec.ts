@@ -132,7 +132,7 @@ test("Explore reports a throttle and offers a retry", async ({ page }) => {
   );
   await page.goto("/explore");
 
-  await expect(page.getByText(/rate-limiting/)).toBeVisible();
+  await expect(page.getByText(/Bluesky asked for a pause/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
@@ -167,9 +167,7 @@ test("Explore says when moderation hid every result", async ({ page }) => {
   );
   await page.goto("/explore");
 
-  await expect(
-    page.getByText("All of the results we could load were hidden by moderation."),
-  ).toBeVisible();
+  await expect(page.getByText("All loaded results were hidden by moderation.")).toBeVisible();
   await expect(page.getByRole("listitem")).toHaveCount(0);
   await expect(page.getByText("No posts found right now.")).toHaveCount(0);
 
@@ -227,9 +225,11 @@ test("Explore keeps a partial pt-BR search visible", async ({ page }) => {
   await page.goto("/explore");
 
   await expect(page.getByRole("heading", { name: "Palíndromos no Bluesky" })).toBeVisible();
-  await expect(page.getByText(/Algumas hashtags estão limitadas/)).toBeVisible();
+  await expect(page.getByText(/Algumas buscas foram pausadas pelo Bluesky/)).toBeVisible();
   await expect(page.getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /Tentar novamente em \d+s/ })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: /Tentar novamente em \d+ segundos/ }),
+  ).toBeDisabled();
 });
 
 test("the post reader lists the thread's longest palindromes", async ({ page }) => {
@@ -332,5 +332,5 @@ test("the editor posts the palindrome to Bluesky", async ({ page }) => {
   // no longer a palindrome: the trigger disables with the shared reason
   await replaceAll(page, "hello world");
   await expect(trigger).toBeDisabled();
-  await expect(trigger).toHaveAttribute("title", /Finish the palindrome/);
+  await expect(trigger).toHaveAttribute("title", /isn’t a palindrome yet/);
 });

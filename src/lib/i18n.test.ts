@@ -93,12 +93,18 @@ describe("translate", () => {
   });
 
   test("substitutes the retry countdown by language", () => {
-    expect(retryIn("en", 42)).toBe("Try again in 42s");
-    expect(retryIn("pt", 42)).toBe("Tentar novamente em 42s");
-    expect(retryIn("es", 42)).toBe("Reintentar en 42s");
+    expect(retryIn("en", 42)).toBe("Try again in 42 seconds");
+    expect(retryIn("pt", 42)).toBe("Tentar novamente em 42 segundos");
+    expect(retryIn("es", 42)).toBe("Reintentar en 42 segundos");
     expect(retryIn("de", 42)).toBe("In 42 Sekunden erneut versuchen");
-    expect(retryIn("fr", 42)).toBe("Réessayer dans 42 s");
+    expect(retryIn("fr", 42)).toBe("Réessayer dans 42 secondes");
     expect(retryIn("it", 42)).toBe("Riprova tra 42 secondi");
+    expect(retryIn("en", 1)).toBe("Try again in 1 second");
+    expect(retryIn("pt", 1)).toBe("Tentar novamente em 1 segundo");
+    expect(retryIn("es", 1)).toBe("Reintentar en 1 segundo");
+    expect(retryIn("de", 1)).toBe("In 1 Sekunde erneut versuchen");
+    expect(retryIn("fr", 1)).toBe("Réessayer dans 1 seconde");
+    expect(retryIn("it", 1)).toBe("Riprova tra 1 secondo");
   });
 });
 

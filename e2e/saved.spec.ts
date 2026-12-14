@@ -87,14 +87,14 @@ test("versions are captured and restored in place", async ({ page }) => {
   // an explicit version keeps the test independent of the idle timer
   await page.getByRole("button", { name: "History", exact: true }).click();
   const panel = page.getByRole("region", { name: "Version history" });
-  await panel.getByRole("button", { name: "Save version" }).click();
+  await panel.getByRole("button", { name: "Keep version" }).click();
   await expect(panel.getByText("guitar solo")).toBeVisible();
 
   await page.getByRole("button", { name: "History", exact: true }).click();
   await replaceAll(page, "guitar solo!");
   await saved(page, "guitar solo!");
   await page.getByRole("button", { name: "History", exact: true }).click();
-  await panel.getByRole("button", { name: "Save version" }).click();
+  await panel.getByRole("button", { name: "Keep version" }).click();
 
   const entries = panel.getByRole("button", { name: "Restore" });
   await expect(entries).toHaveCount(2);
@@ -211,7 +211,7 @@ test("leaving before the first version does not consume the hint", async ({ page
   await page.goto("/");
   await editor(page).click();
   await page.keyboard.insertText(" more");
-  await expect(page.getByText("A version was saved.")).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText("A version was kept.")).toBeVisible({ timeout: 8000 });
 });
 
 test("a titled blank draft has no reader", async ({ page }) => {

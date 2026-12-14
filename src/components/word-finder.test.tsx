@@ -190,7 +190,7 @@ describe("WordFinder", () => {
     await screen.findByText(/failed to load dictionary/);
 
     failing.delete("pt-br");
-    fireEvent.click(screen.getByRole("button", { name: "retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
     await waitFor(() => expect(screen.queryByText(/failed to load dictionary/)).toBeNull());
     type("ovo");
@@ -261,11 +261,12 @@ describe("WordFinder", () => {
 
   test("the panel says what clicking a word will do", async () => {
     const { unmount } = renderPanel({ insertMode: "mirrored" });
-    expect(screen.getByText(/insert it at the cursor, and its mirror opposite/)).toBeTruthy();
+    expect(screen.getByText(/insert it at the cursor\. It also appears mirrored/)).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Search by" })).not.toBeNull();
     unmount();
 
     renderPanel({ insertMode: "paused" });
-    expect(screen.getByText(/Mirroring resumes/)).toBeTruthy();
+    expect(screen.getByText(/Mirror editing returns/)).toBeTruthy();
   });
 
   // Rows come from a virtualizer, which measures its scroll container:

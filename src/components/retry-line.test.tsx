@@ -50,8 +50,8 @@ describe("ThrottledRetry", () => {
       // the static throttle message is the one announcement; the label that
       // changes every second lives outside the live region
       const status = screen.getByRole("status");
-      expect(status.textContent).toBe("Bluesky is rate-limiting requests. Try again in a moment.");
-      const button = screen.getByRole("button", { name: "Try again in 30s" });
+      expect(status.textContent).toBe("Bluesky asked for a pause. Try again in a moment.");
+      const button = screen.getByRole("button", { name: "Try again in 30 seconds" });
       expect(status.contains(button)).toBe(false);
       expect(button.getAttribute("disabled")).toBe("");
 

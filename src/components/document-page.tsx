@@ -175,6 +175,7 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
 
   const [meta, setMeta] = useState(() => documents.meta(id));
   const [title, setTitle] = useState(meta?.title ?? "");
+  const showTagline = !meta?.title?.trim();
   const [finderOpen, setFinderOpen] = useState(session.finderOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const docked = useDockedFinder();
@@ -230,10 +231,12 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
           <h1 tabIndex={-1} className="sr-only outline-none">
             Palindromaker
           </h1>
-          <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
-            {t("app.tagline")}
-          </p>
-          <div className="mt-3">
+          {showTagline && (
+            <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
+              {t("app.tagline")}
+            </p>
+          )}
+          <div className={showTagline ? "mt-3" : "mt-1"}>
             <label htmlFor="document-title" className="sr-only">
               {t("editor.titleAria")}
             </label>

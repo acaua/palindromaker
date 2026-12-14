@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/solid";
 
 import { selectClass } from "@/components/ui";
@@ -31,6 +32,7 @@ export default function WordFinderControls({
   onModeChange: (mode: SearchMode) => void;
 }) {
   const { t } = useI18n();
+  const modeLabelId = useId();
   return (
     <div className="space-y-3 px-4 pb-4">
       <label className="relative block">
@@ -64,26 +66,31 @@ export default function WordFinderControls({
           ))}
         </select>
       </label>
-      <div
-        role="group"
-        className="grid grid-cols-3 rounded-lg bg-gray-200/70 p-1"
-        aria-label={t("finder.matchPosition")}
-      >
-        {modeKeys.map(({ value, key }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={mode === value}
-            onClick={() => onModeChange(value)}
-            className={`min-h-9 cursor-pointer rounded-md px-2 py-1 text-xs font-medium transition max-md:min-h-11 ${
-              mode === value
-                ? "bg-white text-violet-700 shadow-sm"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-          >
-            {t(key)}
-          </button>
-        ))}
+      <div>
+        <span id={modeLabelId} className="mb-1.5 block text-xs font-medium text-gray-500">
+          {t("finder.matchPosition")}
+        </span>
+        <div
+          role="group"
+          className="grid grid-cols-3 rounded-lg bg-gray-200/70 p-1"
+          aria-labelledby={modeLabelId}
+        >
+          {modeKeys.map(({ value, key }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              onClick={() => onModeChange(value)}
+              className={`min-h-9 cursor-pointer rounded-md px-2 py-1 text-xs font-medium transition max-md:min-h-11 ${
+                mode === value
+                  ? "bg-white text-violet-700 shadow-sm"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              {t(key)}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -88,7 +88,7 @@ describe("SiteHeader", () => {
   test("marks the active page and keeps up after navigating", async () => {
     await renderHeader();
 
-    const editor = screen.getByRole("link", { name: "Editor" });
+    const editor = screen.getByRole("link", { name: "Write" });
     const about = screen.getByRole("link", { name: "About" });
     expect(editor.getAttribute("aria-current")).toBe("page");
     expect(about.getAttribute("aria-current")).toBeNull();
@@ -104,7 +104,7 @@ describe("SiteHeader", () => {
     setLiveDocumentId("test");
     await renderHeader("/d/test?challenge=en-contains-moon");
 
-    const editor = screen.getByRole("link", { name: "Editor" });
+    const editor = screen.getByRole("link", { name: "Write" });
     expect(editor.getAttribute("aria-current")).toBe("page");
     // both the Editor link and the brand stay on this document, so clicking
     // them cannot remount the editor and lose its undo history; an attached
@@ -118,7 +118,7 @@ describe("SiteHeader", () => {
   test("goes home on a missing document instead of linking to the same dead route", async () => {
     await renderHeader("/d/missing");
 
-    expect(screen.getByRole("link", { name: "Editor" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: "Write" }).getAttribute("href")).toBe("/");
     for (const brand of screen.getAllByRole("link", { name: "Palindromaker" })) {
       expect(brand.getAttribute("href")).toBe("/");
     }
@@ -187,7 +187,7 @@ describe("SiteHeader", () => {
     fireEvent.click(menuButton());
 
     const panel = menuPanel();
-    fireEvent.click(within(panel).getByRole("link", { name: "Editor" }));
+    fireEvent.click(within(panel).getByRole("link", { name: "Write" }));
 
     expect(menuButton().getAttribute("aria-expanded")).toBe("false");
   });

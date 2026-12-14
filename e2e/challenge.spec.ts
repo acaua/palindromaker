@@ -59,7 +59,7 @@ test("the daily page shows today's prompt without a zero streak badge", async ({
 
   await expect(page).toHaveTitle("Daily challenge · Palindromaker");
   await expect(page.getByRole("heading", { name: "Daily challenge" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Daily", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Challenge", exact: true })).toBeVisible();
   await expect(page.getByText("Today’s challenge")).toBeVisible();
   await expect(page.getByText(challengeForDay("en", FIXED).title)).toBeVisible();
   // a fresh streak is an invitation, not a discouraging "Streak: 0" pill
@@ -70,7 +70,7 @@ test("the daily page shows today's prompt without a zero streak badge", async ({
 
 test("the header links to the daily challenge", async ({ page }) => {
   await page.goto("/about");
-  await page.getByRole("link", { name: "Daily", exact: true }).click();
+  await page.getByRole("link", { name: "Challenge", exact: true }).click();
 
   await expect(page).toHaveURL(/\/daily$/);
   await expect(page.getByRole("heading", { name: "Daily challenge" })).toBeVisible();
@@ -80,7 +80,7 @@ test("a practice challenge completes in the editor without touching the streak",
   page,
 }) => {
   const chosen = await startPractice(page);
-  await expect(page.getByRole("link", { name: "Editor", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Write", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );

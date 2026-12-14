@@ -14,7 +14,7 @@ const shareButton = (page: Page) => page.getByRole("button", { name: "Share" });
 // is lazy, so the first click also loads it
 const openImageDialog = async (page: Page) => {
   await shareButton(page).click();
-  await page.getByRole("button", { name: "Share as image" }).click();
+  await page.getByRole("button", { name: "Create image" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   return dialog;
@@ -63,7 +63,7 @@ test("share is disabled while the text is not a palindrome", async ({ page }) =>
   await replaceAll(page, "hello world");
 
   await expect(shareButton(page)).toBeDisabled();
-  await expect(shareButton(page)).toHaveAttribute("title", /Finish the palindrome/);
+  await expect(shareButton(page)).toHaveAttribute("title", /isn’t a palindrome yet/);
 });
 
 test("share is disabled for the empty editor despite its vacuous palindrome", async ({ page }) => {

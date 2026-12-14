@@ -175,9 +175,14 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
                             {item.alsoPosted > 0 && (
                               <>
                                 {" · "}
-                                {interpolate(t("thread.alsoPosted"), {
-                                  count: formatCount(lang, item.alsoPosted),
-                                })}
+                                {interpolate(
+                                  t(
+                                    item.alsoPosted === 1
+                                      ? "thread.alsoPostedOne"
+                                      : "thread.alsoPostedMany",
+                                  ),
+                                  { count: formatCount(lang, item.alsoPosted) },
+                                )}
                               </>
                             )}
                           </p>
