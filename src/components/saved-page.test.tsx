@@ -371,6 +371,7 @@ describe("the library", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete every document?" }));
 
     expect(await screen.findByText(/No documents yet/)).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "My palindromes" })).toBe(document.activeElement);
     await waitFor(() => expect(localStorage.getItem(docKey("orphan"))).toBeNull());
   });
 

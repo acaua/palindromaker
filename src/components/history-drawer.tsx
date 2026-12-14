@@ -131,6 +131,9 @@ export default function HistoryDrawer({
       if (await versions.clearUnpinned(docId)) {
         await refreshMeta();
         setReloadKey((value) => value + 1);
+        // the trigger can disappear with the cleared rows; keep focus in the
+        // panel instead of dropping it to the body
+        headingRef.current?.focus();
       }
       setConfirmClear(false);
     })();
@@ -141,6 +144,7 @@ export default function HistoryDrawer({
       if (await versions.clear(docId)) {
         await refreshMeta();
         setReloadKey((value) => value + 1);
+        headingRef.current?.focus();
       }
       setConfirmResetAll(false);
     })();

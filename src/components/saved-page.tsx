@@ -91,6 +91,7 @@ export default function SavedPage() {
   const importRef = useRef<HTMLButtonElement>(null);
   const resetTriggerRef = useRef<HTMLButtonElement>(null);
   const resetConfirmRef = useRef<HTMLButtonElement>(null);
+  const pageHeadingRef = useRef<HTMLHeadingElement>(null);
   const wasConfirmResetRef = useRef(false);
 
   const needle = normalizeText(query.trim());
@@ -393,7 +394,7 @@ export default function SavedPage() {
       <div className="mx-auto w-full max-w-3xl">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <PageHeading>{t("saved.title")}</PageHeading>
+            <PageHeading headingRef={pageHeadingRef}>{t("saved.title")}</PageHeading>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 md:text-base md:leading-7">
               {t("saved.hint")}
             </p>
@@ -442,6 +443,9 @@ export default function SavedPage() {
                       void documents.clear().then(() => {
                         setConfirmReset(false);
                         view.refresh();
+                        // the corrupt section disappears with its trigger;
+                        // land on the page heading instead of the body
+                        pageHeadingRef.current?.focus();
                       });
                     }}
                     className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700 max-md:min-h-11"

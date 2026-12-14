@@ -41,6 +41,16 @@ describe("useToday", () => {
     expect(screen.getByText("2026-12-14")).not.toBeNull();
   });
 
+  test("clears its midnight timer on unmount", () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<Today />);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   test("refreshes on focus and keeps the same object within a day", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 13, 9, 0));

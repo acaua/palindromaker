@@ -124,6 +124,7 @@ describe("HistoryDrawer", () => {
 
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(1));
     expect(screen.getByText("Kept")).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "Version history" })).toBe(document.activeElement);
   });
 
   test("Clear is hidden when every version is kept", async () => {
@@ -159,6 +160,7 @@ describe("HistoryDrawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete all versions" }));
 
     expect(await screen.findByText("No versions yet.")).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "Version history" })).toBe(document.activeElement);
     await waitFor(() =>
       expect(storage.getItem(versionsKey("doc"))).toBe('{"version":1,"entries":[]}'),
     );

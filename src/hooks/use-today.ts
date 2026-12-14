@@ -11,10 +11,12 @@ export const useToday = (): Date => {
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
     const refresh = () => {
       setNow((previous) => (dayKey(previous) === dayKey(new Date()) ? previous : new Date()));
     };
     const scheduleMidnight = () => {
+      if (stopped) return;
       const current = new Date();
       const next = new Date(
         current.getFullYear(),
@@ -26,6 +28,7 @@ export const useToday = (): Date => {
       );
       timer = setTimeout(
         () => {
+          if (stopped) return;
           refresh();
           scheduleMidnight();
         },
@@ -39,6 +42,7 @@ export const useToday = (): Date => {
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      stopped = true;
       clearTimeout(timer);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", onVisibility);

@@ -48,6 +48,15 @@ const renderView = (overrides: Partial<Parameters<typeof DailyChallengeView>[0]>
 };
 
 describe("DailyChallengeView", () => {
+  test("announces the date and prompt when the day turns over", () => {
+    renderView();
+
+    expect(screen.getByText("Tuesday, 8 December").getAttribute("aria-live")).toBe("polite");
+    expect(screen.getByRole("heading", { name: challenge.title }).getAttribute("aria-live")).toBe(
+      "polite",
+    );
+  });
+
   test("shows today's prompt, date and streak", () => {
     renderView();
 

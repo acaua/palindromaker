@@ -68,7 +68,11 @@ export function DailyChallengeView({
     <ReaderMain>
       <div className="mx-auto w-full max-w-3xl">
         <PageHeading>{t("challenge.title")}</PageHeading>
-        {isToday && <p className="mt-2 text-sm text-gray-600 md:text-base">{dateLabel}</p>}
+        {isToday && (
+          <p aria-live="polite" className="mt-2 text-sm text-gray-600 md:text-base">
+            {dateLabel}
+          </p>
+        )}
 
         {missing && (
           <p
@@ -94,6 +98,7 @@ export function DailyChallengeView({
 
           <h2
             id="daily-challenge-prompt"
+            aria-live="polite"
             className="mt-2 text-lg font-semibold break-words text-gray-900 md:text-xl"
           >
             {challenge.title}
