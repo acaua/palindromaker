@@ -18,6 +18,7 @@ export default function CommunityPostEmbed({ challenge }: { challenge: Community
   const ref = useMemo(() => communityAnnouncementRef(challenge), [challenge]);
   const [open, setOpen] = useState(false);
   const regionId = useId();
+  const hintId = useId();
   const state = useBlueskyPost(open ? ref : null);
   const view = useMemo(
     () => (state.post ? surfaceView(state.post, "reader").view : null),
@@ -38,15 +39,23 @@ export default function CommunityPostEmbed({ challenge }: { challenge: Community
 
   return (
     <div className="mt-4 max-w-[600px]">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={regionId}
-        onClick={() => setOpen((value) => !value)}
-        className={buttonClass({ variant: "secondary", size: "sm" })}
-      >
-        {open ? t("community.hidePost") : t("community.showPost")}
-      </button>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={regionId}
+          aria-describedby={open ? undefined : hintId}
+          onClick={() => setOpen((value) => !value)}
+          className={buttonClass({ variant: "secondary", size: "sm" })}
+        >
+          {open ? t("community.hidePost") : t("community.showPost")}
+        </button>
+        {!open && (
+          <p id={hintId} className="text-xs text-gray-500">
+            {t("community.embedHint")}
+          </p>
+        )}
+      </div>
       <div id={regionId} hidden={!open} className="mt-4">
         {open &&
           (state.status === "failed" ? (

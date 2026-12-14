@@ -417,7 +417,8 @@ export const de: Table = {
   "community.statusUpcoming": "Demnächst",
   "community.statusOpen": "Offen",
   "community.statusClosed": "Beendet",
-  "community.practiceOnly":
+  "community.practiceOnly": "Nur zum Üben",
+  "community.practiceNote":
     "Beendete Aufgaben sind nur zum Üben; das nummerierte Tag wird nicht mehr verwendet.",
   "community.challengeLabel": "Aufgabe #{number}",
   "community.date": "Datum: {date}",
@@ -430,4 +431,7 @@ export const de: Table = {
   "community.missing": "Diese Aufgabe ist nicht im Archiv.",
   "community.showPost": "Bluesky-Beitrag anzeigen",
   "community.hidePost": "Bluesky-Beitrag ausblenden",
+  "community.embedHint": "Lädt den Beitrag der Kuratierung von Bluesky.",
+  "community.wasExpected": "War erwartet für: {date}",
+  "community.empty": "Noch keine Aufgaben im Archiv.",
 };

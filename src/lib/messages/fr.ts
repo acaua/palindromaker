@@ -416,7 +416,8 @@ export const fr: Table = {
   "community.statusUpcoming": "À venir",
   "community.statusOpen": "Ouvert",
   "community.statusClosed": "Terminé",
-  "community.practiceOnly":
+  "community.practiceOnly": "Entraînement uniquement",
+  "community.practiceNote":
     "Les défis terminés sont uniquement pour l’entraînement ; le tag numéroté n’est plus utilisé.",
   "community.challengeLabel": "Défi #{number}",
   "community.date": "Date : {date}",
@@ -429,4 +430,7 @@ export const fr: Table = {
   "community.missing": "Ce défi n’est pas dans l’archive.",
   "community.showPost": "Afficher la publication Bluesky",
   "community.hidePost": "Masquer la publication Bluesky",
+  "community.embedHint": "Charge la publication de la curation depuis Bluesky.",
+  "community.wasExpected": "Était attendu le : {date}",
+  "community.empty": "Aucun défi dans l’archive pour le moment.",
 };

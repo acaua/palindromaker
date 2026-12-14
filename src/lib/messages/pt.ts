@@ -407,7 +407,8 @@ export const pt: Table = {
   "community.statusUpcoming": "Em breve",
   "community.statusOpen": "Aberto",
   "community.statusClosed": "Encerrado",
-  "community.practiceOnly":
+  "community.practiceOnly": "Só para praticar",
+  "community.practiceNote":
     "Desafios encerrados são só para praticar; a tag numerada não é mais usada.",
   "community.challengeLabel": "Desafio #{number}",
   "community.date": "Data: {date}",
@@ -420,4 +421,7 @@ export const pt: Table = {
   "community.missing": "Esse desafio não está no arquivo.",
   "community.showPost": "Mostrar publicação no Bluesky",
   "community.hidePost": "Ocultar publicação no Bluesky",
+  "community.embedHint": "Carrega a publicação da curadoria do Bluesky.",
+  "community.wasExpected": "Era previsto para: {date}",
+  "community.empty": "Nenhum desafio no arquivo ainda.",
 };

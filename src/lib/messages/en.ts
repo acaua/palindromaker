@@ -398,7 +398,8 @@ export const en = {
   "community.statusUpcoming": "Upcoming",
   "community.statusOpen": "Open",
   "community.statusClosed": "Closed",
-  "community.practiceOnly": "Closed challenges are practice only; the numbered tag is not used.",
+  "community.practiceOnly": "Practice only",
+  "community.practiceNote": "Closed challenges are practice only; the numbered tag is not used.",
   "community.challengeLabel": "Challenge #{number}",
   "community.date": "Date: {date}",
   "community.closesAt": "Closes: {date}",
@@ -410,6 +411,9 @@ export const en = {
   "community.missing": "That challenge isn’t in the archive.",
   "community.showPost": "Show Bluesky post",
   "community.hidePost": "Hide Bluesky post",
+  "community.embedHint": "Loads the curator’s post from Bluesky.",
+  "community.wasExpected": "Was expected: {date}",
+  "community.empty": "No challenges in the archive yet.",
 } as const;
 
 export type MessageKey = keyof typeof en;

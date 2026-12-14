@@ -45,6 +45,8 @@ describe("CommunityPostEmbed", () => {
 
     const button = screen.getByRole("button", { name: "Show Bluesky post" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.getAttribute("aria-describedby")).not.toBeNull();
+    expect(screen.getByText("Loads the curator’s post from Bluesky.")).not.toBeNull();
     expect(screen.queryByRole("region", { name: "Bluesky post" })).toBeNull();
     expect(mockedUseBlueskyPost.mock.calls.every(([ref]) => ref === null)).toBe(true);
 

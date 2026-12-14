@@ -62,6 +62,9 @@ describe("CommunityView", () => {
     expect(within(closedCard).queryByText("#desafiopalindromo36")).toBeNull();
     expect(within(closedCard).getByText("#palindromo")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Show Bluesky post" })).toBeNull();
+    expect(
+      screen.getAllByRole("link", { name: /^Announcement on Bluesky — Challenge #\d+$/ }),
+    ).toHaveLength(7);
   });
 
   test("states that closed challenges are practice only", async () => {
@@ -69,21 +72,23 @@ describe("CommunityView", () => {
 
     const closed = cardFor("Challenge #293");
     expect(within(closed).getByText("Closed")).not.toBeNull();
+    expect(within(closed).getByText("Practice only")).not.toBeNull();
     expect(within(closed).queryByText("#desafiopalindromo293")).toBeNull();
     expect(
-      within(closed).getByText(
-        "Closed challenges are practice only; the numbered tag is not used.",
-      ),
-    ).not.toBeNull();
+      screen.getAllByText("Closed challenges are practice only; the numbered tag is not used."),
+    ).toHaveLength(1);
   });
 
   test("shows the stale notice and Bluesky link only after nextExpected", async () => {
     const { unmount } = await renderView({ now: at("2026-12-20T23:59:59-03:00") });
     expect(screen.queryByText(/expected date has passed/)).toBeNull();
+    expect(screen.getByText(/Next challenge expected: December 20, 2026/)).not.toBeNull();
     unmount();
 
     await renderView({ now: at("2026-12-21T00:00:00-03:00") });
     expect(screen.getByRole("status").textContent).toContain("The expected date has passed.");
+    expect(screen.getByText(/Was expected: December 20, 2026/)).not.toBeNull();
+    expect(screen.queryByText(/Next challenge expected/)).toBeNull();
     const link = screen.getByRole("link", { name: "See Liga Ágil on Bluesky" });
     expect(link.getAttribute("href")).toBe("https://bsky.app/profile/ligaagil.bsky.social");
   });
@@ -99,6 +104,9 @@ describe("CommunityView", () => {
       "/community",
     );
     expect(screen.getByText("Curator: @liamg11t.bsky.social")).not.toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Announcement on Bluesky — Challenge #293" }),
+    ).not.toBeNull();
     expect(screen.getByRole("button", { name: "Show Bluesky post" })).not.toBeNull();
     expect(screen.queryByTitle("Bluesky post")).toBeNull();
     first.unmount();
@@ -126,8 +134,20 @@ describe("CommunityView", () => {
       now: at("2026-12-13T12:00:00-03:00"),
       requested: "293",
     });
-    expect(screen.getByRole("link", { name: "Results on Bluesky" }).getAttribute("href")).toBe(
-      "https://bsky.app/profile/ligaagil.bsky.social/post/results",
-    );
+    expect(
+      screen
+        .getByRole("link", { name: "Results on Bluesky — Challenge #293" })
+        .getAttribute("href"),
+    ).toBe("https://bsky.app/profile/ligaagil.bsky.social/post/results");
+  });
+
+  test("shows an empty state when the archive has no challenges", async () => {
+    await renderView({
+      pack: { ...COMMUNITY_PACK, challenges: [] },
+      now: at("2026-12-13T12:00:00-03:00"),
+    });
+
+    expect(screen.getByRole("status").textContent).toBe("No challenges in the archive yet.");
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   });
 });

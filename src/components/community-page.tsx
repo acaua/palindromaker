@@ -130,6 +130,7 @@ function CommunityCard({
           href={challenge.announcement}
           target="_blank"
           rel="noopener noreferrer"
+          aria-label={`${t("community.announcement")} — ${label}`}
           className={externalLinkClass}
         >
           {t("community.announcement")}
@@ -139,6 +140,7 @@ function CommunityCard({
             href={challenge.results}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label={`${t("community.results")} — ${label}`}
             className={externalLinkClass}
           >
             {t("community.results")}
@@ -177,6 +179,9 @@ export function CommunityView({
         <p className="mt-2 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
           {t("community.hint")}
         </p>
+        <p className="mt-1 max-w-xl text-xs text-gray-500 md:text-sm">
+          {t("community.practiceNote")}
+        </p>
         <p className="mt-2 text-xs text-gray-500 md:text-sm">
           {interpolate(t("community.updated"), {
             date: formatCommunityDay(pack.lastUpdated, lang),
@@ -184,7 +189,7 @@ export function CommunityView({
           {pack.nextExpected !== undefined && (
             <>
               {" · "}
-              {interpolate(t("community.nextExpected"), {
+              {interpolate(t(stale ? "community.wasExpected" : "community.nextExpected"), {
                 date: formatCommunityDay(pack.nextExpected, lang),
               })}
             </>
@@ -231,8 +236,12 @@ export function CommunityView({
           <div className="mt-4">
             <CommunityCard challenge={selected} now={now} linked={false} embed />
           </div>
-        ) : (
-          !missing && (
+        ) : !missing ? (
+          ordered.length === 0 ? (
+            <p role="status" className="mt-5 text-sm text-gray-500">
+              {t("community.empty")}
+            </p>
+          ) : (
             <ol className="mt-5 space-y-4">
               {ordered.map((challenge) => (
                 <li key={challenge.number}>
@@ -241,7 +250,7 @@ export function CommunityView({
               ))}
             </ol>
           )
-        )}
+        ) : null}
       </div>
     </ReaderMain>
   );
