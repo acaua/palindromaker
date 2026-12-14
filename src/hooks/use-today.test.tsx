@@ -27,6 +27,20 @@ describe("useToday", () => {
     expect(screen.getByText("2026-12-14")).not.toBeNull();
   });
 
+  test("turns over at local midnight without a focus event", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 13, 23, 59, 50));
+    render(<Today />);
+
+    expect(screen.getByText("2026-12-13")).not.toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(20_000);
+    });
+
+    expect(screen.getByText("2026-12-14")).not.toBeNull();
+  });
+
   test("refreshes on focus and keeps the same object within a day", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 13, 9, 0));

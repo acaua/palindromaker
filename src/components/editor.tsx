@@ -11,13 +11,13 @@ import { useI18n } from "@/hooks/use-i18n";
 import { evaluateChallenge } from "@/lib/challenge";
 import type { AttachedChallenge } from "@/lib/challenge";
 import { challengeProgressFor } from "@/lib/challenge-progress";
+import type { ChallengeProgress } from "@/lib/challenge-progress";
 import { clearConflictCopy, readConflictCopy } from "@/lib/conflict-recovery";
 import { EMPTY_FACTS, editorFacts } from "@/lib/editor-facts";
 import { captureError } from "@/lib/error-reporting";
 import { extensions, schema } from "@/lib/editor-schema";
 import type { DocumentSession } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
-import { dayKey } from "@/lib/local-day";
 import { mirrorEnabled } from "@/lib/mirror-extension";
 import { textToDoc } from "@/lib/share-link";
 import type { VersionKind } from "@/lib/versions";
@@ -120,9 +120,18 @@ export default function Editor({
         : null,
   });
 
-  const [challengeProgress, setChallengeProgress] = useState(() =>
-    challengeProgressFor(storage).read(challenge?.today ?? dayKey(new Date())),
-  );
+  // A day rollover is a new reading: derive the progress for the challenge's
+  // own day, and keep the completion write in state so it renders at once.
+  const [storedChallengeProgress, setStoredChallengeProgress] = useState<{
+    day: string;
+    progress: ChallengeProgress;
+  } | null>(null);
+  const challengeProgress =
+    challenge === null
+      ? null
+      : storedChallengeProgress?.day === challenge.today
+        ? storedChallengeProgress.progress
+        : challengeProgressFor(storage).read(challenge.today);
   const recordedChallengeRef = useRef<string | null>(null);
 
   // Completing today's prompt extends the streak exactly once. Practice
@@ -137,7 +146,7 @@ export default function Editor({
       today: challenge.today,
       challengeId: challenge.challenge.id,
     });
-    setChallengeProgress(result.progress);
+    setStoredChallengeProgress({ day: challenge.today, progress: result.progress });
   }, [challenge, challengeStatus, storage]);
 
   const getText = useCallback(() => (editor ? editorFacts(editor.state).raw : ""), [editor]);
@@ -335,7 +344,7 @@ export default function Editor({
           challenge={challenge.challenge}
           status={challengeStatus}
           counts={challenge.counts}
-          streak={challengeProgress.current}
+          streak={challengeProgress?.current ?? 0}
         />
       )}
       {conflictCopy ? (

@@ -10,6 +10,7 @@ import ReaderMain from "@/components/reader-main";
 import { buttonClass } from "@/components/ui";
 import { useDockedFinder } from "@/hooks/use-docked-finder";
 import { useI18n } from "@/hooks/use-i18n";
+import { useToday } from "@/hooks/use-today";
 import { challengeById, isTodayChallenge } from "@/lib/challenge";
 import type { AttachedChallenge } from "@/lib/challenge";
 import { readChallengeProgress } from "@/lib/challenge-progress";
@@ -153,7 +154,7 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
   const { prefs, documents, storage } = useAppEnvironment();
   const { t } = useI18n();
   const { challenge: challengeId } = useSearch({ from: "/d/$id" });
-  const [today] = useState(() => dayKey(new Date()));
+  const today = dayKey(useToday());
   const challenge = useMemo<AttachedChallenge | null>(() => {
     const located = challengeById(challengeId);
     if (!located) return null;
