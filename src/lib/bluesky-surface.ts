@@ -36,16 +36,16 @@ interface SurfaceRule {
 }
 
 const MODES: Record<SurfaceName, ModerationMode> = {
-  hashtagExplore: "hashtagExplore",
+  hashtagExplore: "loggedOut",
   accountExplore: "accountExplore",
   reader: "loggedOut",
   thread: "loggedOut",
 };
 
 const LISTING_SURFACES: Record<ListingSurface, SurfaceRule> = {
-  // the result must really carry the tag the search ran for; content labels
-  // (post and self-record) match the reader's, so a restricted post cannot
-  // slip into the list only to lose its palindrome when opened
+  // the result must really carry the tag the search ran for, and moderation
+  // is the reader's full logged-out policy: a restricted post cannot slip
+  // into the list only to lose its palindrome when opened
   hashtagExplore: {
     candidate: (post, context) => !context.tags || isTaggedWith(post, context.tags),
     includes: (_post, view) => !view.restricted,

@@ -9,13 +9,13 @@ for the full remote window, and the page looked complete.
 
 ## Decisions
 
-- **Hashtag Explore shares the reader's content labels.** `hashtagExplore`
-  applies `post.labels` and `post.recordLabels` against the same restricted
-  set as `loggedOut`, malformed containers included. Account-level access
-  labels remain surface-specific: a public hashtag search does not hide a post
-  just because the account is `!hide`, the same rule `accountExplore` already
-  uses. The card and the reader can no longer disagree about whether a listed
-  post has a palindrome.
+- **Hashtag Explore uses the reader's full logged-out policy.** The surface
+  applies `post.labels`, `post.recordLabels`, `author.accountLabels` and the
+  profile access labels exactly as `loggedOut` does, malformed containers
+  included. Account-level access labels are not exempt from a public search:
+  a post the reader would restrict must not appear in the list with a
+  palindrome badge. The card and the reader cannot disagree about whether a
+  listed post has a palindrome.
 - **A partial search is a first-class answer.** `searchQueries` returns
   `partial: { failed, rateLimited, retryAt }` when some spellings answered and
   others did not. Explore keeps the results, says the list may be incomplete,
@@ -43,5 +43,5 @@ for the full remote window, and the page looked complete.
   whose surrogate halves the checker cannot see do not count.
 - Explore can show a partial list with a warning and a held retry, which is
   more useful than an empty page and more honest than a complete-looking one.
-- The tests pin the moderation parity, a Hangul syllable versus a Jamo run,
+- The tests pin the full moderation parity, a Hangul syllable versus a Jamo run,
   the partial metadata/countdown, and the rate-limit cap.

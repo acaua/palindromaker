@@ -678,8 +678,6 @@ describe("isRestrictedPost", () => {
     );
 
     expect(result.ok && isRestrictedPost(result.value)).toBe(true);
-    // the public listing applies the same malformed-label rule
-    expect(result.ok && isRestrictedPost(result.value, "hashtagExplore")).toBe(true);
   });
 
   test("does not treat record hashtags as Explore facets", async () => {
@@ -826,7 +824,6 @@ describe("isRestrictedPost", () => {
     );
     expect(authorOnly.ok && isRestrictedPost(authorOnly.value)).toBe(true);
     expect(authorOnly.ok && isRestrictedPost(authorOnly.value, "accountExplore")).toBe(true);
-    expect(authorOnly.ok && isRestrictedPost(authorOnly.value, "hashtagExplore")).toBe(false);
   });
 });
 

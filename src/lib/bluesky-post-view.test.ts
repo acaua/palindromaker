@@ -45,19 +45,16 @@ describe("describePost", () => {
     });
     expect(describePost(authorRestricted, "loggedOut").restricted).toBe(true);
     expect(describePost(authorRestricted, "accountExplore").restricted).toBe(true);
-    expect(describePost(authorRestricted, "hashtagExplore").restricted).toBe(false);
     const profileRestricted = makePost({
       author: { ...makePost().author, profileLabels: ["!no-unauthenticated"] },
     });
     expect(describePost(profileRestricted, "accountExplore").restricted).toBe(true);
     const hidden = makePost({ labels: ["!hide"] });
-    expect(describePost(hidden, "hashtagExplore").restricted).toBe(true);
     expect(describePost(hidden, "loggedOut").restricted).toBe(true);
     const selfLabeled = makePost({ recordLabels: ["!hide"] });
-    expect(describePost(selfLabeled, "hashtagExplore").restricted).toBe(true);
     expect(describePost(selfLabeled, "loggedOut").restricted).toBe(true);
     const malformed = makePost({ recordLabels: ["!malformed-label"] });
-    expect(describePost(malformed, "hashtagExplore").restricted).toBe(true);
+    expect(describePost(malformed, "loggedOut").restricted).toBe(true);
     expect(
       describePost({ ...authorRestricted, labels: ["porn"] }, "accountExplore").restricted,
     ).toBe(true);

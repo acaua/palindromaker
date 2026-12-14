@@ -19,7 +19,7 @@ describe("surfaceListing", () => {
     expect(listing.items.map(({ post }) => post)).toEqual([tagged]);
   });
 
-  test("hashtag explore applies content labels but keeps ignoring account access labels", () => {
+  test("hashtag explore applies the reader's full logged-out policy", () => {
     const adult = makePost({ tags: ["palindromo"], labels: ["porn"] });
     const hidden = makePost({
       uri: `${makePost().uri}2`,
@@ -41,18 +41,22 @@ describe("surfaceListing", () => {
       tags: ["palindromo"],
       author: { ...makePost().author, accountLabels: ["!hide"] },
     });
+    const profileHidden = makePost({
+      uri: `${makePost().uri}6`,
+      tags: ["palindromo"],
+      author: { ...makePost().author, profileLabels: ["!no-unauthenticated"] },
+    });
 
     const listing = surfaceListing(
-      [adult, hidden, selfLabeled, malformed, accountHidden],
+      [adult, hidden, selfLabeled, malformed, accountHidden, profileHidden],
       "hashtagExplore",
       { tags },
     );
 
-    // content labels match the reader; an account-level access label still
-    // does not hide the post from a public hashtag search
-    expect(listing.items.map(({ post }) => post)).toEqual([accountHidden]);
-    expect(listing.restricted).toBe(4);
-    expect(listing.allRestricted).toBe(false);
+    // every restriction the reader applies also withholds the post here
+    expect(listing.items).toEqual([]);
+    expect(listing.restricted).toBe(6);
+    expect(listing.allRestricted).toBe(true);
   });
 
   test("account explore lists only unrestricted posts that contain a palindrome", () => {
