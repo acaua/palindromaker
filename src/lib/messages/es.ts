@@ -240,8 +240,6 @@ export const es: Table = {
   "home.failed": "No se pudo abrir o crear un documento en este navegador.",
   "editor.titleAria": "Título del documento",
   "editor.titlePlaceholder": "Añade un título",
-  "editor.autosaveHint":
-    "Los borradores se guardan automáticamente en este navegador. Guarda los que quieras conservar en tu biblioteca.",
   "editor.untitled": "Palíndromo sin título",
   "deleted.title": "Este documento se eliminó",
   "deleted.hint": "Restáuralo para seguir trabajando o elimínalo permanentemente.",
@@ -254,7 +252,7 @@ export const es: Table = {
   "saved.title": "Mis palíndromos",
   "saved.filterAria": "Filtrar documentos",
   "saved.hint":
-    "Los borradores se guardan automáticamente en este navegador. Los palíndromos guardados se conservan y nunca se limpian; haz una copia de todo para que borrar los datos del sitio no los elimine.",
+    "Los palíndromos guardados se conservan y nunca se limpian; haz una copia de todo para que borrar los datos del sitio no los elimine.",
   "saved.new": "Nuevo documento",
   "saved.search": "Buscar en tus documentos",
   "saved.searching": "Buscando en todo el texto…",

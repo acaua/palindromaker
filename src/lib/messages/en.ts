@@ -229,8 +229,6 @@ export const en = {
   "home.failed": "Couldn’t open or create a document in this browser.",
   "editor.titleAria": "Document title",
   "editor.titlePlaceholder": "Add a title",
-  "editor.autosaveHint":
-    "Drafts autosave in this browser. Save the ones you want to keep in your library.",
   "editor.untitled": "Untitled palindrome",
   "deleted.title": "This document was deleted",
   "deleted.hint": "Restore it to keep working, or delete it permanently.",
@@ -243,7 +241,7 @@ export const en = {
   "saved.title": "My palindromes",
   "saved.filterAria": "Filter documents",
   "saved.hint":
-    "Drafts autosave in this browser. Saved palindromes are kept and never cleaned up; back everything up so clearing site data can’t erase it.",
+    "Saved palindromes are kept and never cleaned up; back everything up so clearing site data can’t erase it.",
   "saved.new": "New document",
   "saved.search": "Search your documents",
   "saved.searching": "Searching all text…",
