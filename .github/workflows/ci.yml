@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # setup-vp reads the vite-plus version from package.json (catalog: in
       # pnpm-workspace.yaml) and caches dependencies by pnpm-lock.yaml hash.
       - uses: voidzero-dev/setup-vp@v1.22.0
@@ -37,20 +37,26 @@ jobs:
 
   e2e:
     name: Playwright e2e
-    needs: check
     runs-on: ubuntu-latest
+    # The image ships the browsers and their OS dependencies, so CI never
+    # runs apt-get against the Ubuntu mirror (a slow mirror once ate the whole
+    # job timeout). Keep the tag in lockstep with @playwright/test in
+    # package.json; a mismatched version cannot locate the browser binaries.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.22.0
         with:
           node-version: "24"
           cache: true
           run-install: |
             - args: ["--frozen-lockfile"]
-      - run: pnpm exec playwright install chromium firefox webkit --with-deps
       - run: pnpm test:e2e
-      - uses: actions/upload-artifact@v4
+        timeout-minutes: 10
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-test-results

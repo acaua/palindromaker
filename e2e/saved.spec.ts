@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { editor, expectNoHorizontalOverflow, replaceAll } from "./helpers";
+import { editor, expectNoHorizontalOverflow, replaceAll, saved } from "./helpers";
 import { CONTENT_DB_NAME } from "@/lib/content-backend";
 import { DOCS_INDEX_KEY } from "@/lib/documents";
 import { textToDoc } from "@/lib/share-link";
@@ -22,11 +22,10 @@ test("a document is created, renamed and saved", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, PALINDROME);
   // the debounced save writes the document into the library
-  await page.waitForTimeout(900);
+  await saved(page, PALINDROME);
 
   await titleInput(page).fill("My palindrome");
   await titleInput(page).press("Enter");
-  await page.waitForTimeout(200);
   await expect(page).toHaveTitle(/My palindrome/);
 
   await openSaved(page);
@@ -52,8 +51,9 @@ test("a document is created, renamed and saved", async ({ page }) => {
 test("a document past the share cap still saves", async ({ page }) => {
   await page.goto("/");
   await editor(page).click();
-  await page.keyboard.insertText("a".repeat(2001));
-  await page.waitForTimeout(900);
+  const longText = "a".repeat(2001);
+  await page.keyboard.insertText(longText);
+  await saved(page, longText);
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
@@ -82,7 +82,7 @@ test("the save shortcut does not index an empty document", async ({ page }) => {
 test("versions are captured and restored in place", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "guitar solo");
-  await page.waitForTimeout(900);
+  await saved(page, "guitar solo");
 
   // an explicit version keeps the test independent of the idle timer
   await page.getByRole("button", { name: "History", exact: true }).click();
@@ -92,7 +92,7 @@ test("versions are captured and restored in place", async ({ page }) => {
 
   await page.getByRole("button", { name: "History", exact: true }).click();
   await replaceAll(page, "guitar solo!");
-  await page.waitForTimeout(900);
+  await saved(page, "guitar solo!");
   await page.getByRole("button", { name: "History", exact: true }).click();
   await panel.getByRole("button", { name: "Save version" }).click();
 
@@ -106,14 +106,14 @@ test("versions are captured and restored in place", async ({ page }) => {
 test("a new document can be deleted and undone", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "noon");
-  await page.waitForTimeout(900);
+  await saved(page, "noon");
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
   await openSaved(page);
   await page.getByRole("button", { name: "New document" }).click();
   await expect(editor(page)).toBeVisible();
   await replaceAll(page, "level");
-  await page.waitForTimeout(900);
+  await saved(page, "level");
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
   await openSaved(page);
@@ -128,7 +128,7 @@ test("a new document can be deleted and undone", async ({ page }) => {
 test("a deleted document waits in the trash across a reload", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "noon");
-  await page.waitForTimeout(900);
+  await saved(page, "noon");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
 
@@ -148,7 +148,7 @@ test("a deleted document waits in the trash across a reload", async ({ page }) =
 test("a deleted document's URL opens the restore card, not the editor", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "noon");
-  await page.waitForTimeout(900);
+  await saved(page, "noon");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const docPath = new URL(page.url()).pathname;
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
@@ -178,7 +178,7 @@ test("a deleted document's URL opens the restore card, not the editor", async ({
 test("Read then Edit this returns to the document instead of duplicating it", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, PALINDROME);
-  await page.waitForTimeout(900);
+  await saved(page, PALINDROME);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
   const docPath = new URL(page.url()).pathname;
@@ -201,7 +201,6 @@ test("leaving before the first version does not consume the hint", async ({ page
   await replaceAll(page, "level");
   // under the five-second idle wait: the unmount flush keeps the version but
   // must not mark the one-time hint as seen
-  await page.waitForTimeout(200);
   await openSaved(page);
   const seen = await page.evaluate(() => {
     const raw = localStorage.getItem("palindromaker:prefs:v1");
@@ -234,7 +233,7 @@ test("a backup downloads, survives cleared storage and imports with its stars", 
 }) => {
   await page.goto("/");
   await replaceAll(page, PALINDROME);
-  await page.waitForTimeout(900);
+  await saved(page, PALINDROME);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
 

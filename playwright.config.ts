@@ -19,6 +19,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // the GitHub-hosted Linux runner has 4 vCPUs; the default leaves half idle
+  workers: process.env.CI ? 4 : undefined,
   use: {
     baseURL: "http://localhost:5173",
     trace: "on-first-retry",
