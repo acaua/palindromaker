@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { redoDepth, undoDepth } from "@tiptap/pm/history";
@@ -98,10 +98,6 @@ export default function Editor({
     selector: ({ editor }) => (editor ? editorFacts(editor.state) : EMPTY_FACTS),
   });
   const currentFacts = facts ?? (editor ? editorFacts(editor.state) : EMPTY_FACTS);
-  const [mirrorHintVisible, setMirrorHintVisible] = useState(
-    () => !session.mirrorEnabled && prefs.read().mirrorHintSeen !== true,
-  );
-  const mirrorHintId = useId();
 
   // primitives, so a keystroke that does not change availability never
   // re-renders the footer because of the selectors themselves
@@ -295,25 +291,10 @@ export default function Editor({
     [editor],
   );
 
-  const dismissMirrorHint = useCallback(() => {
-    setMirrorHintVisible(false);
-    prefs.write({ mirrorHintSeen: true });
-  }, [prefs]);
-
   const onToggleMirror = useCallback(() => {
     if (!editor) return;
-    const enabling = !mirrorEnabled(editor.state);
     editor.commands.toggleMirrorEditing();
-    // turning mirror editing on through the footer also counts as using the hint
-    if (enabling) dismissMirrorHint();
-  }, [editor, dismissMirrorHint]);
-
-  const enableMirrorFromHint = useCallback(() => {
-    if (!editor) return;
-    if (!mirrorEnabled(editor.state)) editor.commands.toggleMirrorEditing();
-    dismissMirrorHint();
-    editor.commands.focus();
-  }, [editor, dismissMirrorHint]);
+  }, [editor]);
 
   const onUndo = useCallback(() => {
     editor?.chain().focus().undo().run();
@@ -406,31 +387,6 @@ export default function Editor({
           onRedo={onRedo}
         />
       </div>
-
-      {mirrorHintVisible && !currentFacts.mirrorEnabled && (
-        <div
-          role="note"
-          className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900"
-        >
-          <span id={mirrorHintId}>{t("mirrorHint.message")}</span>
-          <button
-            type="button"
-            aria-describedby={mirrorHintId}
-            onClick={enableMirrorFromHint}
-            className="font-medium underline max-md:min-h-11"
-          >
-            {t("mirrorHint.enable")}
-          </button>
-          <button
-            type="button"
-            aria-describedby={mirrorHintId}
-            onClick={dismissMirrorHint}
-            className="font-medium underline max-md:min-h-11"
-          >
-            {t("mirrorHint.dismiss")}
-          </button>
-        </div>
-      )}
 
       {hintVisible && (
         <p

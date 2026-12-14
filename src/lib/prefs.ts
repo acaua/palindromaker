@@ -25,8 +25,6 @@ export interface Prefs {
   pendingDocId?: string;
   // the one-time "a version was saved" hint
   versionHintSeen?: boolean;
-  // the one-time "mirror editing" hint beside the editor
-  mirrorHintSeen?: boolean;
 }
 
 export const DEFAULT_PREFS = {
@@ -62,7 +60,6 @@ const decodePrefs = (storage: StorageLike | null): Prefs => {
     lastDocId,
     pendingDocId,
     versionHintSeen,
-    mirrorHintSeen,
   } = parsed as {
     lang?: unknown;
     langChosen?: unknown;
@@ -72,7 +69,6 @@ const decodePrefs = (storage: StorageLike | null): Prefs => {
     lastDocId?: unknown;
     pendingDocId?: unknown;
     versionHintSeen?: unknown;
-    mirrorHintSeen?: unknown;
   };
   const prefs: Prefs = {};
   if (typeof lang === "string" && LANGUAGES.some((info) => info.code === lang)) {
@@ -101,9 +97,6 @@ const decodePrefs = (storage: StorageLike | null): Prefs => {
   }
   if (typeof versionHintSeen === "boolean") {
     prefs.versionHintSeen = versionHintSeen;
-  }
-  if (typeof mirrorHintSeen === "boolean") {
-    prefs.mirrorHintSeen = mirrorHintSeen;
   }
   return prefs;
 };

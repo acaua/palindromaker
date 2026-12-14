@@ -69,10 +69,6 @@ export const de: Table = {
   "mirror.editing": "Gespiegeltes Bearbeiten",
   "mirror.on": "Gespiegeltes Bearbeiten ist aktiviert",
   "mirror.off": "Gespiegeltes Bearbeiten ist deaktiviert",
-  "mirrorHint.message":
-    "Schalte Gespiegeltes Bearbeiten ein, um beide Seiten gleichzeitig zu schreiben.",
-  "mirrorHint.enable": "Einschalten",
-  "mirrorHint.dismiss": "Ausblenden",
   "conflict.message": "Dieses Palindrom wurde in einem anderen Tab bearbeitet.",
   "conflict.loadTheirs": "Andere Version laden",
   "conflict.keepMine": "Diese behalten",
