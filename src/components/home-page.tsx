@@ -3,12 +3,13 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import { useI18n } from "@/hooks/use-i18n";
+import { recoverySinkFor } from "@/lib/documents";
 import { clearShareFragment } from "@/lib/editor-session";
-import { recoverJournals } from "@/lib/journal";
 import { createLocalDocument } from "@/lib/open-document";
 import { sampleContent } from "@/lib/sample";
 import { readShareText } from "@/lib/share-link";
 import { readFromParam } from "@/lib/source-doc";
+import { recoverStoredDocuments } from "@/lib/stored-write";
 import { trashFor } from "@/lib/trash";
 
 // The home route is a launcher: it resolves (or creates) the document to
@@ -36,7 +37,10 @@ export default function HomePage() {
       const { storage, prefs, documents, backend } = environment;
       // recover anything a save could not finish before choosing a document;
       // this updates the index too, so a recovered first edit is visible
-      await recoverJournals(storage, backend, documents);
+      await recoverStoredDocuments(
+        { storage, backend },
+        { onRecovered: recoverySinkFor(documents) },
+      );
       // expired trash is purged on the same load, before a document is chosen
       void trashFor(storage, documents).sweep();
 

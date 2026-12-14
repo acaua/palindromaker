@@ -14,14 +14,15 @@ import { useToday } from "@/hooks/use-today";
 import { challengeById, isTodayChallenge } from "@/lib/challenge";
 import type { AttachedChallenge } from "@/lib/challenge";
 import { readChallengeProgress } from "@/lib/challenge-progress";
+import { recoverySinkFor } from "@/lib/documents";
 import { openDocumentSession } from "@/lib/editor-session";
 import type { DocumentSession } from "@/lib/editor-session";
 import { schema } from "@/lib/editor-schema";
-import { recoverJournals } from "@/lib/journal";
 import { setLiveDocumentId } from "@/lib/live-document";
 import { dateForKey, dayKey } from "@/lib/local-day";
 import { sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
+import { recoverStoredDocuments } from "@/lib/stored-write";
 import { trashFor } from "@/lib/trash";
 
 // The route is only a param reader; the view is keyed by id so a same-route
@@ -97,7 +98,10 @@ function DocumentView({ id }: { id: string }) {
       try {
         // a journal left by a save that could not finish belongs to the
         // newest reading; recover it (and its index) before reading the doc
-        await recoverJournals(storage, backend, documents);
+        await recoverStoredDocuments(
+          { storage, backend },
+          { onRecovered: recoverySinkFor(documents) },
+        );
         if (cancelled) return;
         const resolved = await openDocumentSession({ id, storage, schema, prefs, backend });
         if (cancelled) return;

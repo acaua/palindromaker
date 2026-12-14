@@ -81,6 +81,10 @@ _Avoid_: version (for the concurrency token)
 **Stored document**:
 The content backend's record for a document: its current text, TipTap JSON and revision. Schema v2; a pre-v2 record is not read.
 
+**Stored write**:
+The one sequence that makes a reading durable: write the journal, compare-and-write the record's Revision, announce the new Revision to the other tabs, clear the journal. Recovery replays the same sequence, guarded by the record's Revision, so an interrupted save is either finished or dropped — never written over newer text.
+_Avoid_: autosave (that is the debounce, not the sequence), sync
+
 **Draft**:
 A document that is autosaved in this browser but not yet in the saved collection. Drafts are what the cap cleans up; they appear in the Drafts view.
 _Avoid_: unsaved (the draft is saved locally, just not promoted), temporary

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from "react";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
-import { DOCS_INDEX_KEY } from "@/lib/documents";
+import { DOCS_INDEX_KEY, recoverySinkFor } from "@/lib/documents";
 import type { DocumentsIndex } from "@/lib/documents";
-import { recoverJournals } from "@/lib/journal";
+import { recoverStoredDocuments } from "@/lib/stored-write";
 import { onIndexChanged } from "@/lib/store-events";
 import { readRaw } from "@/lib/storage";
 
@@ -44,7 +44,7 @@ export const useDocuments = (): DocumentsView => {
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    void recoverJournals(storage, backend, documents);
+    void recoverStoredDocuments({ storage, backend }, { onRecovered: recoverySinkFor(documents) });
   }, [storage, backend, documents]);
 
   // raw is read by useSyncExternalStore, so an index change (same tab or
