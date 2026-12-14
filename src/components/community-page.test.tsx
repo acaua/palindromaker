@@ -61,6 +61,7 @@ describe("CommunityView", () => {
     expect(within(closedCard).getByText("Closed")).not.toBeNull();
     expect(within(closedCard).queryByText("#desafiopalindromo36")).toBeNull();
     expect(within(closedCard).getByText("#palindromo")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Bluesky post" })).toBeNull();
   });
 
   test("states that closed challenges are practice only", async () => {
@@ -98,6 +99,8 @@ describe("CommunityView", () => {
       "/community",
     );
     expect(screen.getByText("Curator: @liamg11t.bsky.social")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Show Bluesky post" })).not.toBeNull();
+    expect(screen.queryByTitle("Bluesky post")).toBeNull();
     first.unmount();
 
     await renderView({

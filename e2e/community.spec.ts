@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { DID, post, stubEmbed, stubGetPosts, stubResolveHandle } from "./bluesky-stubs";
 import { expectNoHorizontalOverflow } from "./helpers";
 
 test("the archive lists the verified seed rows with computed statuses", async ({ page }) => {
@@ -73,6 +74,45 @@ test("status and staleness update at their boundaries without a reload", async (
     "href",
     "https://bsky.app/profile/ligaagil.bsky.social",
   );
+});
+
+test("the detail view loads the official Bluesky embed only on click", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-13T12:00:00-03:00"));
+  await stubResolveHandle(page);
+  await stubGetPosts(page, [
+    {
+      ...post,
+      uri: `at://${DID}/app.bsky.feed.post/3n4b2pxrbu224`,
+      author: { ...post.author, handle: "liamg11t.bsky.social" },
+    },
+  ]);
+  await stubEmbed(page);
+  const blueskyRequests: string[] = [];
+  page.on("request", (request) => {
+    const host = new URL(request.url()).hostname;
+    if (host === "api.bsky.app" || host === "embed.bsky.app") {
+      blueskyRequests.push(request.url());
+    }
+  });
+
+  await page.goto("/community?community=293");
+  const showButton = page.getByRole("button", { name: "Show Bluesky post" });
+  await expect(showButton).toBeVisible();
+  await expect(showButton).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  expect(blueskyRequests).toEqual([]);
+
+  await showButton.click();
+
+  await expect(page.locator("iframe")).toHaveAttribute("src", /embed\.bsky\.app\/embed\//);
+  await expect(page.locator("iframe")).toHaveAttribute("title", "Bluesky post");
+  await expect(page.getByRole("button", { name: "Hide Bluesky post" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(page.getByRole("link", { name: "Announcement on Bluesky" })).toBeVisible();
+  expect(blueskyRequests.length).toBeGreaterThan(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
 test("the community page passes the accessibility audit", async ({ page }) => {

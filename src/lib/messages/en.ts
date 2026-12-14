@@ -408,6 +408,8 @@ export const en = {
   "community.results": "Results on Bluesky",
   "community.back": "Back to all challenges",
   "community.missing": "That challenge isn’t in the archive.",
+  "community.showPost": "Show Bluesky post",
+  "community.hidePost": "Hide Bluesky post",
 } as const;
 
 export type MessageKey = keyof typeof en;

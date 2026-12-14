@@ -418,4 +418,6 @@ export const pt: Table = {
   "community.results": "Resultados no Bluesky",
   "community.back": "Voltar para todos os desafios",
   "community.missing": "Esse desafio não está no arquivo.",
+  "community.showPost": "Mostrar publicação no Bluesky",
+  "community.hidePost": "Ocultar publicação no Bluesky",
 };

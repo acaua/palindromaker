@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, useSearch } from "@tanstack/react-router";
 
+import CommunityPostEmbed from "@/components/community-post-embed";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
 import { buttonClass, cardClass } from "@/components/ui";
@@ -40,10 +41,12 @@ function CommunityCard({
   challenge,
   now,
   linked = true,
+  embed = false,
 }: {
   challenge: CommunityChallenge;
   now: Date;
   linked?: boolean;
+  embed?: boolean;
 }) {
   const { lang, t } = useI18n();
   const status = communityStatus(challenge, now);
@@ -142,6 +145,8 @@ function CommunityCard({
           </a>
         )}
       </div>
+
+      {embed && <CommunityPostEmbed challenge={challenge} />}
     </article>
   );
 }
@@ -224,7 +229,7 @@ export function CommunityView({
 
         {selected !== undefined ? (
           <div className="mt-4">
-            <CommunityCard challenge={selected} now={now} linked={false} />
+            <CommunityCard challenge={selected} now={now} linked={false} embed />
           </div>
         ) : (
           !missing && (

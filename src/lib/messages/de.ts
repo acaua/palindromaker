@@ -428,4 +428,6 @@ export const de: Table = {
   "community.results": "Ergebnisse auf Bluesky",
   "community.back": "Zurück zu allen Aufgaben",
   "community.missing": "Diese Aufgabe ist nicht im Archiv.",
+  "community.showPost": "Bluesky-Beitrag anzeigen",
+  "community.hidePost": "Bluesky-Beitrag ausblenden",
 };

@@ -427,4 +427,6 @@ export const fr: Table = {
   "community.results": "Résultats sur Bluesky",
   "community.back": "Retour à tous les défis",
   "community.missing": "Ce défi n’est pas dans l’archive.",
+  "community.showPost": "Afficher la publication Bluesky",
+  "community.hidePost": "Masquer la publication Bluesky",
 };
