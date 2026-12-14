@@ -385,6 +385,29 @@ export const en = {
   "challenge.completeSeed": "Start with “{seed}”.",
   "challenge.todayDone": "Completed today. Writing again won’t extend the streak.",
   "challenge.missing": "That challenge isn’t available.",
+  "nav.community": "Community",
+  "meta.community": "Community challenges",
+  "community.title": "Community challenges",
+  "community.hint":
+    "Weekly #desafiopalindromo challenges from Liga Ágil, collected as links to the curator’s posts. Themes stay on Bluesky.",
+  "community.updated": "Archive updated: {date}",
+  "community.nextExpected": "Next challenge expected: {date}",
+  "community.stale":
+    "The expected date has passed. This archive is updated by hand, so a new challenge may be missing.",
+  "community.staleLink": "See Liga Ágil on Bluesky",
+  "community.statusUpcoming": "Upcoming",
+  "community.statusOpen": "Open",
+  "community.statusClosed": "Closed",
+  "community.practiceOnly": "Closed challenges are practice only; the numbered tag is not used.",
+  "community.challengeLabel": "Challenge #{number}",
+  "community.date": "Date: {date}",
+  "community.closesAt": "Closes: {date}",
+  "community.curator": "Curator: @{handle}",
+  "community.tags": "Tags",
+  "community.announcement": "Announcement on Bluesky",
+  "community.results": "Results on Bluesky",
+  "community.back": "Back to all challenges",
+  "community.missing": "That challenge isn’t in the archive.",
 } as const;
 
 export type MessageKey = keyof typeof en;

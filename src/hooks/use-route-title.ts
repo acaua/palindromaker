@@ -18,6 +18,7 @@ const safeDecode = (value: string): string => {
 const TITLE_KEYS: Record<string, MessageKey> = {
   "/": "meta.home",
   "/daily": "meta.daily",
+  "/community": "meta.community",
   "/about": "meta.about",
   "/explore": "meta.explore",
   "/p": "meta.reader",

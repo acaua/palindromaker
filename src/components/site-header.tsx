@@ -10,7 +10,7 @@ import { NAV_ENTRIES } from "@/lib/navigation";
 import type { NavEntry } from "@/lib/navigation";
 
 const desktopLinkClass = (active: boolean) =>
-  `whitespace-nowrap text-sm ${active ? "font-semibold text-violet-700" : "font-medium text-gray-600 transition hover:text-gray-900"}`;
+  `whitespace-nowrap text-[13px] xl:text-sm ${active ? "font-semibold text-violet-700" : "font-medium text-gray-600 transition hover:text-gray-900"}`;
 
 const panelLinkClass = (active: boolean) =>
   `rounded-lg px-3 py-2.5 text-sm max-md:min-h-11 ${active ? "bg-violet-50 font-semibold text-violet-700" : "font-medium text-gray-700 transition hover:bg-gray-50"}`;
@@ -167,12 +167,12 @@ export default function SiteHeader() {
           sits beside the 48rem column; the brand keeps the content edge. */}
       <nav
         aria-label={t("nav.aria")}
-        className={`mx-auto hidden h-14 w-full items-center gap-4 px-5 md:flex ${
+        className={`mx-auto hidden h-14 w-full items-center gap-2 px-5 md:flex xl:gap-4 ${
           pathname.startsWith("/d/") ? "max-w-[50.5rem] xl:max-w-[77rem]" : "max-w-[50.5rem]"
         }`}
       >
         <BrandLink docId={docId || undefined} />
-        <div className="ml-auto flex items-center gap-4">
+        <div className="ml-auto flex items-center gap-2 xl:gap-4">
           {NAV_ENTRIES.map((entry) => (
             <NavLink
               key={entry.path}

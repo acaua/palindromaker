@@ -1,4 +1,4 @@
-import type { CommunityChallenge, CommunityStatus } from "@/lib/community/types";
+import type { CommunityChallenge, CommunityPack, CommunityStatus } from "@/lib/community/types";
 
 type TimeInput = Date | number;
 
@@ -59,6 +59,19 @@ const nextDay = (day: string): string => {
   return `${y}-${m}-${d}`;
 };
 
+const nextExpectedBoundary = (nextExpected: string | undefined): number | undefined =>
+  nextExpected === undefined
+    ? undefined
+    : requireTime(startOfDay(nextDay(nextExpected)), "nextExpected");
+
+// A pack turns stale at Monday 00:00 São Paulo time after nextExpected: the
+// expected day has fully passed. A pack without nextExpected makes no claim
+// about a next week, so it is never marked stale.
+export const isCommunityPackStale = (pack: CommunityPack, now: TimeInput): boolean => {
+  const boundary = nextExpectedBoundary(pack.nextExpected);
+  return boundary !== undefined && toMillis(now) >= boundary;
+};
+
 // The next instant any status or staleness answer can change: the challenge
 // start, its closesAt, or the end of the nextExpected day (so a pack whose
 // expected Sunday has passed turns stale at Monday 00:00 São Paulo time).
@@ -90,13 +103,36 @@ export const nextCommunityBoundary = (
       );
     }
   }
-  if (nextExpected !== undefined) {
-    candidates.push(requireTime(startOfDay(nextDay(nextExpected)), "nextExpected"));
-  }
+  const expected = nextExpectedBoundary(nextExpected);
+  if (expected !== undefined) candidates.push(expected);
 
   let next: number | undefined;
   for (const candidate of candidates) {
     if (candidate > current && (next === undefined || candidate < next)) next = candidate;
   }
+  return next === undefined ? null : new Date(next);
+};
+
+// The earliest future boundary across every entry (statuses of all cards)
+// and the pack-level nextExpected staleness. A clock hook schedules one timer
+// for this instant instead of one per card.
+export const nextCommunityPackBoundary = (pack: CommunityPack, now: TimeInput): Date | null => {
+  const current = toMillis(now);
+  let next: number | undefined;
+  const consider = (candidate: number | undefined) => {
+    if (
+      candidate !== undefined &&
+      candidate > current &&
+      (next === undefined || candidate < next)
+    ) {
+      next = candidate;
+    }
+  };
+
+  for (const challenge of pack.challenges) {
+    const boundary = nextCommunityBoundary(challenge, undefined, current);
+    if (boundary !== null) consider(boundary.getTime());
+  }
+  consider(nextExpectedBoundary(pack.nextExpected));
   return next === undefined ? null : new Date(next);
 };

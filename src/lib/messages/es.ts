@@ -398,4 +398,28 @@ export const es: Table = {
   "challenge.completeSeed": "Empieza con “{seed}”.",
   "challenge.todayDone": "Completado hoy. Escribir otra vez no alarga la racha.",
   "challenge.missing": "Ese desafío no está disponible.",
+  "nav.community": "Comunidad",
+  "meta.community": "Desafíos de la comunidad",
+  "community.title": "Desafíos de la comunidad",
+  "community.hint":
+    "Desafíos semanales #desafiopalindromo de Liga Ágil, reunidos como enlaces a las publicaciones de la curaduría. Los temas se quedan en Bluesky.",
+  "community.updated": "Archivo actualizado: {date}",
+  "community.nextExpected": "Próximo desafío previsto: {date}",
+  "community.stale":
+    "La fecha prevista ya pasó. Este archivo se actualiza a mano, así que puede faltar un desafío nuevo.",
+  "community.staleLink": "Ver a Liga Ágil en Bluesky",
+  "community.statusUpcoming": "Próximamente",
+  "community.statusOpen": "Abierto",
+  "community.statusClosed": "Cerrado",
+  "community.practiceOnly":
+    "Los desafíos cerrados son solo para practicar; la etiqueta numerada ya no se usa.",
+  "community.challengeLabel": "Desafío #{number}",
+  "community.date": "Fecha: {date}",
+  "community.closesAt": "Cierra: {date}",
+  "community.curator": "Curaduría: @{handle}",
+  "community.tags": "Etiquetas",
+  "community.announcement": "Anuncio en Bluesky",
+  "community.results": "Resultados en Bluesky",
+  "community.back": "Volver a todos los desafíos",
+  "community.missing": "Ese desafío no está en el archivo.",
 };

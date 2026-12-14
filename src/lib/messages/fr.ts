@@ -403,4 +403,28 @@ export const fr: Table = {
   "challenge.completeSeed": "Commence par « {seed} ».",
   "challenge.todayDone": "Terminé aujourd’hui. Écrire encore ne rallonge pas la série.",
   "challenge.missing": "Ce défi n’est pas disponible.",
+  "nav.community": "Communauté",
+  "meta.community": "Défis de la communauté",
+  "community.title": "Défis de la communauté",
+  "community.hint":
+    "Défis hebdomadaires #desafiopalindromo de Liga Ágil, réunis sous forme de liens vers les publications de la curation. Les thèmes restent sur Bluesky.",
+  "community.updated": "Archive mise à jour : {date}",
+  "community.nextExpected": "Prochain défi attendu : {date}",
+  "community.stale":
+    "La date prévue est passée. Cette archive est mise à jour à la main, un nouveau défi peut donc manquer.",
+  "community.staleLink": "Voir Liga Ágil sur Bluesky",
+  "community.statusUpcoming": "À venir",
+  "community.statusOpen": "Ouvert",
+  "community.statusClosed": "Terminé",
+  "community.practiceOnly":
+    "Les défis terminés sont uniquement pour l’entraînement ; le tag numéroté n’est plus utilisé.",
+  "community.challengeLabel": "Défi #{number}",
+  "community.date": "Date : {date}",
+  "community.closesAt": "Fin : {date}",
+  "community.curator": "Curation : @{handle}",
+  "community.tags": "Tags",
+  "community.announcement": "Annonce sur Bluesky",
+  "community.results": "Résultats sur Bluesky",
+  "community.back": "Retour à tous les défis",
+  "community.missing": "Ce défi n’est pas dans l’archive.",
 };

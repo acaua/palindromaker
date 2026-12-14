@@ -46,9 +46,18 @@ weekly owner yet, so "today's challenge" cannot be assumed to update itself.
   and the day after `nextExpected`, so a later clock hook can schedule a
   refresh without putting `Date.now` in pure code. The daily challenge's
   local-day logic is deliberately untouched.
-- **Closed challenges are practice only.** Later UI omits the numbered tag once
-  a challenge is closed; this layer exposes `status` but does not change the
+- **Closed challenges are practice only.** The `/community` page omits the
+  numbered tag once a challenge is closed (through the pure `displayTags`
+  helper) and says closed entries are practice-only. It does not change the
   daily challenge, streak, or progress code.
+- **The archive page is a static, time-aware list.** `/community` lists the
+  pack newest first with computed status badges, announcement/results links,
+  metadata and tags; `?community=<n>` opens one challenge with a back link, and
+  malformed or unknown numbers show a friendly not-found state. A dedicated
+  clock hook schedules the earliest pack boundary and refreshes on
+  focus/visibility (not the daily local-day hook). Once `nextExpected` has
+  passed it shows a hand-maintained stale notice and links to Liga Ágil on
+  Bluesky; it does not embed posts or network-fetch anything.
 - **No backend, accounts, admin, voting, or semantic theme judging.** There is
   no weekly owner, no write path, and no judging surface in this slice. The
   existing daily challenge union and page are unchanged.
@@ -61,8 +70,8 @@ weekly owner yet, so "today's challenge" cannot be assumed to update itself.
 - Adding a week means editing the CSV, updating `lastUpdated` (and
   `nextExpected`), and running `node scripts/community-pack.mjs`; the tests pin
   the generated module, URL validity, unique numbers, and status boundaries.
-- Later `/community` and `?community=<n>` UI can build entirely on this data
-  and `communityStatus`/`nextCommunityBoundary`, without touching storage,
-  network, or the daily challenge.
+- `/community` and `?community=<n>` build entirely on this data and the pure
+  status/boundary/presentation helpers, without touching storage, network, or
+  the daily challenge.
 - If theme permission is granted, adding themes is a new decision and schema
   change, not an assumption of this pack.
