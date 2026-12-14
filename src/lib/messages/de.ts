@@ -241,8 +241,6 @@ export const de: Table = {
   "home.failed": "Dokument konnte in diesem Browser nicht geöffnet oder erstellt werden.",
   "editor.titleAria": "Dokumenttitel",
   "editor.titlePlaceholder": "Titel hinzufügen",
-  "editor.autosaveHint":
-    "Entwürfe werden in diesem Browser automatisch gespeichert. Speichere die, die du in deiner Bibliothek behalten willst.",
   "editor.untitled": "Unbenanntes Palindrom",
   "deleted.title": "Dieses Dokument wurde gelöscht",
   "deleted.hint": "Stelle es wieder her, um weiterzuarbeiten, oder lösche es endgültig.",
@@ -255,7 +253,7 @@ export const de: Table = {
   "saved.title": "Meine Palindrome",
   "saved.filterAria": "Dokumente filtern",
   "saved.hint":
-    "Entwürfe werden in diesem Browser automatisch gespeichert. Gespeicherte Palindrome bleiben erhalten und werden nie aufgeräumt; sichere alles, damit das Löschen der Websitedaten nichts mitnimmt.",
+    "Gespeicherte Palindrome bleiben erhalten und werden nie aufgeräumt; sichere alles, damit das Löschen der Websitedaten nichts mitnimmt.",
   "saved.new": "Neues Dokument",
   "saved.search": "Deine Dokumente durchsuchen",
   "saved.searching": "Volltext wird durchsucht…",

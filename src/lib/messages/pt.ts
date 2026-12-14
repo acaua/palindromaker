@@ -236,8 +236,6 @@ export const pt: Table = {
   "home.failed": "Não foi possível abrir ou criar um documento neste navegador.",
   "editor.titleAria": "Título do documento",
   "editor.titlePlaceholder": "Adicione um título",
-  "editor.autosaveHint":
-    "Os rascunhos são salvos automaticamente neste navegador. Salve os que quiser manter na sua biblioteca.",
   "editor.untitled": "Palíndromo sem título",
   "deleted.title": "Este documento foi excluído",
   "deleted.hint": "Restaure para continuar trabalhando ou exclua permanentemente.",
@@ -250,7 +248,7 @@ export const pt: Table = {
   "saved.title": "Meus palíndromos",
   "saved.filterAria": "Filtrar documentos",
   "saved.hint":
-    "Os rascunhos são salvos automaticamente neste navegador. Os palíndromos salvos ficam guardados e nunca são limpos; faça backup de tudo para que limpar os dados do site não apague nada.",
+    "Os palíndromos salvos ficam guardados e nunca são limpos; faça backup de tudo para que limpar os dados do site não apague nada.",
   "saved.new": "Novo documento",
   "saved.search": "Buscar nos seus documentos",
   "saved.searching": "Buscando em todo o texto…",

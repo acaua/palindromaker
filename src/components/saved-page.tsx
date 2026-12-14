@@ -395,9 +395,11 @@ export default function SavedPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <PageHeading headingRef={pageHeadingRef}>{t("saved.title")}</PageHeading>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 md:text-base md:leading-7">
-              {t("saved.hint")}
-            </p>
+            {!libraryEmpty && (
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+                {t("saved.hint")}
+              </p>
+            )}
             {pinWarning && (
               <p role="alert" className="mt-2 text-sm text-amber-800">
                 {t("save.savedNoVersion")}

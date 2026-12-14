@@ -238,8 +238,6 @@ export const it: Table = {
   "home.failed": "Non è stato possibile aprire o creare un documento in questo browser.",
   "editor.titleAria": "Titolo del documento",
   "editor.titlePlaceholder": "Aggiungi un titolo",
-  "editor.autosaveHint":
-    "Le bozze vengono salvate automaticamente in questo browser. Salva quelle che vuoi tenere nella tua libreria.",
   "editor.untitled": "Palindromo senza titolo",
   "deleted.title": "Questo documento è stato eliminato",
   "deleted.hint": "Ripristinalo per continuare a lavorare, oppure eliminalo definitivamente.",
@@ -252,7 +250,7 @@ export const it: Table = {
   "saved.title": "I miei palindromi",
   "saved.filterAria": "Filtra i documenti",
   "saved.hint":
-    "Le bozze vengono salvate automaticamente in questo browser. I palindromi salvati restano e non vengono mai ripuliti; fai un backup di tutto così cancellare i dati del sito non li elimina.",
+    "I palindromi salvati restano e non vengono mai ripuliti; fai un backup di tutto così cancellare i dati del sito non li elimina.",
   "saved.new": "Nuovo documento",
   "saved.search": "Cerca nei tuoi documenti",
   "saved.searching": "Ricerca in tutto il testo…",

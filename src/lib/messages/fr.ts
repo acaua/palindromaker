@@ -240,8 +240,6 @@ export const fr: Table = {
   "home.failed": "Impossible d’ouvrir ou de créer un document dans ce navigateur.",
   "editor.titleAria": "Titre du document",
   "editor.titlePlaceholder": "Ajouter un titre",
-  "editor.autosaveHint":
-    "Les brouillons sont enregistrés automatiquement dans ce navigateur. Enregistrez ceux que vous voulez garder dans votre bibliothèque.",
   "editor.untitled": "Palindrome sans titre",
   "deleted.title": "Ce document a été supprimé",
   "deleted.hint": "Restaurez-le pour continuer, ou supprimez-le définitivement.",
@@ -254,7 +252,7 @@ export const fr: Table = {
   "saved.title": "Mes palindromes",
   "saved.filterAria": "Filtrer les documents",
   "saved.hint":
-    "Les brouillons sont enregistrés automatiquement dans ce navigateur. Les palindromes enregistrés sont conservés et jamais nettoyés ; sauvegardez tout pour que l’effacement des données du site ne les emporte pas.",
+    "Les palindromes enregistrés sont conservés et jamais nettoyés ; sauvegardez tout pour que l’effacement des données du site ne les emporte pas.",
   "saved.new": "Nouveau document",
   "saved.search": "Rechercher dans vos documents",
   "saved.searching": "Recherche dans tout le texte…",
