@@ -97,6 +97,10 @@ describe("extractPalindrome", () => {
     expect(MIN_PALINDROME_LETTERS).toBe(3);
   });
 
+  test("keeps an astral-letter palindrome", () => {
+    expect(extractPalindrome("𐐀𐐀𐐀")).toBe("𐐀𐐀𐐀");
+  });
+
   test("a real post extracts exactly the palindrome, tag excluded", () => {
     // silvazuao.bsky.social/app.bsky.feed.post/3l6qczq56ab23
     const text = [

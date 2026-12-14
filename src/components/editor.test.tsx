@@ -67,6 +67,12 @@ describe("Editor", () => {
     expect((await screen.findByRole("status")).textContent).toBe("Palindrome");
   });
 
+  test("recognizes an astral-letter palindrome", async () => {
+    renderEditor(makeSession({ content: textToDoc("𐐀𐐀"), text: "𐐀𐐀" }));
+
+    expect((await screen.findByRole("status")).textContent).toBe("Palindrome");
+  });
+
   test("the footer reports a non-palindrome", async () => {
     renderEditor(makeSession({ content: textToDoc("A b, c a") }));
 

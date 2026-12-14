@@ -40,12 +40,14 @@ for the full remote window, and the page looked complete.
 - **Astral letters are not letters to the library either.** The document,
   reader, library count and dedupe all use the checker's UTF-16 unit walk. A
   text the editor reports as having no letters is not called a palindrome by
-  the library.
+  the library. (Superseded by
+  [ADR-0014](0014-code-point-checker.md): the checker is now code-point aware.)
 
 ## Consequences
 
 - `letters.ts`'s counts and keys match `doc-analysis.ts`; astral code points
-  whose surrogate halves the checker cannot see do not count.
+  whose surrogate halves the checker could not see did not count before
+  ADR-0014.
 - Explore can show a partial list with a warning and a held retry, which is
   more useful than an empty page and more honest than a complete-looking one.
 - The tests pin the full moderation parity, a Hangul syllable versus a Jamo run,

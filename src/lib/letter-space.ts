@@ -1,4 +1,4 @@
-import checkPalindrome, { isLetter } from "@/lib/check-palindrome";
+import checkPalindrome, { codePointUnits, isLetter } from "@/lib/check-palindrome";
 
 // The reading, in letter space: one entry per letter the checker pairs,
 // carrying the coordinate the caller works in. The editor's coordinate is a
@@ -55,13 +55,15 @@ export const buildLetterSpace = (
 ): LetterSpace => {
   const result = checkPalindrome(normalized);
 
-  // first pass: which normalized text index is which letter
+  // first pass: which normalized text index is which letter. Text indexes
+  // are UTF-16 starts, so an astral letter occupies two code units but one
+  // ordinals entry, at its start.
   const ordinalAt: Array<number | undefined> = Array.from({ length: normalized.length });
   const textAt: number[] = [];
-  for (let text = 0; text < normalized.length; text++) {
-    if (!isLetter(normalized[text])) continue;
-    ordinalAt[text] = textAt.length;
-    textAt.push(text);
+  for (const unit of codePointUnits(normalized)) {
+    if (!isLetter(unit.char)) continue;
+    ordinalAt[unit.start] = textAt.length;
+    textAt.push(unit.start);
   }
 
   // second pass: mirrors and coordinates, now that every ordinal is known

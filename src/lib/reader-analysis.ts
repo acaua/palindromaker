@@ -85,13 +85,17 @@ export const analyzeReaderText = (raw: string): ReaderAnalysis => {
         step: undefined,
       };
       lineGraphemes.push(grapheme);
-      // normalize by UTF-16 code unit, exactly as doc-analysis.ts does: a
+      // normalize by code point, exactly as doc-analysis.ts does: a
       // character can normalize to nothing (a bare combining mark) or to
-      // several units, and only the checker's own view may decide letters
+      // several code points, and only the checker's own view may decide
+      // letters. An astral unit occupies two text indexes, both pointing
+      // back to this grapheme.
       for (const { units } of normalizedUnits(segment)) {
-        for (let i = 0; i < units.length; i++) {
-          textGrapheme.push(index);
-          normalized += units[i];
+        for (const unit of units) {
+          for (let i = 0; i < unit.length; i++) {
+            textGrapheme.push(index);
+            normalized += unit[i];
+          }
         }
       }
     }

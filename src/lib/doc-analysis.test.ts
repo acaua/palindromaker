@@ -81,6 +81,15 @@ describe("reading", () => {
     expect(letterPositions("ab\nba")).toEqual([1, 2, 5, 6]);
   });
 
+  test("counts an astral letter once at its document position", () => {
+    const { text, positions, reading } = analyzeDoc(buildDoc("𐐀𐐀"));
+
+    expect(text).toBe("𐐨𐐨");
+    expect(positions).toEqual([1, undefined, 3, undefined]);
+    expect(reading.letters.map((letter) => letter.at)).toEqual([1, 3]);
+    expect(reading.isPalindrome).toBe(true);
+  });
+
   test("an empty document has no letters", () => {
     expect(letterPositions("")).toEqual([]);
   });

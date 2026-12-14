@@ -73,6 +73,16 @@ describe("analyzeReaderText", () => {
     expect(analyzeReaderText(raw).steps[0].graphemes).toEqual([1, 4]);
   });
 
+  test("treats an astral letter as one grapheme and one letter", () => {
+    const analysis = analyzeReaderText("𐐀𐐀");
+
+    expect(values("𐐀𐐀")).toEqual(["𐐀", "𐐀"]);
+    expect(analysis.hasLetters).toBe(true);
+    expect(analysis.isPalindrome).toBe(true);
+    expect(analysis.steps.map((step) => step.graphemes)).toEqual([[0, 1]]);
+    expect(analysis.pairCount).toBe(1);
+  });
+
   test("a non-palindrome gets no steps and a gap over the disagreeing span", () => {
     const analysis = analyzeReaderText("hello world");
 
@@ -112,6 +122,7 @@ describe("agreement with the editor's reading", () => {
     "!!!",
     "👨‍👩‍👧abba👨‍👩‍👧",
     "e\u0301abae",
+    "𐐀𐐀",
   ];
 
   test.each(texts)("the reader and the editor agree on %j", (text) => {

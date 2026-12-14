@@ -11,26 +11,47 @@ export interface PalindromeResult {
 
 export const isLetter = (char: string): boolean => /^\p{L}/u.test(char);
 
+// A string split into Unicode code points, each with its UTF-16 span. The
+// checker and letter-space walk these units, so an astral letter is one
+// letter even though it occupies two UTF-16 code units.
+export interface TextUnit {
+  char: string;
+  start: number;
+  end: number;
+}
+
+export const codePointUnits = (text: string): TextUnit[] => {
+  const units: TextUnit[] = [];
+  for (let offset = 0; offset < text.length;) {
+    const codePoint = text.codePointAt(offset) ?? 0;
+    const length = codePoint > 0xffff ? 2 : 1;
+    units.push({ char: text.slice(offset, offset + length), start: offset, end: offset + length });
+    offset += length;
+  }
+  return units;
+};
+
 // decomposes, drops combining marks and lowercases; safe to apply one
 // character at a time (analyzeDoc does, to keep text indexes aligned with
 // document positions), where it can also normalize to nothing
 export const normalizeText = (text: string): string =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-// The per-code-unit normalization both analyzers walk. For each UTF-16 code
-// unit of the source, `units` is what the checker sees — empty for a bare
-// combining mark, several characters when one expands. Keeping the source
+// The per-code-point normalization both analyzers walk. For each Unicode code
+// point of the source, `units` is what the checker sees — empty for a bare
+// combining mark, several code points when one expands. Keeping the source
 // offset lets each caller map the output back to where it came from (a
 // document position for the editor, a grapheme for the reader), so the walk
 // itself lives in one place.
 export function* normalizedUnits(source: string): Generator<{ offset: number; units: string }> {
-  for (let offset = 0; offset < source.length; offset++) {
-    yield { offset, units: normalizeText(source[offset]) };
+  for (const unit of codePointUnits(source)) {
+    yield { offset: unit.start, units: normalizeText(unit.char) };
   }
 }
 
 const checkPalindrome = (text: string): PalindromeResult => {
   const normalizedText = normalizeText(text);
+  const units = codePointUnits(normalizedText);
   let isPalindrome = true;
   const mirror: Array<number | undefined> = Array.from({
     length: normalizedText.length,
@@ -39,22 +60,24 @@ const checkPalindrome = (text: string): PalindromeResult => {
   let gap: [number, number] | undefined = undefined;
 
   let i = 0;
-  let j = normalizedText.length - 1;
+  let j = units.length - 1;
 
   while (i <= j) {
-    if (!isLetter(normalizedText[i])) {
+    const left = units[i];
+    const right = units[j];
+    if (!isLetter(left.char)) {
       i = i + 1;
       continue;
     }
-    if (!isLetter(normalizedText[j])) {
+    if (!isLetter(right.char)) {
       j = j - 1;
       continue;
     }
 
-    if (normalizedText[i] === normalizedText[j]) {
-      mirror[i] = j;
-      mirror[j] = i;
-      center = [i, j];
+    if (left.char === right.char) {
+      mirror[left.start] = right.start;
+      mirror[right.start] = left.start;
+      center = [left.start, right.start];
       i = i + 1;
       j = j - 1;
       continue;
@@ -62,7 +85,7 @@ const checkPalindrome = (text: string): PalindromeResult => {
 
     // the outermost letters that disagree bound everything still unpaired
     isPalindrome = false;
-    gap = [i, j];
+    gap = [left.start, right.start];
     break;
   }
 

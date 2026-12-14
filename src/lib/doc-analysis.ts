@@ -37,7 +37,11 @@ const analyze = (doc: ProseMirrorNode): DocAnalysis => {
   const push = (char: string, pos: number | undefined) => {
     if (pos !== undefined) posToIndex.set(pos, text.length);
     text += char;
-    positions.push(pos);
+    // a code point can occupy two UTF-16 units (an astral letter); only the
+    // first unit keeps the source position
+    for (let index = 0; index < char.length; index++) {
+      positions.push(index === 0 ? pos : undefined);
+    }
   };
 
   doc.descendants((node, pos) => {
@@ -54,10 +58,12 @@ const analyze = (doc: ProseMirrorNode): DocAnalysis => {
       for (const { offset, units } of normalizedUnits(node.text)) {
         // a character the checker never sees (e.g. a bare combining mark)
         // normalizes to nothing and contributes no text and no position;
-        // normalization can expand one character into several, and only the
-        // first unit keeps the document position
-        for (let index = 0; index < units.length; index++) {
-          push(units[index], index === 0 ? pos + offset : undefined);
+        // normalization can expand one character into several code points,
+        // and only the first keeps the document position
+        let first = true;
+        for (const unit of units) {
+          push(unit, first ? pos + offset : undefined);
+          first = false;
         }
       }
     }

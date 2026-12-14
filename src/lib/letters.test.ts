@@ -11,13 +11,15 @@ describe("letters", () => {
     expect(letterKeyOf("A b, b a")).toBe("abba");
   });
 
-  test("agrees with the checker on an astral letter", () => {
-    // the checker walks UTF-16 code units, so these surrogate halves are not
-    // letters; the library must not call the text a palindrome on its own
-    expect(checkPalindrome("𐐀𐐀").isPalindrome).toBe(true);
-    expect(letterCountOf("𐐀𐐀")).toBe(0);
-    expect(letterKeyOf("𐐀𐐀")).toBe("");
-    expect(readsBothWays("𐐀𐐀")).toBe(false);
+  test("counts an astral letter once, like the checker", () => {
+    const result = checkPalindrome("𐐀𐐀");
+
+    expect(result.isPalindrome).toBe(true);
+    expect(result.center).toEqual([0, 2]);
+    expect(result.mirror).toEqual([2, undefined, 0, undefined]);
+    expect(letterCountOf("𐐀𐐀")).toBe(2);
+    expect(letterKeyOf("𐐀𐐀")).toBe("𐐨𐐨");
+    expect(readsBothWays("𐐀𐐀")).toBe(true);
   });
 
   test("does not mistake a syllable-level palindrome for a letter palindrome", () => {

@@ -51,6 +51,23 @@ describe("normalizeText", () => {
   });
 });
 
+describe("astral letters", () => {
+  test("pairs an astral letter as one letter, not two surrogate units", () => {
+    const result = checkPalindrome("𐐀𐐀");
+
+    expect(result.isPalindrome).toBe(true);
+    expect(result.center).toEqual([0, 2]);
+    expect(result.mirror).toEqual([2, undefined, 0, undefined]);
+  });
+
+  test("an astral letter can be the lone center", () => {
+    const result = checkPalindrome("𐐀a𐐀");
+
+    expect(result.isPalindrome).toBe(true);
+    expect(result.center).toEqual([2, 2]);
+  });
+});
+
 describe("center", () => {
   test("Find separate center", () => {
     const { center } = checkPalindrome("A b, b a");

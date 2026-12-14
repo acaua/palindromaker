@@ -43,6 +43,18 @@ describe("buildLetterSpace", () => {
     expect(space.letters.map((letter) => letter.mirror)).toEqual([3, undefined, undefined, 0]);
   });
 
+  test("keeps astral text indexes and letter ordinals", () => {
+    const space = buildLetterSpace("𐐀𐐀", positions({ 0: 1, 2: 3 }));
+
+    expect(space.letters.map((letter) => letter.text)).toEqual([0, 2]);
+    expect(space.letters.map((letter) => letter.at)).toEqual([1, 3]);
+    expect(space.letters.map((letter) => letter.mirror)).toEqual([1, 0]);
+    expect(space.center).toEqual([0, 1]);
+    expect(space.ordinalAt[0]).toBe(0);
+    expect(space.ordinalAt[2]).toBe(1);
+    expect(space.ordinalAt[1]).toBeUndefined();
+  });
+
   test("an empty reading has nothing to pair", () => {
     const space = buildLetterSpace("", () => undefined);
 
