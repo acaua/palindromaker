@@ -141,6 +141,18 @@ test("clicking the backdrop closes the image dialog", async ({ page }) => {
   await expect(shareButton(page)).toBeFocused();
 });
 
+test("an astral-letter palindrome round-trips through reader and editor", async ({ page }) => {
+  const text = "𐐀𐐀";
+
+  await page.goto(shareUrl(text));
+  await expect(reader(page)).toContainText(text);
+  await expect(greenStatus(page)).toContainText("Palindrome");
+
+  await page.getByRole("link", { name: "Edit this" }).click();
+  await expect(editor(page)).toContainText(text);
+  await expect(greenStatus(page)).toContainText("Palindrome");
+});
+
 test("the shared link opens the protective reader", async ({ page }) => {
   await page.goto(shareUrl(SAMPLE_CONTENT));
 
