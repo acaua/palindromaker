@@ -58,6 +58,24 @@ describe("useBlueskySearch", () => {
     expect(result.current.partial).toMatchObject({ failed: 1, rateLimited: true });
   });
 
+  test("reports moderation-withheld results instead of just an empty list", async () => {
+    const hidden = makePost({
+      uri: `at://${BSKY_DID}/app.bsky.feed.post/hidden`,
+      tags: ["palindromo"],
+      labels: ["porn"],
+    });
+    mockedSearch.mockResolvedValue({ ok: true, value: [hidden] });
+
+    const { result } = renderHook(() => useBlueskySearch("pt", "top"), {
+      wrapper: queryWrapper(client),
+    });
+
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.items).toEqual([]);
+    expect(result.current.restricted).toBe(1);
+    expect(result.current.allRestricted).toBe(true);
+  });
+
   test("a throttle and a malformed query get their own failure", async () => {
     mockedSearch.mockResolvedValue({ ok: false, reason: "rateLimited" });
     const limited = renderHook(() => useBlueskySearch("en", "latest"), {

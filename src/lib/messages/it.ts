@@ -140,6 +140,10 @@ export const it: Table = {
   "explore.showAll": "Mostra tutti i post",
   "explore.loading": "Caricamento dei post…",
   "explore.empty": "Nessun post trovato al momento. Prova un’altra lingua o torna più tardi.",
+  "explore.hiddenOne": "{count} pubblicazione nascosta dalla moderazione",
+  "explore.hiddenMany": "{count} pubblicazioni nascoste dalla moderazione",
+  "explore.allHidden":
+    "Tutti i risultati che siamo riusciti a caricare sono stati nascosti dalla moderazione.",
   "explore.rateLimited": "Bluesky sta limitando le richieste. Riprova tra un momento.",
   "explore.partialError":
     "Non è stato possibile caricare alcuni hashtag, quindi questo elenco potrebbe essere incompleto.",

@@ -16,6 +16,8 @@ const state = (overrides: Partial<BlueskySearchState> = {}): BlueskySearchState 
   status: "ready",
   items: [],
   partial: null,
+  restricted: 0,
+  allRestricted: false,
   failure: null,
   retry: () => {},
   ...overrides,

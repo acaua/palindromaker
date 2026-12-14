@@ -142,6 +142,10 @@ export const fr: Table = {
   "explore.loading": "Chargement des publications…",
   "explore.empty":
     "Aucune publication trouvée pour l’instant. Essayez une autre langue ou revenez plus tard.",
+  "explore.hiddenOne": "{count} publication masquée par la modération",
+  "explore.hiddenMany": "{count} publications masquées par la modération",
+  "explore.allHidden":
+    "Tous les résultats que nous avons pu charger ont été masqués par la modération.",
   "explore.rateLimited": "Bluesky limite les requêtes. Réessayez dans un instant.",
   "explore.partialError":
     "Certains hashtags n’ont pas pu être chargés, cette liste peut donc être incomplète.",

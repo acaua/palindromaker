@@ -141,6 +141,10 @@ export const de: Table = {
   "explore.loading": "Beiträge werden geladen…",
   "explore.empty":
     "Gerade keine Beiträge gefunden. Versuch eine andere Sprache oder schau später wieder vorbei.",
+  "explore.hiddenOne": "{count} Beitrag durch Moderation ausgeblendet",
+  "explore.hiddenMany": "{count} Beiträge durch Moderation ausgeblendet",
+  "explore.allHidden":
+    "Alle Ergebnisse, die wir laden konnten, wurden durch die Moderation ausgeblendet.",
   "explore.rateLimited": "Bluesky begrenzt gerade die Anfragen. Versuch es gleich noch einmal.",
   "explore.partialError":
     "Einige Hashtags konnten nicht geladen werden, daher kann diese Liste unvollständig sein.",

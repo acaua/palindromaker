@@ -18,12 +18,19 @@ export interface BlueskySearchState {
   // set when some tag spellings failed while others answered: the list is
   // usable but incomplete, and a throttle holds the retry
   partial: SearchPartial | null;
+  // how many results moderation withheld, and whether that emptied the
+  // considered set; Explore explains both instead of looking like an empty
+  // search
+  restricted: number;
+  allRestricted: boolean;
   retry: () => void;
 }
 
 interface SearchData {
   items: SurfacePost[];
   partial: SearchPartial | null;
+  restricted: number;
+  allRestricted: boolean;
 }
 
 export const useBlueskySearch = (lang: UiLanguage, sort: SearchSort): BlueskySearchState => {
@@ -36,9 +43,12 @@ export const useBlueskySearch = (lang: UiLanguage, sort: SearchSort): BlueskySea
       if (!result.ok) throw new BlueskyRequestError(result.reason, result.retryAt);
       const posts = result.value;
       for (const post of posts) queryClient.setQueryData(blueskyKeys.post(post.uri), post);
+      const listing = surfaceListing(posts, "hashtagExplore", { tags });
       return {
-        items: surfaceListing(posts, "hashtagExplore", { tags }).items,
+        items: listing.items,
         partial: result.partial ?? null,
+        restricted: listing.restricted,
+        allRestricted: listing.allRestricted,
       };
     },
     // a partial answer must not sit in the cache for the full remote window:
@@ -66,6 +76,8 @@ export const useBlueskySearch = (lang: UiLanguage, sort: SearchSort): BlueskySea
     ...read,
     items: read.status === "ready" ? (query.data?.items ?? []) : [],
     partial: read.status === "ready" ? (query.data?.partial ?? null) : null,
+    restricted: read.status === "ready" ? (query.data?.restricted ?? 0) : 0,
+    allRestricted: read.status === "ready" ? (query.data?.allRestricted ?? false) : false,
     retry,
   };
 };

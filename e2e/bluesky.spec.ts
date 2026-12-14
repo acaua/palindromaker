@@ -154,6 +154,84 @@ test("Explore reports an empty page", async ({ page }) => {
   await expect(page.getByText("No posts found right now.")).toBeVisible();
 });
 
+test("Explore says when moderation hid every result", async ({ page }) => {
+  await stubEmbed(page);
+  const hidden = {
+    ...post,
+    uri: `${URI}-hidden`,
+    cid: "cid-hidden",
+    author: { ...post.author, labels: [{ val: "!hide" }] },
+  };
+  await page.route("**/xrpc/app.bsky.feed.searchPosts*", (route) =>
+    route.fulfill({ json: { posts: [hidden] } }),
+  );
+  await page.goto("/explore");
+
+  await expect(
+    page.getByText("All of the results we could load were hidden by moderation."),
+  ).toBeVisible();
+  await expect(page.getByRole("listitem")).toHaveCount(0);
+  await expect(page.getByText("No posts found right now.")).toHaveCount(0);
+
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});
+
+test("Explore counts moderation-hidden results beside the visible list", async ({ page }) => {
+  await stubEmbed(page);
+  const hidden = {
+    ...post,
+    uri: `${URI}-hidden`,
+    cid: "cid-hidden",
+    author: { ...post.author, labels: [{ val: "!hide" }] },
+  };
+  await page.route("**/xrpc/app.bsky.feed.searchPosts*", (route) =>
+    route.fulfill({ json: { posts: [post, hidden] } }),
+  );
+  await page.goto("/explore");
+
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByText("1 post hidden by moderation")).toBeVisible();
+});
+
+test("Explore keeps a partial pt-BR search visible", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("palindromaker:prefs:v1", JSON.stringify({ uiLang: "pt" }));
+  });
+  const text = "A grama é amarga #palindromo";
+  const tagStart = text.indexOf("#palindromo");
+  const ptPost = {
+    ...post,
+    uri: `${URI}-pt`,
+    cid: "cid-pt",
+    record: {
+      ...post.record,
+      text,
+      facets: [
+        {
+          index: {
+            byteStart: Buffer.byteLength(text.slice(0, tagStart)),
+            byteEnd: Buffer.byteLength(text),
+          },
+          features: [{ $type: "app.bsky.richtext.facet#tag", tag: "palindromo" }],
+        },
+      ],
+    },
+  };
+  await page.route("**/xrpc/app.bsky.feed.searchPosts*", (route) => {
+    const query = new URL(route.request().url()).searchParams.get("q");
+    return query === "#palíndromo"
+      ? route.fulfill({ status: 403, body: "" })
+      : route.fulfill({ json: { posts: [ptPost] } });
+  });
+  await page.goto("/explore");
+
+  await expect(page.getByRole("heading", { name: "Palíndromos no Bluesky" })).toBeVisible();
+  await expect(page.getByText(/Algumas hashtags estão limitadas/)).toBeVisible();
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Tentar novamente em \d+s/ })).toBeDisabled();
+});
+
 test("the post reader lists the thread's longest palindromes", async ({ page }) => {
   const long = replyPost("reply-long", "A man, a plan, a canal: Panama");
   const short = replyPost("reply-short", "Level", { likeCount: 4 });

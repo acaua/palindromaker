@@ -98,6 +98,14 @@ const ExploreSearchMode = () => {
         </p>
       )}
 
+      {state.status === "ready" && state.items.length > 0 && state.restricted > 0 && (
+        <p className="mt-1 text-xs text-gray-500">
+          {interpolate(t(state.restricted === 1 ? "explore.hiddenOne" : "explore.hiddenMany"), {
+            count: formatCount(lang, state.restricted),
+          })}
+        </p>
+      )}
+
       {state.status === "ready" && state.partial && (
         <div className="mt-3">
           <PartialResults partial={state.partial} onRetry={state.retry} />
@@ -111,7 +119,7 @@ const ExploreSearchMode = () => {
 
         {state.status === "ready" && state.items.length === 0 && (
           <p role="status" className="text-sm text-gray-500">
-            {t("explore.empty")}
+            {t(state.allRestricted ? "explore.allHidden" : "explore.empty")}
           </p>
         )}
 

@@ -140,6 +140,10 @@ export const es: Table = {
   "explore.loading": "Cargando publicaciones…",
   "explore.empty":
     "No se encontraron publicaciones ahora mismo. Prueba otro idioma o vuelve más tarde.",
+  "explore.hiddenOne": "{count} publicación oculta por la moderación",
+  "explore.hiddenMany": "{count} publicaciones ocultas por la moderación",
+  "explore.allHidden":
+    "Todos los resultados que pudimos cargar fueron ocultados por la moderación.",
   "explore.rateLimited":
     "Bluesky está limitando las solicitudes. Inténtalo de nuevo en un momento.",
   "explore.partialError":

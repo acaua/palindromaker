@@ -23,6 +23,11 @@ for the full remote window, and the page looked complete.
   `RATE_LIMIT_SECONDS` stale time instead of the five-minute remote window, so
   the missing spelling is tried again after the cooldown. Only a search where
   every spelling failed is the ordinary failure state.
+- **A list that moderation emptied is not an empty search.** The hashtag
+  search carries `surfaceListing`'s `restricted` and `allRestricted` through
+  the hook. A visible list says how many posts were withheld; a list with no
+  visible items says every loaded result was hidden. The partial warning stays
+  the live region; the hidden count is stable text.
 - **The rate-limit map is bounded.** Expired entries are pruned and the map is
   capped at 100 keys, so a long session touching searches, threads and feeds
   cannot grow it without limit.

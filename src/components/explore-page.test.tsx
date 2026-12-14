@@ -51,6 +51,8 @@ describe("ExplorePage", () => {
       status: "ready",
       items: [post],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: null,
       retry: () => {},
     });
@@ -69,6 +71,8 @@ describe("ExplorePage", () => {
       status: "ready",
       items: [post, plain],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: null,
       retry: () => {},
     });
@@ -87,6 +91,8 @@ describe("ExplorePage", () => {
       status: "ready",
       items: [post, plain],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: null,
       retry: () => {},
     });
@@ -106,6 +112,8 @@ describe("ExplorePage", () => {
       status: "ready",
       items: [plain],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: null,
       retry: () => {},
     });
@@ -130,6 +138,8 @@ describe("ExplorePage", () => {
       status: "ready",
       items: [post, plain],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: null,
       retry: () => {},
     });
@@ -149,6 +159,8 @@ describe("ExplorePage", () => {
       status: "ready",
       items: [],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: null,
       retry: () => {},
     });
@@ -173,6 +185,8 @@ describe("ExplorePage", () => {
       status: "ready",
       items: sort === "top" ? [top] : [latest],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: null,
       retry: () => {},
     }));
@@ -196,12 +210,15 @@ describe("ExplorePage", () => {
       items: [post],
       failure: null,
       partial: { failed: 1, rateLimited: true, retryAt: Date.now() + 30_000 },
+      restricted: 1,
+      allRestricted: false,
       retry,
     });
     renderExplorePage();
 
     expect(await screen.findByText(/Some hashtags are rate-limited/)).not.toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("1 post hidden by moderation")).not.toBeNull();
     const button = screen.getByRole("button", { name: /Try again in \d+s/ });
     expect(button.getAttribute("disabled")).toBe("");
   });
@@ -213,6 +230,8 @@ describe("ExplorePage", () => {
       items: [post],
       failure: null,
       partial: { failed: 1, rateLimited: false },
+      restricted: 0,
+      allRestricted: false,
       retry,
     });
     renderExplorePage();
@@ -224,12 +243,49 @@ describe("ExplorePage", () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
+  test("says when every loaded result was hidden by moderation", async () => {
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [],
+      partial: null,
+      restricted: 2,
+      allRestricted: true,
+      failure: null,
+      retry: () => {},
+    });
+    renderExplorePage();
+
+    expect(
+      await screen.findByText("All of the results we could load were hidden by moderation."),
+    ).not.toBeNull();
+    expect(screen.queryByText(/No posts found right now/)).toBeNull();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+  });
+
+  test("counts results hidden by moderation beside the visible list", async () => {
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [post],
+      partial: null,
+      restricted: 2,
+      allRestricted: false,
+      failure: null,
+      retry: () => {},
+    });
+    renderExplorePage();
+
+    expect(await screen.findAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("2 posts hidden by moderation")).not.toBeNull();
+  });
+
   test("a throttle gets its own message and a held retry", async () => {
     const retry = vi.fn();
     mockedSearch.mockReturnValue({
       status: "failed",
       items: [],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: { reason: "rateLimited", cooldownSeconds: 60, retryAt: 1_000 },
       retry,
     });
@@ -246,6 +302,8 @@ describe("ExplorePage", () => {
       status: "failed",
       items: [],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: { reason: "rateLimited", cooldownSeconds: 60, retryAt: 1_000 },
       retry,
     });
@@ -265,6 +323,8 @@ describe("ExplorePage", () => {
       status: "failed",
       items: [],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: { reason: "error" },
       retry,
     });
@@ -280,6 +340,8 @@ describe("ExplorePage", () => {
       status: "failed",
       items: [],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: { reason: "badRequest" },
       retry: () => {},
     });
@@ -292,6 +354,8 @@ describe("ExplorePage", () => {
       status: "failed",
       items: [],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: { reason: "offline" },
       retry: () => {},
     });
@@ -314,6 +378,8 @@ describe("ExplorePage", () => {
       status: "ready",
       items: [],
       partial: null,
+      restricted: 0,
+      allRestricted: false,
       failure: null,
       retry: () => {},
     });
