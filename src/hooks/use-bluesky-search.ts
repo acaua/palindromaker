@@ -17,7 +17,7 @@ export interface BlueskySearchState {
   failure: ReadFailure | null;
   // set when some tag spellings failed while others answered: the list is
   // usable but incomplete, and a throttle holds the retry
-  partial?: SearchPartial | null;
+  partial: SearchPartial | null;
   retry: () => void;
 }
 

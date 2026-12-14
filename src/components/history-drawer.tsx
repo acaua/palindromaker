@@ -38,6 +38,12 @@ export default function HistoryDrawer({
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  const clearTriggerRef = useRef<HTMLButtonElement>(null);
+  const clearConfirmRef = useRef<HTMLButtonElement>(null);
+  const resetTriggerRef = useRef<HTMLButtonElement>(null);
+  const resetConfirmRef = useRef<HTMLButtonElement>(null);
+  const wasConfirmClearRef = useRef(false);
+  const wasConfirmResetRef = useRef(false);
   const [loaded, setLoaded] = useState<{ key: string; read: VersionsRead } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -61,6 +67,20 @@ export default function HistoryDrawer({
     sectionRef.current?.scrollIntoView?.({ block: "nearest" });
     headingRef.current?.focus();
   }, [open]);
+
+  // Replacing the trigger with a confirm step unmounts the focused control;
+  // move focus to the action, and back to the trigger when the step closes.
+  useEffect(() => {
+    if (confirmClear) clearConfirmRef.current?.focus();
+    else if (wasConfirmClearRef.current) clearTriggerRef.current?.focus();
+    wasConfirmClearRef.current = confirmClear;
+  }, [confirmClear]);
+
+  useEffect(() => {
+    if (confirmResetAll) resetConfirmRef.current?.focus();
+    else if (wasConfirmResetRef.current) resetTriggerRef.current?.focus();
+    wasConfirmResetRef.current = confirmResetAll;
+  }, [confirmResetAll]);
 
   if (!open) return null;
 
@@ -161,6 +181,7 @@ export default function HistoryDrawer({
           </button>
           {read && !read.corrupt && hasUnpinned && (
             <button
+              ref={clearTriggerRef}
               type="button"
               onClick={() => setConfirmClear(true)}
               className={buttonClass({ variant: "link", size: "sm" })}
@@ -175,6 +196,7 @@ export default function HistoryDrawer({
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-2">
           <p className="text-sm text-amber-900">{t("history.clearConfirm")}</p>
           <button
+            ref={clearConfirmRef}
             type="button"
             onClick={clearUnpinned}
             className="rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
@@ -210,6 +232,7 @@ export default function HistoryDrawer({
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <p className="text-sm text-amber-900">{t("history.resetAllConfirm")}</p>
               <button
+                ref={resetConfirmRef}
                 type="button"
                 onClick={resetAll}
                 className="rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
@@ -226,6 +249,7 @@ export default function HistoryDrawer({
             </div>
           ) : (
             <button
+              ref={resetTriggerRef}
               type="button"
               onClick={() => setConfirmResetAll(true)}
               className="mt-2 rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"

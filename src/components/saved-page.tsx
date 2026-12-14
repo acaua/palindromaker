@@ -89,6 +89,9 @@ export default function SavedPage() {
   const undoRef = useRef<HTMLButtonElement>(null);
   const unstarRef = useRef<HTMLButtonElement>(null);
   const importRef = useRef<HTMLButtonElement>(null);
+  const resetTriggerRef = useRef<HTMLButtonElement>(null);
+  const resetConfirmRef = useRef<HTMLButtonElement>(null);
+  const wasConfirmResetRef = useRef(false);
 
   const needle = normalizeText(query.trim());
   const debouncedNeedle = useDebouncedValue(needle, 200);
@@ -350,6 +353,14 @@ export default function SavedPage() {
     if (unstarred) unstarRef.current?.focus();
   }, [unstarred]);
 
+  // The reset trigger is replaced by its confirmation; keep keyboard focus
+  // on the action and return it when the step closes.
+  useEffect(() => {
+    if (confirmReset) resetConfirmRef.current?.focus();
+    else if (wasConfirmResetRef.current) resetTriggerRef.current?.focus();
+    wasConfirmResetRef.current = confirmReset;
+  }, [confirmReset]);
+
   // The reader loads the document by id, so a long document can be read
   // without putting its text in the URL or hitting the share-length cap.
   const read = (meta: DocumentMeta) => {
@@ -425,6 +436,7 @@ export default function SavedPage() {
               {confirmReset ? (
                 <>
                   <button
+                    ref={resetConfirmRef}
                     type="button"
                     onClick={() => {
                       void documents.clear().then(() => {
@@ -442,6 +454,7 @@ export default function SavedPage() {
                 </>
               ) : (
                 <button
+                  ref={resetTriggerRef}
                   type="button"
                   onClick={() => setConfirmReset(true)}
                   className={buttonClass({ variant: "danger" })}

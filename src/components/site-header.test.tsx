@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test } from "vite-plus/test";
 
 import SiteHeader from "@/components/site-header";
 import { messages, setUiLanguage, UI_LANGUAGES } from "@/lib/i18n";
+import { setLiveDocumentId } from "@/lib/live-document";
 import type { UiLanguage } from "@/lib/i18n";
 import { NAV_ENTRIES } from "@/lib/navigation";
 import { renderWithRouter } from "@/test/render-with-router";
@@ -56,8 +57,9 @@ const menuPanel = () => {
 };
 
 afterEach(() => {
-  // the i18n store is module-global; leave "en" for the next test
+  // the i18n and live-document stores are module-global; leave them clean
   setUiLanguage("en");
+  setLiveDocumentId(null);
 });
 
 describe("SiteHeader", () => {
@@ -98,7 +100,8 @@ describe("SiteHeader", () => {
     expect(editor.getAttribute("aria-current")).toBeNull();
   });
 
-  test("marks the editor entry while a document is open", async () => {
+  test("marks the editor entry while a live document is open", async () => {
+    setLiveDocumentId("test");
     await renderHeader("/d/test?challenge=en-contains-moon");
 
     const editor = screen.getByRole("link", { name: "Editor" });
@@ -109,6 +112,15 @@ describe("SiteHeader", () => {
     expect(editor.getAttribute("href")).toBe("/d/test?challenge=en-contains-moon");
     for (const brand of screen.getAllByRole("link", { name: "Palindromaker" })) {
       expect(brand.getAttribute("href")).toBe("/d/test?challenge=en-contains-moon");
+    }
+  });
+
+  test("goes home on a missing document instead of linking to the same dead route", async () => {
+    await renderHeader("/d/missing");
+
+    expect(screen.getByRole("link", { name: "Editor" }).getAttribute("href")).toBe("/");
+    for (const brand of screen.getAllByRole("link", { name: "Palindromaker" })) {
+      expect(brand.getAttribute("href")).toBe("/");
     }
   });
 

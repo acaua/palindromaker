@@ -50,6 +50,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockReturnValue({
       status: "ready",
       items: [post],
+      partial: null,
       failure: null,
       retry: () => {},
     });
@@ -67,6 +68,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockReturnValue({
       status: "ready",
       items: [post, plain],
+      partial: null,
       failure: null,
       retry: () => {},
     });
@@ -84,6 +86,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockReturnValue({
       status: "ready",
       items: [post, plain],
+      partial: null,
       failure: null,
       retry: () => {},
     });
@@ -102,6 +105,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockReturnValue({
       status: "ready",
       items: [plain],
+      partial: null,
       failure: null,
       retry: () => {},
     });
@@ -125,6 +129,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockReturnValue({
       status: "ready",
       items: [post, plain],
+      partial: null,
       failure: null,
       retry: () => {},
     });
@@ -140,7 +145,13 @@ describe("ExplorePage", () => {
   });
 
   test("switching sort re-queries", async () => {
-    mockedSearch.mockReturnValue({ status: "ready", items: [], failure: null, retry: () => {} });
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [],
+      partial: null,
+      failure: null,
+      retry: () => {},
+    });
     renderExplorePage();
     await screen.findByText(/No posts found right now/);
 
@@ -161,6 +172,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockImplementation((_lang, sort) => ({
       status: "ready",
       items: sort === "top" ? [top] : [latest],
+      partial: null,
       failure: null,
       retry: () => {},
     }));
@@ -217,6 +229,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockReturnValue({
       status: "failed",
       items: [],
+      partial: null,
       failure: { reason: "rateLimited", cooldownSeconds: 60, retryAt: 1_000 },
       retry,
     });
@@ -232,6 +245,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockReturnValue({
       status: "failed",
       items: [],
+      partial: null,
       failure: { reason: "rateLimited", cooldownSeconds: 60, retryAt: 1_000 },
       retry,
     });
@@ -250,6 +264,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockReturnValue({
       status: "failed",
       items: [],
+      partial: null,
       failure: { reason: "error" },
       retry,
     });
@@ -264,6 +279,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockReturnValue({
       status: "failed",
       items: [],
+      partial: null,
       failure: { reason: "badRequest" },
       retry: () => {},
     });
@@ -275,6 +291,7 @@ describe("ExplorePage", () => {
     mockedSearch.mockReturnValue({
       status: "failed",
       items: [],
+      partial: null,
       failure: { reason: "offline" },
       retry: () => {},
     });
@@ -293,7 +310,13 @@ describe("ExplorePage", () => {
   });
 
   test("same-route account navigation resets the view", async () => {
-    mockedSearch.mockReturnValue({ status: "ready", items: [], failure: null, retry: () => {} });
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [],
+      partial: null,
+      failure: null,
+      retry: () => {},
+    });
     mockedFeed.mockReturnValue(feedState());
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     renderExplorePage();

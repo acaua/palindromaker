@@ -15,6 +15,7 @@ const mockedUseDailyPalindrome = vi.mocked(useDailyPalindrome);
 const state = (overrides: Partial<BlueskySearchState> = {}): BlueskySearchState => ({
   status: "ready",
   items: [],
+  partial: null,
   failure: null,
   retry: () => {},
   ...overrides,

@@ -119,6 +119,7 @@ describe("HistoryDrawer", () => {
 
     expect(await screen.findByText("Kept")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Clear unpinned history" }));
+    expect(screen.getByRole("button", { name: "Clear them" })).toBe(document.activeElement);
     fireEvent.click(screen.getByRole("button", { name: "Clear them" }));
 
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(1));
@@ -145,7 +146,16 @@ describe("HistoryDrawer", () => {
     // the destructive reset is a two-step confirm, like Clear
     expect(screen.getByText("Delete every version, including kept ones?")).not.toBeNull();
     expect(storage.getItem(versionsKey("doc"))).toBe("{broken");
+    expect(screen.getByRole("button", { name: "Delete all versions" })).toBe(
+      document.activeElement,
+    );
 
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Reset history (all)" })).toBe(
+      document.activeElement,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset history (all)" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete all versions" }));
 
     expect(await screen.findByText("No versions yet.")).not.toBeNull();

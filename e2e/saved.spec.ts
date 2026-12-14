@@ -162,6 +162,15 @@ test("a deleted document's URL opens the restore card, not the editor", async ({
   await expect(page.getByRole("heading", { name: "This document was deleted" })).toBeVisible();
   await expect(editor(page)).toHaveCount(0);
 
+  // deleted is not a live document: the brand must go home, not stay here
+  const brand = page.getByRole("link", { name: "Palindromaker" }).first();
+  await expect(brand).toHaveAttribute("href", "/");
+  await brand.click();
+  await expect(editor(page)).toBeVisible();
+  await expect(page).not.toHaveURL(new RegExp(`${docPath}$`));
+
+  await page.goto(docPath);
+  await expect(page.getByRole("heading", { name: "This document was deleted" })).toBeVisible();
   await page.getByRole("button", { name: "Restore" }).click();
   await expect(editor(page)).toContainText("noon");
 });

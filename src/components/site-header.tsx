@@ -4,6 +4,8 @@ import { Bars3Icon, XMarkIcon } from "@heroicons/react/24/outline";
 import LanguageSwitcher from "@/components/language-switcher";
 import { useDisclosure } from "@/hooks/use-disclosure";
 import { useI18n } from "@/hooks/use-i18n";
+import { useLiveDocumentId } from "@/hooks/use-live-document-id";
+import { documentIdFromPathname } from "@/lib/document-route";
 import { NAV_ENTRIES } from "@/lib/navigation";
 import type { NavEntry } from "@/lib/navigation";
 
@@ -152,9 +154,11 @@ export default function SiteHeader() {
   const pathname = useRouterState({
     select: ({ location }) => location.pathname,
   });
-  const docId = pathname.startsWith("/d/")
-    ? decodeURIComponent(pathname.slice(3).split("/")[0] ?? "")
-    : "";
+  const pathDocId = documentIdFromPathname(pathname);
+  const liveDocId = useLiveDocumentId();
+  // A missing or deleted document is not live, so its brand/Editor links go
+  // home instead of trapping the reader on the same dead route.
+  const docId = liveDocId !== null && pathDocId === liveDocId ? pathDocId : "";
 
   return (
     <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/90 shadow-sm backdrop-blur">

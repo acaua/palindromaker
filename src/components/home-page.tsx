@@ -19,6 +19,12 @@ export default function HomePage() {
   const environment = useAppEnvironment();
   const navigate = useNavigate();
   const { lang, t } = useI18n();
+  // the launcher resolves asynchronously; read the latest language when it
+  // actually creates the sample, not the one the effect closed over
+  const langRef = useRef(lang);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
   const [failed, setFailed] = useState(false);
   // StrictMode's double effect must not create two documents
   const startedRef = useRef(false);
@@ -80,14 +86,14 @@ export default function HomePage() {
         }
       }
 
-      const id = await createLocalDocument(environment, sampleContent(lang));
+      const id = await createLocalDocument(environment, sampleContent(langRef.current));
       if (!id) {
         setFailed(true);
         return;
       }
       void navigate({ to: "/d/$id", params: { id }, replace: true, search: {} });
     })();
-  }, [environment, lang, navigate]);
+  }, [environment, navigate]);
 
   return (
     <main className="flex flex-1 items-center justify-center bg-paper p-6">

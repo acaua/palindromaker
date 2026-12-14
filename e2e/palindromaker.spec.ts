@@ -362,6 +362,18 @@ test("the header links keep the editor and its undo history", async ({ page }) =
   await expect(editor(page)).toContainText("level");
 });
 
+test("the brand goes home from a missing document", async ({ page }) => {
+  await page.goto("/d/this-document-does-not-exist");
+  await expect(page.getByRole("heading", { name: "Document not found" })).toBeVisible();
+
+  const brand = page.getByRole("link", { name: "Palindromaker" }).first();
+  await expect(brand).toHaveAttribute("href", "/");
+  await brand.click();
+
+  await expect(editor(page)).toBeVisible();
+  await expect(page).not.toHaveURL(/this-document-does-not-exist/);
+});
+
 test("the footer stays tappable on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/");

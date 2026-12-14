@@ -361,6 +361,13 @@ describe("the library", () => {
     expect(downloadBlob).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset the library" }));
+    expect(screen.getByRole("button", { name: "Delete every document?" })).toBe(
+      document.activeElement,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Reset the library" })).toBe(document.activeElement);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset the library" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete every document?" }));
 
     expect(await screen.findByText(/No documents yet/)).not.toBeNull();

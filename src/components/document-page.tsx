@@ -17,6 +17,7 @@ import { openDocumentSession } from "@/lib/editor-session";
 import type { DocumentSession } from "@/lib/editor-session";
 import { schema } from "@/lib/editor-schema";
 import { recoverJournals } from "@/lib/journal";
+import { setLiveDocumentId } from "@/lib/live-document";
 import { dateForKey, dayKey } from "@/lib/local-day";
 import { sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
@@ -67,7 +68,15 @@ const DocumentLoading = () => {
 // The document body is loaded from IndexedDB, so the page resolves the
 // session first; the title/finder state mounts only once there is a session.
 function DocumentView({ id }: { id: string }) {
-  const { storage, prefs, backend, uiLanguage, documents } = useAppEnvironment();
+  const { storage, prefs, backend, documents } = useAppEnvironment();
+  const { lang } = useI18n();
+  // The fallback sample is only built when storage is blocked; read the
+  // current UI language at that moment without reloading the session when
+  // the reader switches language later.
+  const langRef = useRef(lang);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
   const [session, setSession] = useState<DocumentSession | null | undefined>(undefined);
   const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
   const [trashed, setTrashed] = useState(() => trash.has(id) && documents.meta(id) === null);
@@ -78,7 +87,10 @@ function DocumentView({ id }: { id: string }) {
   }, [trash]);
 
   useEffect(() => {
-    if (trashed) return;
+    if (trashed) {
+      setLiveDocumentId(null);
+      return;
+    }
     let cancelled = false;
     void (async () => {
       try {
@@ -90,32 +102,40 @@ function DocumentView({ id }: { id: string }) {
         if (cancelled) return;
         if (resolved) {
           setSession(resolved);
+          setLiveDocumentId(id);
           return;
         }
         if (storage === null) {
           // storage is blocked: the editor still works, in memory, from the sample
           const preferences = prefs.read();
+          const sample = sampleContent(langRef.current);
           setSession({
             docId: id,
-            content: textToDoc(sampleContent(uiLanguage)),
-            text: sampleContent(uiLanguage),
+            content: textToDoc(sample),
+            text: sample,
             revision: "",
             mirrorEnabled: preferences.mirrorEnabled,
             finderOpen: preferences.finderOpen,
             starred: false,
             indexed: false,
           });
+          setLiveDocumentId(id);
           return;
         }
+        setLiveDocumentId(null);
         setSession(null);
       } catch {
-        if (!cancelled) setSession(null);
+        if (!cancelled) {
+          setLiveDocumentId(null);
+          setSession(null);
+        }
       }
     })();
     return () => {
       cancelled = true;
+      setLiveDocumentId(null);
     };
-  }, [id, storage, backend, prefs, uiLanguage, documents, trashed]);
+  }, [id, storage, backend, prefs, documents, trashed]);
 
   if (trashed) {
     return (
