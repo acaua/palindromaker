@@ -24,10 +24,11 @@ weekly owner yet, so "today's challenge" cannot be assumed to update itself.
   undated CSV row is allowed only for source `x-resgate` (written as an
   explicit `status: "closed"`). There is no runtime network call, dictionary,
   or React in this layer.
-- **No theme or participant text is stored or displayed.** Theme permission is
-  being requested separately; until it is granted the pack remains pointers
-  to the curator's posts. Validation rejects an unknown field such as `theme`
-  so text cannot leak into the archive by accident.
+- **The pack stores no theme or participant text.** Validation rejects an
+  unknown field such as `theme` so text cannot leak into the archive by
+  accident. Displaying the curator's post through the official Bluesky embed
+  on a challenge's detail view is approved; the embed is click-to-load only
+  and no post text is copied into the pack or rendered by the list cards.
 - **No auto-detection from Bluesky.** Reposts are dropped by the author-feed
   reader and hashtag search is partial, so the seed contains only the verified
   links supplied by the maintainer: #293 and six X-era resgates whose source is
@@ -46,9 +47,24 @@ weekly owner yet, so "today's challenge" cannot be assumed to update itself.
   and the day after `nextExpected`, so a later clock hook can schedule a
   refresh without putting `Date.now` in pure code. The daily challenge's
   local-day logic is deliberately untouched.
-- **Closed challenges are practice only.** Later UI omits the numbered tag once
-  a challenge is closed; this layer exposes `status` but does not change the
+- **Closed challenges are practice only.** The `/community` page omits the
+  numbered tag once a challenge is closed (through the pure `displayTags`
+  helper) and says closed entries are practice-only. It does not change the
   daily challenge, streak, or progress code.
+- **The archive page is time-aware, with an opt-in detail embed.** `/community`
+  lists the pack newest first with computed status badges, announcement/results
+  links, metadata and tags; `?community=<n>` opens one challenge with a back
+  link, and malformed or unknown numbers show a friendly not-found state. A
+  dedicated clock hook schedules the earliest pack boundary and refreshes on
+  focus/visibility (not the daily local-day hook). Once `nextExpected` has
+  passed it shows a hand-maintained stale notice and links to Liga Ágil on
+  Bluesky. The list makes no network requests and never embeds posts. Only the
+  detail view offers “Show Bluesky post”, which on explicit click resolves the
+  handle, fetches the post through the existing Bluesky Query pipeline and
+  renders the official iframe through `BlueskyEmbed`; restricted or unavailable
+  posts show a notice instead of the iframe, the external announcement link is
+  always kept, and click-to-load means Save-Data never triggers an automatic
+  load.
 - **No backend, accounts, admin, voting, or semantic theme judging.** There is
   no weekly owner, no write path, and no judging surface in this slice. The
   existing daily challenge union and page are unchanged.
@@ -61,8 +77,10 @@ weekly owner yet, so "today's challenge" cannot be assumed to update itself.
 - Adding a week means editing the CSV, updating `lastUpdated` (and
   `nextExpected`), and running `node scripts/community-pack.mjs`; the tests pin
   the generated module, URL validity, unique numbers, and status boundaries.
-- Later `/community` and `?community=<n>` UI can build entirely on this data
-  and `communityStatus`/`nextCommunityBoundary`, without touching storage,
-  network, or the daily challenge.
-- If theme permission is granted, adding themes is a new decision and schema
-  change, not an assumption of this pack.
+- `/community` and `?community=<n>` build entirely on this data and the pure
+  status/boundary/presentation helpers, without touching storage or the daily
+  challenge. The list stays offline until interaction; the detail view's click-
+  to-load embed reuses the existing Bluesky handle/post query and official
+  embed host, with the announcement link as fallback.
+- Copying theme text or participant palindromes into the pack itself remains a
+  new decision and schema change, separate from the approved embedded display.

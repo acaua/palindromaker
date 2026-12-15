@@ -2,7 +2,12 @@ import { describe, expect, test } from "vite-plus/test";
 
 import { COMMUNITY_PACK } from "@/lib/community/challenges";
 import { communityChallengeByNumber } from "@/lib/community/pack";
-import { communityStatus, nextCommunityBoundary } from "@/lib/community/status";
+import {
+  communityStatus,
+  isCommunityPackStale,
+  nextCommunityBoundary,
+  nextCommunityPackBoundary,
+} from "@/lib/community/status";
 import type { CommunityChallenge } from "@/lib/community/types";
 
 const byNumber = (number: number): CommunityChallenge => {
@@ -132,5 +137,43 @@ describe("nextCommunityBoundary", () => {
       nextCommunityBoundary(challenge293, undefined, at("2026-12-14T00:01:00-03:00")),
     ).toBeNull();
     expect(nextCommunityBoundary(resgate36, undefined, at("2026-12-14T00:01:00-03:00"))).toBeNull();
+  });
+});
+
+describe("pack staleness and boundaries", () => {
+  test("turns stale after the nextExpected day has fully passed in São Paulo", () => {
+    expect(isCommunityPackStale(COMMUNITY_PACK, at("2026-12-20T23:59:59-03:00"))).toBe(false);
+    expect(isCommunityPackStale(COMMUNITY_PACK, at("2026-12-21T00:00:00-03:00"))).toBe(true);
+    expect(
+      isCommunityPackStale(
+        { ...COMMUNITY_PACK, nextExpected: undefined },
+        at("2027-01-01T00:00:00-03:00"),
+      ),
+    ).toBe(false);
+  });
+
+  test("picks the earliest boundary across every challenge and staleness", () => {
+    expect(
+      nextCommunityPackBoundary(COMMUNITY_PACK, at("2026-12-12T12:00:00-03:00"))?.toISOString(),
+    ).toBe("2026-12-13T03:00:00.000Z");
+    expect(
+      nextCommunityPackBoundary(COMMUNITY_PACK, at("2026-12-13T12:00:00-03:00"))?.toISOString(),
+    ).toBe("2026-12-14T02:59:00.000Z");
+    expect(
+      nextCommunityPackBoundary(COMMUNITY_PACK, at("2026-12-14T00:01:00-03:00"))?.toISOString(),
+    ).toBe("2026-12-21T03:00:00.000Z");
+  });
+
+  test("a pack without challenges still schedules its staleness boundary", () => {
+    const empty = { ...COMMUNITY_PACK, challenges: [] };
+    expect(nextCommunityPackBoundary(empty, at("2026-12-14T00:01:00-03:00"))?.toISOString()).toBe(
+      "2026-12-21T03:00:00.000Z",
+    );
+    expect(
+      nextCommunityPackBoundary(
+        { ...empty, nextExpected: undefined },
+        at("2026-12-14T00:01:00-03:00"),
+      ),
+    ).toBeNull();
   });
 });
