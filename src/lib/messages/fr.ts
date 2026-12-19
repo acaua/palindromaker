@@ -366,6 +366,11 @@ export const fr: Table = {
     "Impossible de restaurer : il faut d’abord conserver une copie du texte actuel.",
   "history.saveFailed": "Cette version n’a pas pu être conservée.",
   "history.kept": "Conservée",
+  "history.keep": "Conserver",
+  "history.unkeep": "Ne plus conserver",
+  "history.pinFailed": "Cette version n’a pas pu être conservée.",
+  "history.pinBudget":
+    "Cette version n’a pas pu être conservée : la limite des versions conservées est atteinte.",
   "history.restore": "Restaurer",
   "history.save": "Conserver une version",
   "history.close": "Fermer",

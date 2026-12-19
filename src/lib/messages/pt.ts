@@ -358,6 +358,11 @@ export const pt: Table = {
     "Não foi possível restaurar: uma cópia do texto atual precisa ser guardada antes.",
   "history.saveFailed": "Não foi possível guardar esta versão.",
   "history.kept": "Mantida",
+  "history.keep": "Guardar",
+  "history.unkeep": "Não guardar",
+  "history.pinFailed": "Não foi possível guardar esta versão.",
+  "history.pinBudget":
+    "Não foi possível guardar esta versão: o limite de versões guardadas foi atingido.",
   "history.restore": "Restaurar",
   "history.save": "Guardar versão",
   "history.close": "Fechar",

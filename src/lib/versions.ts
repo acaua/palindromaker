@@ -292,8 +292,18 @@ export const appendOutcome = (result: VersionAppend): AppendOutcome => {
   return "skipped";
 };
 
+export interface VersionPin {
+  ok: boolean;
+  count: number;
+  bytes: number;
+  // whether the requested version is pinned after the budget is applied; a
+  // pin that released itself at the cap reports false
+  pinned: boolean;
+}
+
 export interface VersionsStore {
   read: (id: string) => Promise<VersionsRead>;
+  pin: (id: string, versionId: string, pinned: boolean) => Promise<VersionPin>;
   append: (
     id: string,
     entry: { text: string; at?: string; kind: VersionKind; pinned?: boolean },
@@ -325,6 +335,30 @@ export const versionsFor = (backend: ContentBackend): VersionsStore => {
 
   return {
     read: (id) => readVersions(backend, id),
+    pin(id, versionId, pinned) {
+      return serialized(id, async () => {
+        const { state, corrupt } = await readVersions(backend, id);
+        const fail = (): VersionPin => ({
+          ok: false,
+          count: state.entries.length,
+          bytes: versionsBytes(state),
+          pinned: false,
+        });
+        if (corrupt) return fail();
+        const index = state.entries.findIndex((entry) => entry.id === versionId);
+        if (index === -1) return fail();
+        const entries = [...state.entries];
+        entries[index] = { ...entries[index], pinned };
+        const next = prune(entries);
+        if (!(await writeVersions(backend, id, { version: 1, entries: next }))) return fail();
+        return {
+          ok: true,
+          count: next.length,
+          bytes: versionsBytes({ version: 1, entries: next }),
+          pinned: next.find((entry) => entry.id === versionId)?.pinned === true,
+        };
+      });
+    },
     append(id, { text, at = new Date().toISOString(), kind, pinned = false }) {
       return serialized(id, async () => {
         const { state, corrupt } = await readVersions(backend, id);

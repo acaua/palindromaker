@@ -368,6 +368,11 @@ export const de: Table = {
     "Wiederherstellen nicht möglich: Zuerst muss eine Kopie des aktuellen Textes aufbewahrt werden.",
   "history.saveFailed": "Diese Version konnte nicht aufbewahrt werden.",
   "history.kept": "Aufbewahrt",
+  "history.keep": "Aufbewahren",
+  "history.unkeep": "Nicht aufbewahren",
+  "history.pinFailed": "Diese Version konnte nicht aufbewahrt werden.",
+  "history.pinBudget":
+    "Diese Version konnte nicht aufbewahrt werden: Das Limit für aufbewahrte Versionen ist erreicht.",
   "history.restore": "Wiederherstellen",
   "history.save": "Version aufbewahren",
   "history.close": "Schließen",

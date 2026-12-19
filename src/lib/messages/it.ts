@@ -363,6 +363,11 @@ export const it: Table = {
     "Ripristino non possibile: prima bisogna conservare una copia del testo attuale.",
   "history.saveFailed": "Non è stato possibile conservare questa versione.",
   "history.kept": "Conservata",
+  "history.keep": "Conserva",
+  "history.unkeep": "Non conservare",
+  "history.pinFailed": "Non è stato possibile conservare questa versione.",
+  "history.pinBudget":
+    "Non è stato possibile conservare questa versione: è stato raggiunto il limite di versioni conservate.",
   "history.restore": "Ripristina",
   "history.save": "Conserva versione",
   "history.close": "Chiudi",
