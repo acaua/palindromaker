@@ -12,7 +12,7 @@ import { BSKY_API, BSKY_EMBED } from "@/lib/bluesky-post";
 // origins are read off the app's own constants so the two cannot drift.
 const headers = readFileSync(new URL("../../public/_headers", import.meta.url), "utf8");
 
-type HeadersDirective = "connect-src" | "frame-src";
+type HeadersDirective = "connect-src" | "frame-src" | "script-src";
 
 const deployedCsp = (): string => {
   const line = headers
@@ -35,6 +35,19 @@ describe("deployed CSP", () => {
 
   test("connect-src allowlists the EU Sentry ingest host", () => {
     expect(headersDirective("connect-src")).toContain("https://*.ingest.de.sentry.io");
+  });
+
+  test("script-src allowlists GoatCounter and the Cloudflare Web Analytics beacon", () => {
+    const scriptSrc = headersDirective("script-src");
+    expect(scriptSrc).toContain("https://gc.zgo.at");
+    // Cloudflare's automatic beacon uses a versioned path under
+    // /beacon.min.js; the origin covers all of them.
+    expect(scriptSrc).toContain("https://static.cloudflareinsights.com");
+  });
+
+  test("connect-src keeps 'self' for the automatic Cloudflare Web Analytics beacon", () => {
+    // Automatic injection posts to the site's own /cdn-cgi/rum endpoint.
+    expect(headersDirective("connect-src")).toContain("'self'");
   });
 
   test("sends HSTS for the public origin", () => {
