@@ -1,6 +1,6 @@
 # 11 Persist storage and nudge backups
 
-Status: ready-for-agent
+Status: ready-for-human
 
 Ask the browser to persist the origin, and nudge a backup from the library when the only durable copy is getting stale.
 
@@ -13,3 +13,4 @@ Ask the browser to persist the origin, and nudge a backup from the library when 
 ## Comments
 
 Scope narrowed: the persist half already ships; this issue is now only the library backup nudge.
+Implemented the backup nudge: `backupNudge` in `src/lib/backup.ts` (30 days or 10 changed documents), shown as a suggestion in the backup card. ADR-0010 and the library hint updated.
