@@ -241,6 +241,7 @@ export const de: Table = {
   "meta.editor": "Schreiben",
   "home.opening": "Dein Dokument wird geöffnet…",
   "home.failed": "Dokument konnte in diesem Browser nicht geöffnet oder erstellt werden.",
+  "home.retry": "Erneut versuchen",
   "editor.titleAria": "Dokumenttitel",
   "editor.titlePlaceholder": "Titel hinzufügen",
   "editor.untitled": "Unbenanntes Palindrom",

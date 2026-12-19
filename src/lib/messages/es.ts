@@ -239,6 +239,7 @@ export const es: Table = {
   "meta.editor": "Escribir",
   "home.opening": "Abriendo tu documento…",
   "home.failed": "No se pudo abrir o crear un documento en este navegador.",
+  "home.retry": "Reintentar",
   "editor.titleAria": "Título del documento",
   "editor.titlePlaceholder": "Añade un título",
   "editor.untitled": "Palíndromo sin título",

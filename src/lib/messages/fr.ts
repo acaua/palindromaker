@@ -240,6 +240,7 @@ export const fr: Table = {
   "meta.editor": "Écrire",
   "home.opening": "Ouverture de votre document…",
   "home.failed": "Impossible d’ouvrir ou de créer un document dans ce navigateur.",
+  "home.retry": "Réessayer",
   "editor.titleAria": "Titre du document",
   "editor.titlePlaceholder": "Ajouter un titre",
   "editor.untitled": "Palindrome sans titre",

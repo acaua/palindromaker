@@ -230,6 +230,7 @@ export const en = {
   "meta.editor": "Write",
   "home.opening": "Opening your document…",
   "home.failed": "Couldn’t open or create a document in this browser.",
+  "home.retry": "Try again",
   "editor.titleAria": "Document title",
   "editor.titlePlaceholder": "Add a title",
   "editor.untitled": "Untitled palindrome",
