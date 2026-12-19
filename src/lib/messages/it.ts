@@ -24,7 +24,7 @@ export const it: Table = {
   "about.dataLicense":
     "La lista di portoghese (Brasile) è CC BY 4.0, dell’IME-USP; le altre cinque liste sono MIT.",
   "about.privacy":
-    "I rapporti di errore vanno a Sentry nell’UE e includono la rotta, lo stack trace, l’indirizzo IP e la posizione approssimativa. Il testo del documento, il testo dei link condivisi e gli ID locali vengono rimossi. GoatCounter conta le visualizzazioni di pagina.",
+    "I rapporti di errore vanno a Sentry nell’UE e includono la rotta, lo stack trace, l’indirizzo IP e la posizione approssimativa. Il testo del documento, il testo dei link condivisi e gli ID locali vengono rimossi. GoatCounter e Cloudflare Web Analytics contano le visualizzazioni di pagina.",
   "about.licenseCode": "Licenza del codice",
   "about.licenseData": "Avviso sui dati",
   "about.licenseNotices": "Avvisi di terze parti",
