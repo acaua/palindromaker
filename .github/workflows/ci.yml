@@ -43,7 +43,7 @@ jobs:
     # job timeout). Keep the tag in lockstep with @playwright/test in
     # package.json; a mismatched version cannot locate the browser binaries.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       # --user 1001 is the image's pwuser, matching the runner's ownership of
       # HOME and the workspace; as root Firefox refuses a HOME owned by another
       # user. --ipc=host is the image's recommendation for Chromium.

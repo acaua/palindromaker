@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { formatRelativeTime } from "@/lib/relative-time";
+import { formatClockTime, formatRelativeTime } from "@/lib/relative-time";
 
 const now = Date.parse("2026-09-08T12:00:00.000Z");
 
@@ -22,5 +22,14 @@ describe("formatRelativeTime", () => {
   test("an unparseable timestamp yields an empty string", () => {
     expect(formatRelativeTime("", "en", now)).toBe("");
     expect(formatRelativeTime("not a date", "en", now)).toBe("");
+  });
+});
+
+describe("formatClockTime", () => {
+  test("formats a local clock time and rejects garbage", () => {
+    const at = new Date(2026, 8, 8, 10, 42).toISOString();
+    expect(formatClockTime(at, "en")).toMatch(/10:42/);
+    expect(formatClockTime(at, "pt")).not.toBe("");
+    expect(formatClockTime("not a date", "en")).toBe("");
   });
 });

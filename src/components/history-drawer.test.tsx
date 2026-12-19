@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import HistoryDrawer from "@/components/history-drawer";
 import { openAppEnvironment } from "@/lib/app-environment";
+import type { AppEnvironment } from "@/lib/app-environment";
 import { versionsKey } from "@/lib/versions";
 import type { AppendOutcome } from "@/lib/versions";
 import { MemoryStorage } from "@/test/storages";
@@ -14,19 +15,24 @@ const renderDrawer = (
   storage: MemoryStorage,
   {
     open = true,
+    docId = "doc",
+    environment: injectedEnvironment,
     onSaveVersion = async () => "saved" as AppendOutcome,
     onRestore = () => {},
   }: {
     open?: boolean;
+    docId?: string;
+    environment?: AppEnvironment;
     onSaveVersion?: () => Promise<AppendOutcome>;
     onRestore?: (text: string) => void;
   } = {},
 ) => {
-  const environment = openAppEnvironment({ storage, detectedLanguages: null });
-  return render(
+  const environment =
+    injectedEnvironment ?? openAppEnvironment({ storage, detectedLanguages: null });
+  const rendered = render(
     <AppEnvironmentProvider environment={environment}>
       <HistoryDrawer
-        docId="doc"
+        docId={docId}
         open={open}
         onClose={() => {}}
         currentText="spoon"
@@ -35,6 +41,7 @@ const renderDrawer = (
       />
     </AppEnvironmentProvider>,
   );
+  return { ...rendered, environment };
 };
 
 const seed = (storage: MemoryStorage, entries: object[]) =>
@@ -134,6 +141,38 @@ describe("HistoryDrawer", () => {
 
     expect(await screen.findByText("Kept")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Clear versions that aren’t kept" })).toBeNull();
+  });
+
+  test("a row can be kept and unkept, updating the version metadata", async () => {
+    const storage = new MemoryStorage();
+    const environment = openAppEnvironment({ storage, detectedLanguages: null });
+    const docId = await environment.documents.create({ text: "spoon", index: true });
+    expect(docId).not.toBeNull();
+    storage.setItem(
+      versionsKey(docId!),
+      JSON.stringify({
+        version: 1,
+        entries: [
+          { id: "a", text: "guitar", at: AT, kind: "auto" },
+          { id: "b", text: "guitar solo", at: "2026-12-07T11:00:00.000Z", kind: "manual" },
+        ],
+      }),
+    );
+    renderDrawer(storage, { docId: docId!, environment });
+
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Keep" })).toHaveLength(2));
+    fireEvent.click(screen.getAllByRole("button", { name: "Keep" })[0]!);
+
+    expect(await screen.findByText("Kept")).not.toBeNull();
+    expect(screen.getAllByRole("button", { name: "Unkeep" })).toHaveLength(1);
+    await waitFor(() => expect(environment.documents.meta(docId!)?.versionCount).toBe(2));
+    expect(environment.documents.meta(docId!)?.versionBytes).toBe(
+      "guitar".length + "guitar solo".length,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Unkeep" }));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Keep" })).toHaveLength(2));
+    expect(screen.queryByText("Kept")).toBeNull();
   });
 
   test("a corrupt timeline explains itself and can be reset", async () => {

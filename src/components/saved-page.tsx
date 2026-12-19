@@ -26,6 +26,7 @@ import { useStorageEstimate } from "@/hooks/use-storage-estimate";
 import { useDocuments } from "@/hooks/use-documents";
 import { useI18n } from "@/hooks/use-i18n";
 import {
+  backupNudge,
   buildBackup,
   estimateBackupChars,
   mergeDocuments,
@@ -187,6 +188,10 @@ export default function SavedPage() {
           : ""
       }`
     : t("saved.neverBackedUp");
+  const nudge = backupNudge({
+    lastBackupAt: view.index.lastBackupAt,
+    documents: view.index.documents,
+  });
 
   // Built lazily on a backup action: listModels reads every document and
   // timeline, and its length against the index is the only way to notice a
@@ -506,6 +511,13 @@ export default function SavedPage() {
                     <div className="min-w-0">
                       <p className="text-sm text-gray-700">{backupLine}</p>
                       <p className="mt-0.5 text-xs text-gray-500">{t("saved.backupHint")}</p>
+                      {nudge && (
+                        <p className="mt-0.5 text-xs text-violet-700">
+                          {t(
+                            nudge === "stale" ? "saved.backupNudgeStale" : "saved.backupNudgeGrown",
+                          )}
+                        </p>
+                      )}
                       {storageEstimate && (
                         <p className="mt-0.5 text-xs text-gray-500">
                           {interpolate(

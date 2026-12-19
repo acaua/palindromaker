@@ -48,7 +48,8 @@ export default function HistoryDrawer({
   const [reloadKey, setReloadKey] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
-  const [problem, setProblem] = useState<"restore" | "save" | null>(null);
+  const [problem, setProblem] = useState<"restore" | "save" | "pin" | "pinBudget" | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const readKey = `${docId}|${revision}|${reloadKey}`;
 
   useEffect(() => {
@@ -122,6 +123,26 @@ export default function HistoryDrawer({
       }
       setProblem(null);
       onRestore(text);
+      setReloadKey((value) => value + 1);
+    })();
+  };
+
+  const togglePin = (entryId: string, next: boolean) => {
+    if (busyId) return;
+    setBusyId(entryId);
+    void (async () => {
+      const result = await versions.pin(docId, entryId, next);
+      setBusyId(null);
+      if (!result.ok) {
+        setProblem("pin");
+        return;
+      }
+      if (next && !result.pinned) {
+        setProblem("pinBudget");
+      } else {
+        setProblem(null);
+      }
+      documents.updateVersionMeta(docId, { count: result.count, bytes: result.bytes });
       setReloadKey((value) => value + 1);
     })();
   };
@@ -219,7 +240,13 @@ export default function HistoryDrawer({
 
       {problem && (
         <p role="alert" className="mt-2 text-sm text-amber-900">
-          {problem === "restore" ? t("history.restoreFailed") : t("history.saveFailed")}
+          {problem === "restore"
+            ? t("history.restoreFailed")
+            : problem === "pin"
+              ? t("history.pinFailed")
+              : problem === "pinBudget"
+                ? t("history.pinBudget")
+                : t("history.saveFailed")}
         </p>
       )}
 
@@ -294,13 +321,23 @@ export default function HistoryDrawer({
                       </span>
                     )}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => restore(entry.text)}
-                    className={buttonClass({ variant: "link", size: "sm" })}
-                  >
-                    {t("history.restore")}
-                  </button>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busyId === entry.id}
+                      onClick={() => togglePin(entry.id, !entry.pinned)}
+                      className={buttonClass({ variant: "link", size: "sm" })}
+                    >
+                      {entry.pinned ? t("history.unkeep") : t("history.keep")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => restore(entry.text)}
+                      className={buttonClass({ variant: "link", size: "sm" })}
+                    >
+                      {t("history.restore")}
+                    </button>
+                  </span>
                 </div>
               </li>
             );

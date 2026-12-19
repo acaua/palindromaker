@@ -7,6 +7,7 @@ import { docKey, docRevisionKey, journalKey } from "@/lib/content-keys";
 import { testSchema } from "@/test/schema";
 import { FailingStorage, MemoryStorage, ThrowingStorage } from "@/test/storages";
 import { createPersistence, readStoredDocument } from "./persistence";
+import { readRawDocument } from "@/lib/stored-document";
 
 const DOC_ID = "test";
 const KEY = docKey(DOC_ID);
@@ -130,6 +131,28 @@ describe("readStoredDocument", () => {
       text: "Ab, ba",
       doc: docWith("Ab, ba"),
     });
+  });
+});
+
+describe("readRawDocument", () => {
+  test("returns schema-invalid and unreadable records verbatim without validating", async () => {
+    const invalid = new MemoryStorage();
+    const invalidRaw = JSON.stringify({
+      version: 2,
+      revision: "rev-bad",
+      text: "x",
+      doc: { type: "doc", content: [{ type: "bogus" }] },
+    });
+    invalid.setItem(KEY, invalidRaw);
+    expect(await readStoredDocument(localBackend(invalid), testSchema, DOC_ID)).toBeNull();
+    expect(await readRawDocument(localBackend(invalid), DOC_ID)).toBe(invalidRaw);
+
+    const broken = new MemoryStorage();
+    broken.setItem(KEY, "{not json");
+    expect(await readStoredDocument(localBackend(broken), testSchema, DOC_ID)).toBeNull();
+    expect(await readRawDocument(localBackend(broken), DOC_ID)).toBe("{not json");
+
+    expect(await readRawDocument(localBackend(new MemoryStorage()), DOC_ID)).toBeNull();
   });
 });
 

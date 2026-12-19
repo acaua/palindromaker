@@ -60,10 +60,21 @@ describe("goatcounter", () => {
 
     countRoute("/about");
     countRoute("/about");
-    countRoute("/");
+    countRoute("/saved");
     countRoute("/about");
 
-    expect(count.mock.calls.map((call) => call[0].path)).toEqual(["/about", "/", "/about"]);
+    expect(count.mock.calls.map((call) => call[0].path)).toEqual(["/about", "/saved", "/about"]);
+  });
+
+  test("does not count the root launcher, only the document route it hands off to", async () => {
+    const { initGoatcounter, countRoute } = await fresh();
+    initGoatcounter(SITE_URL);
+    window.goatcounter!.count = count;
+
+    countRoute("/");
+    countRoute("/d/8f14e45f-ceea-467a-9b3a-2d7f6a1e9c11");
+
+    expect(count.mock.calls.map((call) => call[0].path)).toEqual(["/d/:id"]);
   });
 
   test("never sends a local document id to analytics", async () => {
