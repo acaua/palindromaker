@@ -1,3 +1,5 @@
+vi.mock("@/lib/error-reporting", () => ({ captureError: vi.fn() }));
+
 import { StrictMode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
@@ -10,13 +12,14 @@ import {
   RouterProvider,
   useParams,
 } from "@tanstack/react-router";
-import { afterEach, describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 
 import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import HomePage from "@/components/home-page";
 import { openAppEnvironment } from "@/lib/app-environment";
 import type { AppEnvironment } from "@/lib/app-environment";
 import { localBackend } from "@/lib/content-backend";
+import { captureError } from "@/lib/error-reporting";
 import { setUiLanguage } from "@/lib/i18n";
 import { SAMPLE_CONTENT } from "@/lib/sample";
 import { textHash } from "@/lib/share-link";
@@ -237,6 +240,50 @@ describe("HomePage", () => {
     expect(await screen.findByRole("status")).toBe(document.activeElement);
     release();
     await screen.findByTestId("doc");
+  });
+
+  test("reports a failed cleanup of an abandoned share document", async () => {
+    const storage = new MemoryStorage();
+    const base = localBackend(storage);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let entered!: () => void;
+    const writeEntered = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const failingCleanup = {
+      ...base,
+      writeDoc: async (id: string, json: string, expected?: string | null) => {
+        entered();
+        await gate;
+        return base.writeDoc(id, json, expected);
+      },
+      writeBatch: async () => {
+        throw new Error("purge failed");
+      },
+    };
+    const environment = openAppEnvironment({
+      storage,
+      detectedLanguages: ["en"],
+      backend: failingCleanup,
+    });
+    setBrowserLocation(`/#${textHash("Level")}`);
+
+    renderHome(environment);
+    await writeEntered;
+    fireEvent.click(screen.getByRole("link", { name: "About" }));
+    expect(await screen.findByTestId("about")).not.toBeNull();
+
+    release();
+    await waitFor(() =>
+      expect(captureError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "purge failed" }),
+        "launch",
+      ),
+    );
+    expect(environment.documents.index().index.documents).toHaveLength(0);
   });
 
   test("stops an in-flight launch after the visitor leaves the route", async () => {

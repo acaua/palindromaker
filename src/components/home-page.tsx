@@ -84,7 +84,9 @@ export default function HomePage() {
           const id = await documents.create({ text: shared, index: true });
           if (!current()) {
             // the visitor left while the document was being written
-            if (id) void documents.remove(id);
+            if (id) {
+              void documents.remove(id).catch((error: unknown) => captureError(error, "launch"));
+            }
             return;
           }
           if (!id) {

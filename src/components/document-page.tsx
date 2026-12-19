@@ -144,16 +144,18 @@ function DocumentView({ id }: { id: string }) {
         }
         // the record may still be in the backend even when it cannot be read
         // as an editable document; keep it downloadable, never writable here
-        const raw = await readRawDocument(backend, id);
+        const raw = await readRawDocument(backend, id).catch(() => null);
         if (cancelled) return;
         setRawDocument(raw);
         setLiveDocumentId(null);
         setSession(null);
       } catch {
-        if (!cancelled) {
-          setLiveDocumentId(null);
-          setSession(null);
-        }
+        // an unexpected read failure still leaves raw bytes to download
+        const raw = await readRawDocument(backend, id).catch(() => null);
+        if (cancelled) return;
+        setRawDocument(raw);
+        setLiveDocumentId(null);
+        setSession(null);
       }
     })();
     return () => {

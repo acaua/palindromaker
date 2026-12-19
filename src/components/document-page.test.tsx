@@ -13,6 +13,7 @@ vi.mock("@/lib/download", () => ({ downloadBlob: vi.fn() }));
 
 import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import DocumentPage from "@/components/document-page";
+import { localBackend } from "@/lib/content-backend";
 import { docKey } from "@/lib/documents";
 import { downloadBlob } from "@/lib/download";
 import { openAppEnvironment } from "@/lib/app-environment";
@@ -132,6 +133,37 @@ describe("DocumentPage", () => {
     expect(liveDocumentId()).toBeNull();
     // the raw record is only read, never rewritten
     expect(storage.getItem(docKey("bad"))).toBe(raw);
+  });
+
+  test("a record is still downloadable when the first read throws", async () => {
+    const storage = new MemoryStorage();
+    const base = localBackend(storage);
+    const raw = JSON.stringify({
+      version: 2,
+      revision: "rev-bad",
+      text: "Level",
+      doc: { type: "doc", content: [{ type: "bogus" }] },
+    });
+    let reads = 0;
+    const flaky = {
+      ...base,
+      readDoc: async () => {
+        reads += 1;
+        if (reads === 1) throw new Error("transient read failure");
+        return raw;
+      },
+    };
+    const environment = openAppEnvironment({
+      storage,
+      detectedLanguages: ["en"],
+      backend: flaky,
+    });
+
+    renderDocument(environment, "bad");
+
+    expect(await screen.findByRole("heading", { name: "Document not found" })).not.toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Download JSON" }));
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), "palindromaker-bad-raw.json");
   });
 
   test("an unreadable record is still downloadable", async () => {
