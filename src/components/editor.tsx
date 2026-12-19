@@ -81,10 +81,20 @@ export default function Editor({
     [],
   );
 
+  // Focus the editor on mount only on a fine pointer. On phones a mount-time
+  // focus would raise the software keyboard as soon as a document opens.
+  const [autofocus] = useState<"end" | false>(() =>
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: fine)").matches
+      ? "end"
+      : false,
+  );
+
   const editor = useEditor({
     extensions: editorExtensions,
     content: session.content,
-    autofocus: "end",
+    autofocus,
     editorProps,
   });
 

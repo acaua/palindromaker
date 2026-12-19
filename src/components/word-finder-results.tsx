@@ -1,4 +1,10 @@
+/* oxlint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */
+// The scroller is the keyboard paging control for the virtualized rows: focus
+// must stay on this stable element while rows mount and unmount. The rows
+// themselves are real buttons.
+
 import { useEffect, useRef } from "react";
+import type { KeyboardEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { MIRROR_MATCH_MARKERS } from "@/components/mirror-match-markers";
@@ -25,6 +31,7 @@ export const ResultRow = ({
   total,
   offset,
   onInsert,
+  tabbable = true,
 }: {
   word: string;
   match: MirrorMatch;
@@ -32,6 +39,10 @@ export const ResultRow = ({
   total: number;
   offset: number;
   onInsert: (word: string) => void;
+  // Overscan rows above/below the viewport stay in the DOM for smooth
+  // scrolling but leave the tab order, so Tab from the scroller lands in
+  // the visible window instead of jumping back to the top.
+  tabbable?: boolean;
 }) => {
   const { t } = useI18n();
   const mirror = mirrorWord(word);
@@ -48,6 +59,7 @@ export const ResultRow = ({
     >
       <button
         type="button"
+        tabIndex={tabbable ? undefined : -1}
         onClick={() => onInsert(word)}
         // the word goes in where the caret was left, so the click must not
         // take the editor's focus away first
@@ -105,6 +117,37 @@ export default function WordFinderResults({
     virtualizer.scrollToOffset(0);
   }, [words, virtualizer]);
 
+  // The virtualizer only mounts the rows near the viewport. With focus on
+  // the scroller itself, paging keys move the window without unmounting the
+  // focused element; Tab then enters the newly visible row buttons. If focus
+  // was on a row, hand it to the scroller before scrolling can unmount it.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const page = Math.max(44, Math.round(scroller.clientHeight * 0.85));
+    const maxOffset = Math.max(0, virtualizer.getTotalSize() - scroller.clientHeight);
+    let next: number;
+    switch (event.key) {
+      case "PageDown":
+        next = scroller.scrollTop + page;
+        break;
+      case "PageUp":
+        next = scroller.scrollTop - page;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = maxOffset;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (document.activeElement !== scroller) scroller.focus({ preventScroll: true });
+    virtualizer.scrollToOffset(Math.min(maxOffset, Math.max(0, next)));
+  };
+
   // grouped in the UI language's locale, not the browser's
   return (
     <>
@@ -120,20 +163,32 @@ export default function WordFinderResults({
         ref={scrollerRef}
         role="list"
         aria-label={t("finder.resultsAria")}
-        className="min-h-0 flex-1 overflow-y-auto font-mono text-base max-xl:flex-none max-xl:max-h-[55dvh]"
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        className="min-h-0 flex-1 overflow-y-auto font-mono text-base focus-visible:-outline-offset-2 max-xl:flex-none max-xl:max-h-[55dvh]"
       >
         <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-          {virtualizer.getVirtualItems().map((row) => (
-            <ResultRow
-              key={words[row.index]}
-              word={words[row.index]}
-              match={mirrorMatch(dictionary, words[row.index])}
-              index={row.index}
-              total={words.length}
-              offset={row.start}
-              onInsert={onInsert}
-            />
-          ))}
+          {(() => {
+            const scrollTop = virtualizer.scrollOffset ?? 0;
+            const viewportHeight = scrollerRef.current?.clientHeight ?? 0;
+            return virtualizer.getVirtualItems().map((row) => {
+              const tabbable =
+                viewportHeight === 0 ||
+                (row.start >= scrollTop - 1 && row.start < scrollTop + viewportHeight);
+              return (
+                <ResultRow
+                  key={words[row.index]}
+                  word={words[row.index]}
+                  match={mirrorMatch(dictionary, words[row.index])}
+                  index={row.index}
+                  total={words.length}
+                  offset={row.start}
+                  tabbable={tabbable}
+                  onInsert={onInsert}
+                />
+              );
+            });
+          })()}
         </div>
       </div>
     </>

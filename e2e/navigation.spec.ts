@@ -13,6 +13,50 @@ test("the header navigates to About and back to the editor", async ({ page }) =>
   await expect(page.getByRole("textbox", { name: "Palindrome editor" })).toBeVisible();
 });
 
+test("the skip link bypasses the header without touching a reader's hash", async ({ page }) => {
+  const text = "Eva, can I stab bats in a cave?";
+  const hash = `#t=${encodeURIComponent(text)}`;
+  await page.goto(`/p${hash}`);
+  const region = page.getByRole("region", { name: "Shared palindrome" });
+  await expect(region).toContainText(text);
+
+  // the skip control is the first focusable element in the app shell. (A
+  // fresh dev page may already have focus inside main from the route-focus
+  // effect, so focus it directly here instead of relying on the initial Tab.)
+  const skip = page.getByRole("button", { name: "Skip to main content" });
+  const firstFocusable = await page.evaluate(() => {
+    const root = document.getElementById("root");
+    const first = root?.querySelector<HTMLElement>(
+      'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    return first?.textContent?.trim();
+  });
+  expect(firstFocusable).toBe("Skip to main content");
+
+  await skip.focus();
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page.locator("main")).toBeFocused();
+  expect(page.url()).toContain(hash);
+  await expect(region).toContainText(text);
+
+  // the next stop is inside the page content, not back in the header
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest("main")))).toBe(true);
+});
+
+test("the mobile brand link keeps a 44px touch target", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("textbox", { name: "Palindrome editor" })).toBeVisible();
+
+  const brand = page.getByRole("link", { name: "Palindromaker" });
+  await expect(brand).toBeVisible();
+  const box = await brand.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+});
+
 // a direct visit to a routed path must survive the reload — the static
 // host serves the SPA for every path
 test("opens /about directly", async ({ page }) => {

@@ -47,7 +47,7 @@ export default function BlueskyPostCard({
   const hasEngagement = engagement.some(({ value }) => value > 0);
 
   return (
-    <li className="flex flex-col rounded-xl bg-white p-4 shadow-card-soft">
+    <li className="flex min-w-0 flex-col rounded-xl bg-white p-4 shadow-card-soft">
       <header className="flex items-center gap-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-gray-900">

@@ -7,6 +7,7 @@ export const de: Table = {
   "nav.about": "Über",
   "nav.aria": "Hauptnavigation",
   "nav.menu": "Menü",
+  "nav.skipToContent": "Zum Hauptinhalt springen",
   "about.title": "Über Palindromaker",
   "about.body1":
     "Palindromaker ist ein Palindrom-Editor: Sätze, die vorwärts wie rückwärts gleich lauten. Leerzeichen, Satzzeichen, Akzente und Großbuchstaben zählen nicht — nur die Buchstaben.",

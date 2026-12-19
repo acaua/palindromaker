@@ -31,11 +31,11 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
-      // a touch viewport for the reader and the word-finder layout: the
-      // editor, dictionary and Bluesky suites stay desktop-shaped, so
-      // scoping keeps the run cheap
+      // a touch viewport for the reader, the word-finder layout and the
+      // editor's phone autofocus: the dictionary and Bluesky suites stay
+      // desktop-shaped, so scoping keeps the run cheap
       name: "mobile",
-      testMatch: /(reader|word-finder-mobile)\.spec\.ts/,
+      testMatch: /(reader|word-finder-mobile|editor-mobile)\.spec\.ts/,
       use: { ...devices["Pixel 7"] },
     },
     {

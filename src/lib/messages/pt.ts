@@ -6,6 +6,7 @@ export const pt: Table = {
   "nav.about": "Sobre",
   "nav.aria": "Navegação principal",
   "nav.menu": "Menu",
+  "nav.skipToContent": "Pular para o conteúdo principal",
   "about.title": "Sobre o Palindromaker",
   "about.body1":
     "O Palindromaker é um editor de palíndromos, frases que se leem igual de trás para frente. Espaços, pontuação, acentos e maiúsculas não contam; só as letras.",
