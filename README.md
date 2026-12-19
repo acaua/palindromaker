@@ -164,8 +164,7 @@ and approximate location. It deliberately removes request URLs and payloads,
 user fields, breadcrumbs, extras, share-fragment text and local document IDs;
 replays and tracing are off, and at most five distinct errors are sent per
 page session. The About page discloses the IP/location behavior. Besides
-Sentry, the third-party analytics hosts are GoatCounter and Cloudflare Web
-Analytics.
+Sentry, the other analytics are GoatCounter and Cloudflare Web Analytics.
 
 Source maps are uploaded at build time when `SENTRY_AUTH_TOKEN` is available
 (set it as a **build secret** in Cloudflare; `SENTRY_ORG` and
