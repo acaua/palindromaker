@@ -7,6 +7,7 @@ export const fr: Table = {
   "nav.about": "À propos",
   "nav.aria": "Navigation principale",
   "nav.menu": "Menu",
+  "nav.skipToContent": "Aller au contenu principal",
   "about.title": "À propos de Palindromaker",
   "about.body1":
     "Palindromaker est un éditeur de palindromes : des phrases qui se lisent de la même façon dans les deux sens. Les espaces, la ponctuation, les accents et les majuscules ne comptent pas ; seules les lettres comptent.",

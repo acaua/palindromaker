@@ -33,7 +33,7 @@ const BrandContent = ({ compact = false }: { compact?: boolean }) => (
 
 const BrandLink = ({ compact = false, docId }: { compact?: boolean; docId?: string }) => {
   const className = `flex items-center gap-2 font-bold tracking-tight text-gray-900 ${
-    compact ? "text-xl" : "text-2xl"
+    compact ? "text-xl max-md:min-h-11" : "text-2xl"
   }`;
   return docId ? (
     <Link to="/d/$id" params={{ id: docId }} search={(previous) => previous} className={className}>

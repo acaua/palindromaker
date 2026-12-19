@@ -161,7 +161,7 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
                         <p className="mt-1 line-clamp-2 text-xs break-words text-gray-600">
                           {item.view.segments.map((segment) =>
                             segment.annotation ? (
-                              <span key={segment.start} className="text-gray-400">
+                              <span key={segment.start} className="text-gray-600">
                                 {segment.text}
                               </span>
                             ) : (

@@ -60,9 +60,10 @@ Open http://localhost:5173.
 
 ### Browser testing and the alpha gate
 
-`pnpm test:e2e` runs the full suite on Chromium, the reader and word-finder
-touch specs on a Pixel 7 Chromium profile, and `e2e/smoke.spec.ts` — including
-axe — on Firefox, WebKit and an iPhone 15 profile.
+`pnpm test:e2e` runs the full suite on Chromium, the reader, word-finder and
+editor-autofocus touch specs on a Pixel 7 Chromium profile, and
+`e2e/smoke.spec.ts` — including axe — on Firefox, WebKit and an iPhone 15
+profile.
 
 The iPhone entries are Playwright WebKit emulation, not a physical device. The
 iOS software keyboard, downloading/importing a backup file, and copying the

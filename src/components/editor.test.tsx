@@ -70,6 +70,65 @@ describe("Editor", () => {
     expect(textbox.textContent).toContain("A b, b a");
   });
 
+  test("focuses the editor on mount with a fine pointer", async () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: (query: string) => ({
+        matches: query === "(pointer: fine)",
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }),
+    });
+    try {
+      renderEditor(makeSession());
+      const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+      await waitFor(() => expect(document.activeElement).toBe(textbox));
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        writable: true,
+        value: original,
+      });
+    }
+  });
+
+  test("does not focus the editor on mount with a coarse pointer", async () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }),
+    });
+    try {
+      renderEditor(makeSession());
+      const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(document.activeElement).not.toBe(textbox);
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        writable: true,
+        value: original,
+      });
+    }
+  });
+
   test("the footer reports a palindrome", async () => {
     renderEditor(makeSession({ content: textToDoc("A b, b a") }));
 

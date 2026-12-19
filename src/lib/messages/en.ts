@@ -5,6 +5,7 @@ export const en = {
   "nav.about": "About",
   "nav.aria": "Main navigation",
   "nav.menu": "Menu",
+  "nav.skipToContent": "Skip to main content",
   "about.title": "About Palindromaker",
   "about.body1":
     "Palindromaker is a palindrome editor: phrases that read the same forward and backward. Spaces, punctuation, accents and capitals don’t count; only letters do.",

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { reader, replaceAll, scrollToEnd } from "./helpers";
+import { expectNoHorizontalOverflow, reader, replaceAll, scrollToEnd } from "./helpers";
 import {
   DID,
   RKEY,
@@ -28,6 +28,31 @@ test("a #b= link embeds the post and shows only its palindrome", async ({ page }
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
+});
+
+test("Explore cards wrap long tokens instead of overflowing a phone", async ({ page }) => {
+  const longPost = {
+    ...post,
+    record: {
+      ...post.record,
+      text: `${post.record.text} https://example.com/${"a".repeat(220)}`,
+    },
+  };
+  await stubGetPosts(page, [longPost]);
+  await stubSearch(page, [longPost]);
+  await stubResolveHandle(page);
+  await stubEmbed(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/explore");
+
+  await expect(page.getByRole("heading", { name: "Palindromes on Bluesky" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /View palindrome/ }).first()).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  const widestRightEdge = await page
+    .locator("ul.grid > li")
+    .evaluateAll((cards) => Math.max(...cards.map((card) => card.getBoundingClientRect().right)));
+  expect(widestRightEdge).toBeLessThanOrEqual(390);
 });
 
 test("the empty card checks a pasted post link in place", async ({ page }) => {

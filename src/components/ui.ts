@@ -49,7 +49,7 @@ export const raisedCardClass = "rounded-xl bg-white shadow-raised";
 // `outline-none` suppresses the base rule, so the ring itself has to be
 // strong enough to read on white — violet-200 around a violet-500 border.
 const fieldBase =
-  "min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-500 max-md:min-h-11";
+  "min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-gray-900 outline-none transition placeholder:text-gray-500 focus:border-violet-500 focus:ring-2 focus:ring-violet-500 max-md:min-h-11";
 
 export const fieldClass = `${fieldBase} text-sm`;
 

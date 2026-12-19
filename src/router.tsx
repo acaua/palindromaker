@@ -13,6 +13,7 @@ import RouteError from "@/components/route-error";
 import RouteNotFound from "@/components/route-not-found";
 import RoutePending from "@/components/route-pending";
 import SiteHeader from "@/components/site-header";
+import SkipLink from "@/components/skip-link";
 import { useRouteTitle } from "@/hooks/use-route-title";
 import { setErrorRoute } from "@/lib/error-reporting";
 import { countRoute } from "@/lib/goatcounter";
@@ -82,6 +83,7 @@ const RootLayout = () => {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <SkipLink />
       <SiteHeader />
       <Outlet />
     </div>
