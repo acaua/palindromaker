@@ -94,6 +94,41 @@ describe("palindrome plugin", () => {
     expect(gap).toEqual({ from: 1, to: 3, class: "bg-red-300" });
   });
 
+  test("covers a whole astral center character, never half a surrogate pair", () => {
+    // "𐐀𐐁𐐀": each astral letter takes two UTF-16 units, so the center 𐐁
+    // runs from doc position 3 to 5
+    const pluginState = palindromePluginKey.getState(createState("𐐀𐐁𐐀"));
+
+    expect(pluginState?.analysis.reading.isPalindrome).toBe(true);
+    const center = decorationSummaries(pluginState!.decorations).find((deco) =>
+      deco.class.includes("pm-center"),
+    );
+    expect(center).toEqual({ from: 3, to: 5, class: "pm-center1 pm-center2 bg-blue-200" });
+  });
+
+  test("highlights the full astral letter under the caret and its mirror", () => {
+    const base = createState("𐐀a𐐀");
+    const state = base.apply(base.tr.setSelection(TextSelection.create(base.doc, 1)));
+    const summaries = decorationSummaries(palindromePluginKey.getState(state)!.decorations);
+
+    expect(summaries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ from: 1, to: 3, class: "bg-purple-200" }),
+        expect.objectContaining({ from: 4, to: 6, class: "bg-purple-400" }),
+      ]),
+    );
+  });
+
+  test("gap decorations start and end on whole astral letters", () => {
+    const pluginState = palindromePluginKey.getState(createState("𐐀x𐐁"));
+
+    const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
+      deco.class.includes("bg-red-300"),
+    );
+    // the gap covers the first 𐐀 (1-3), x (3-4), and the second 𐐁 (4-6)
+    expect(gap).toEqual({ from: 1, to: 6, class: "bg-red-300" });
+  });
+
   test("highlights the mirrored character of the caret position", () => {
     const base = createState("aba");
     const state = base.apply(base.tr.setSelection(TextSelection.create(base.doc, 1)));

@@ -1,11 +1,13 @@
 import { describe, expect, test } from "vite-plus/test";
 
+import { buildDoc } from "@/test/schema";
 import type { Letter } from "@/lib/letter-space";
 import {
   countLettersBefore,
   letterAtDocPos,
   mirrorDeleteDocPoses,
   mirrorInsertDocPos,
+  sourceCharLengthAt,
 } from "./mirror-edit";
 
 // the letters analyzeDoc produces: their doc positions in order, with
@@ -96,6 +98,13 @@ describe("mirrorInsertDocPos", () => {
     expect(mirrorInsertDocPos(letterList([1, undefined]), 0)).toBe(2);
   });
 
+  test("insertion at the start mirrors to after an astral final character", () => {
+    // "a𐐀": the astral final letter starts at doc position 2 and occupies
+    // two UTF-16 units, so the mirror of the start is 4, not 3 (inside it)
+    const astralEnd = mirrored(letterList([1, 2]));
+    expect(mirrorInsertDocPos(astralEnd, 0, (pos) => (pos === 2 ? 2 : 1))).toBe(4);
+  });
+
   test("a mirror point inside an expansion has no whole-character position", () => {
     // "가a": insertion at letter 2 (after both letters of "가") mirrors to
     // the point between them — inside the source character
@@ -138,5 +147,18 @@ describe("mirrorDeleteDocPoses", () => {
 
   test("deleting the center letter of a Hangul palindrome has no mirror", () => {
     expect(mirrorDeleteDocPoses(hangul, 2)).toEqual([]);
+  });
+});
+
+describe("sourceCharLengthAt", () => {
+  const doc = buildDoc("𐐀a");
+
+  test("reports two units for an astral source character", () => {
+    expect(sourceCharLengthAt(doc, 1)).toBe(2);
+  });
+
+  test("reports one unit for a BMP source character", () => {
+    // after the astral letter at position 1, "a" starts at position 3
+    expect(sourceCharLengthAt(doc, 3)).toBe(1);
   });
 });

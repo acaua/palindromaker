@@ -77,6 +77,13 @@ describe("evaluateChallenge", () => {
     expect(evaluateChallenge(pair, "aba")).toBe("wrongCenter");
   });
 
+  test("center slicing counts code points when an astral letter comes first", () => {
+    // the center "a" is code point 1; slicing the letters string by UTF-16
+    // index would land on the low surrogate of the leading 𐐀 instead
+    const lone = challenge({ id: "t", kind: "center", title: "", center: "a" });
+    expect(evaluateChallenge(lone, "𐐀a𐐀")).toBe("met");
+  });
+
   test("length counts letters, not raw characters", () => {
     const short = challenge({ id: "t", kind: "length", title: "", min: 4, max: 8 });
     const long = challenge({ id: "t", kind: "length", title: "", min: 1, max: 2 });

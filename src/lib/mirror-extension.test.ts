@@ -28,6 +28,10 @@ const backspaceAt = (state: EditorState, pos: number) => state.apply(state.tr.de
 const deleteForwardAt = (state: EditorState, pos: number) =>
   state.apply(state.tr.delete(pos, pos + 1));
 
+// deleting a range wider than one UTF-16 unit, as an astral letter needs
+const deleteRange = (state: EditorState, from: number, to: number) =>
+  state.apply(state.tr.delete(from, to));
+
 // a word finder click: the caret sits where the user left it, and the
 // command dispatches one transaction from there
 const insertWord = (state: EditorState, pos: number, word: string) => {
@@ -205,6 +209,15 @@ describe("inserting a word", () => {
     expect(docText(state)).toBe("가bᅡ cd ᄀ");
     expect(analyzeDoc(state.doc).reading.isPalindrome).toBe(false);
   });
+
+  test("a word mirrored from the start lands after an astral final letter", () => {
+    // both edges pad away from the neighbouring astral letters, and the
+    // mirror insertion must land after the whole final 𐐀
+    const state = insertWord(enabled("𐐀a𐐀"), 1, "cd");
+
+    expect(docText(state)).toBe("cd 𐐀a𐐀 dc");
+    expect(analyzeDoc(state.doc).reading.isPalindrome).toBe(true);
+  });
 });
 
 describe("mirror editing around normalization expansions", () => {
@@ -263,6 +276,50 @@ describe("mirror editing around normalization expansions", () => {
     const state = backspaceAt(enabled("가bᅡᄀ"), 3);
 
     expect(docText(state)).toBe("가ᅡᄀ");
+  });
+});
+
+describe("mirror editing around astral letters", () => {
+  const enabled = (text: string) => enableMirror(createState(text));
+
+  test("typing an astral letter at the end mirrors it at the start", () => {
+    const state = typeChar(enabled("aba"), 4, "𐐀");
+
+    expect(docText(state)).toBe("𐐀aba𐐀");
+  });
+
+  test("typing a letter after an astral letter wraps it", () => {
+    // "𐐀" occupies doc positions 1-2, so the caret after it is at 3
+    const state = typeChar(enabled("𐐀"), 3, "a");
+
+    expect(docText(state)).toBe("a𐐀a");
+  });
+
+  test("typing at the start of an astral palindrome inserts after the final astral letter", () => {
+    // mirroring the start must land after the whole final 𐐀, not inside it
+    const state = typeChar(enabled("𐐀a𐐀"), 1, "b");
+
+    expect(docText(state)).toBe("b𐐀a𐐀b");
+  });
+
+  test("backspacing a final astral letter removes its astral mirror", () => {
+    // delete doc positions 4-6, the final 𐐀
+    const state = deleteRange(enabled("𐐀a𐐀"), 4, 6);
+
+    expect(docText(state)).toBe("a");
+  });
+
+  test("forward-deleting a leading astral letter removes its astral mirror", () => {
+    // delete doc positions 1-3, the leading 𐐀
+    const state = deleteRange(enabled("𐐀a𐐀"), 1, 3);
+
+    expect(docText(state)).toBe("a");
+  });
+
+  test("deleting the center between astral mirrors removes only the center", () => {
+    const state = deleteRange(enabled("𐐀a𐐀"), 3, 4);
+
+    expect(docText(state)).toBe("𐐀𐐀");
   });
 });
 

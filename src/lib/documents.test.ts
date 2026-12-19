@@ -44,6 +44,17 @@ describe("index and preview", () => {
     expect(previewOf("x".repeat(200)).endsWith("…")).toBe(true);
   });
 
+  test("preview length counts code points, not UTF-16 units", () => {
+    // 70 astral letters are 140 UTF-16 units but only 70 characters, so
+    // there is nothing to truncate and no ellipsis to add
+    const astral = "𐐀".repeat(70);
+    expect(previewOf(astral)).toBe(astral);
+
+    const long = "𐐀".repeat(130);
+    expect(Array.from(previewOf(long))).toHaveLength(120);
+    expect(previewOf(long).endsWith("…")).toBe(true);
+  });
+
   test("a corrupt or foreign index is reported, never silently rewritten", () => {
     const broken = new MemoryStorage();
     broken.setItem(DOCS_INDEX_KEY, "{");

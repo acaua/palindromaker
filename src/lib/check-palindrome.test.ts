@@ -49,6 +49,30 @@ describe("normalizeText", () => {
     expect(normalizeText(",")).toBe(",");
     expect(normalizeText(" ")).toBe(" ");
   });
+
+  test("folds Greek final sigma to the medial form", () => {
+    // whole-text lowercasing turns a word-final Σ into ς; normalizing per
+    // code point leaves it σ. Both must read the same.
+    expect(normalizeText("ΟΣ")).toBe("οσ");
+    expect(normalizeText("ος")).toBe("οσ");
+    expect(normalizeText("Σ")).toBe("σ");
+    expect(normalizeText("ς")).toBe("σ");
+  });
+});
+
+describe("Greek final sigma", () => {
+  test("a word-final uppercase sigma pairs with a medial sigma", () => {
+    // per-code-point normalization reads this as ασ σα; whole-text
+    // lowercasing used to produce ας σα and call it a mismatch
+    const result = checkPalindrome("ΑΣ ΣΑ");
+
+    expect(result.isPalindrome).toBe(true);
+    expect(result.normalizedText).toBe("ασ σα");
+  });
+
+  test("a lowercase final sigma pairs with a medial sigma", () => {
+    expect(checkPalindrome("ας σα").isPalindrome).toBe(true);
+  });
 });
 
 describe("astral letters", () => {

@@ -80,6 +80,9 @@ describe("inserting a word with mirroring", () => {
       ["a, a", 3, "amor"],
       ["ab\nba", 3, "amor"],
       ["socorram-me subi no onibus em marrocos", 12, "amor"],
+      ["", 1, "한"],
+      ["ovo", 1, "한"],
+      ["", 1, "𐐀"],
     ];
 
     for (const [text, caret, word] of cases) {
@@ -110,6 +113,14 @@ describe("inserting a word with mirroring", () => {
     expect(unmirrored.text).toBe("가bᅡ cd| ᄀ");
     expect(unmirrored.isPalindrome).toBe(false);
   });
+
+  test("a word that expands into several letters takes its letter-space mirror", () => {
+    // 한 reverses as jamo, not as a syllable: the mirror side is ᆫᅡᄒ
+    const result = insert("", 1, "한");
+
+    expect(result.text).toBe("한| ᆫᅡᄒ");
+    expect(result.isPalindrome).toBe(true);
+  });
 });
 
 describe("spacing", () => {
@@ -119,6 +130,15 @@ describe("spacing", () => {
 
   test("no space is added where the neighbour is not a letter", () => {
     expect(insert("a, a", 3, "casa", "caret").text).toBe("a,casa| a");
+  });
+
+  test("a space keeps the word from fusing with an astral neighbouring letter", () => {
+    // "𐐀" takes two UTF-16 units; the neighbour check must still see it
+    const doc = buildDoc("𐐀");
+    const state = EditorState.create({ doc, selection: TextSelection.create(doc, 3) });
+    const next = state.apply(wordInsertTransaction(state, "casa", "caret"));
+
+    expect(next.doc.textBetween(0, next.doc.content.size, "\n", "\n")).toBe("𐐀 casa");
   });
 
   test("the ends of a block need no space", () => {

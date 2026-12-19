@@ -94,10 +94,11 @@ export const emptyIndex = (): DocumentsIndex => ({
 
 export const previewOf = (text: string): string => {
   const collapsed = text.replace(/\s+/g, " ").trim();
-  if (collapsed.length <= PREVIEW_LENGTH) return collapsed;
-  return `${Array.from(collapsed)
-    .slice(0, PREVIEW_LENGTH - 1)
-    .join("")}…`;
+  // count code points, not UTF-16 units, so astral text is not truncated (or
+  // given a false ellipsis) just because each letter is two units long
+  const characters = Array.from(collapsed);
+  if (characters.length <= PREVIEW_LENGTH) return collapsed;
+  return `${characters.slice(0, PREVIEW_LENGTH - 1).join("")}…`;
 };
 
 const isDate = (value: unknown): value is string =>

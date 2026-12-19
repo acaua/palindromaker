@@ -31,11 +31,16 @@ export const codePointUnits = (text: string): TextUnit[] => {
   return units;
 };
 
-// decomposes, drops combining marks and lowercases; safe to apply one
-// character at a time (analyzeDoc does, to keep text indexes aligned with
-// document positions), where it can also normalize to nothing
+// decomposes, drops combining marks, lowercases and folds Greek final sigma
+// to the medial form. The final-sigma fold makes the result independent of
+// context: whole-text lowercasing turns a word-final "Σ" into "ς" while
+// per-code-point normalization leaves it "σ". Without the fold, the checker
+// and the editor/reader would disagree on whether "ΑΣ ΣΑ" is a palindrome.
+// Safe to apply one character at a time (analyzeDoc does, to keep text
+// indexes aligned with document positions), where it can also normalize to
+// nothing.
 export const normalizeText = (text: string): string =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ς/g, "σ");
 
 // The per-code-point normalization both analyzers walk. For each Unicode code
 // point of the source, `units` is what the checker sees — empty for a bare
