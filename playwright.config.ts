@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 // macOS 27 TCC protects the real Firefox app-data directory, so Playwright's
-// Firefox 159 exits with "Could not find profile folder" when launched as a
+// Firefox 162 exits with "Could not find profile folder" when launched as a
 // bare binary. A fresh CFFIXED_USER_HOME is the documented workaround
 // (microsoft/playwright#42768); Linux CI does not need it.
 const firefoxHome =
