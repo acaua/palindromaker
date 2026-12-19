@@ -1,6 +1,6 @@
 # 10 "That was a palindrome" restore strip
 
-Status: needs-triage
+Status: ready-for-agent
 
 When the text flips from a palindrome to not, and a palindromic version is restorable, show one dismissible strip in the existing slot: “That was a palindrome — restore the 10:42 version.”
 

@@ -1,6 +1,6 @@
 # 12 Raw export for schema-invalid documents
 
-Status: needs-triage
+Status: ready-for-agent
 
 A stored document that parses but fails the editor schema currently opens as “Document not found” even though its text is still in the content backend.
 
