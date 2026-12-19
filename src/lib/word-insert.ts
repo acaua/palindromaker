@@ -1,10 +1,11 @@
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 
 import { isLetter } from "@/lib/check-palindrome";
 import { analyzeDoc } from "@/lib/doc-analysis";
 import type { DocAnalysis } from "@/lib/doc-analysis";
-import { countLettersBefore, mirrorInsertDocPos } from "@/lib/mirror-edit";
+import { countLettersBefore, mirrorInsertDocPos, sourceCharLengthAt } from "@/lib/mirror-edit";
 import { mirrorWord, mirrorsItself } from "@/lib/mirror-word";
 
 // Putting a whole word into the document, the way mirror editing puts a
@@ -36,15 +37,36 @@ interface WordInsertion {
   caret: number;
 }
 
-const charAt = (analysis: DocAnalysis, pos: number): string | undefined => {
-  const index = analysis.posToIndex.get(pos);
-  return index === undefined ? undefined : analysis.text[index];
+// The character immediately beside pos inside its textblock, or undefined at
+// a block boundary or document edge. Reading the source text by code point
+// keeps an astral letter whole; using the resolved parent keeps a space from
+// being added across paragraphs.
+const adjacentChar = (
+  doc: ProseMirrorNode,
+  pos: number,
+  side: "before" | "after",
+): string | undefined => {
+  if (pos < 0 || pos > doc.content.size) return undefined;
+  const $pos = doc.resolve(pos);
+  if (!$pos.parent.isTextblock) return undefined;
+  const offset = pos - $pos.start();
+  const text = $pos.parent.textContent;
+  if (side === "before") {
+    if (offset <= 0) return undefined;
+    const slice = text.slice(Math.max(0, offset - 2), offset);
+    return Array.from(slice).at(-1);
+  }
+  if (offset >= text.length) return undefined;
+  return Array.from(text.slice(offset, offset + 2))[0];
 };
 
-// a letter of the document sits at pos; positions outside the text (block
-// boundaries, the ends of the document) have no character and no letter
-const hasLetterAt = (analysis: DocAnalysis, pos: number): boolean => {
-  const char = charAt(analysis, pos);
+const hasLetterBefore = (doc: ProseMirrorNode, pos: number): boolean => {
+  const char = adjacentChar(doc, pos, "before");
+  return char !== undefined && isLetter(char);
+};
+
+const hasLetterAfter = (doc: ProseMirrorNode, pos: number): boolean => {
+  const char = adjacentChar(doc, pos, "after");
   return char !== undefined && isLetter(char);
 };
 
@@ -61,16 +83,18 @@ export const wordInsertMode = (state: EditorState, enabled: boolean): WordInsert
 };
 
 const planWordInsert = (
+  doc: ProseMirrorNode,
   analysis: DocAnalysis,
   caret: number,
   word: string,
   mode: WordInsertMode,
+  charLengthAt: (docPos: number) => number,
 ): WordInsertion => {
   // the checker skips spaces, so padding can never break a palindrome; it
   // only keeps the inserted word from fusing with a letter next to it
   const at = (pos: number, text: string) => {
-    const lead = hasLetterAt(analysis, pos - 1) ? " " : "";
-    const trail = hasLetterAt(analysis, pos) ? " " : "";
+    const lead = hasLetterBefore(doc, pos) ? " " : "";
+    const trail = hasLetterAfter(doc, pos) ? " " : "";
     return { pos, text: `${lead}${text}${trail}`, lead: lead.length };
   };
 
@@ -97,7 +121,7 @@ const planWordInsert = (
     return caretOnly(mirrorsItself(word) ? word : `${word} ${mirrorWord(word)}`);
   }
 
-  const mirrorPos = mirrorInsertDocPos(letters, before);
+  const mirrorPos = mirrorInsertDocPos(letters, before, charLengthAt);
   if (mirrorPos === undefined) {
     return caretOnly(word);
   }
@@ -128,7 +152,9 @@ export const wordInsertTransaction = (
   mode: WordInsertMode,
 ): Transaction => {
   const caret = state.selection.from;
-  const plan = planWordInsert(analyzeDoc(state.doc), caret, word, mode);
+  const plan = planWordInsert(state.doc, analyzeDoc(state.doc), caret, word, mode, (pos) =>
+    sourceCharLengthAt(state.doc, pos),
+  );
 
   const tr = state.tr;
   for (const insert of plan.inserts) {

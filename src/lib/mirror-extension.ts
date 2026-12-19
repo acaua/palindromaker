@@ -3,13 +3,14 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 
-import { isLetter, normalizeText } from "@/lib/check-palindrome";
+import { codePointUnits, isLetter, normalizeText } from "@/lib/check-palindrome";
 import { analyzeDoc } from "@/lib/doc-analysis";
 import {
   countLettersBefore,
   letterAtDocPos,
   mirrorDeleteDocPoses,
   mirrorInsertDocPos,
+  sourceCharLengthAt,
 } from "@/lib/mirror-edit";
 import { wordInsertTransaction, wordInsertMode } from "@/lib/word-insert";
 
@@ -77,17 +78,25 @@ const mirrorEdits = (
     step.slice.content.childCount === 1
   ) {
     const typed = step.slice.content.firstChild;
-    if (!typed?.isText || !typed.text || typed.text.length !== 1) {
+    if (!typed?.isText || !typed.text) {
       return null;
     }
-    const expansion = normalizeText(typed.text);
+    // one code point, not one UTF-16 unit: an astral letter is two units
+    // but still one typed character
+    const typedUnits = codePointUnits(typed.text);
+    if (typedUnits.length !== 1) {
+      return null;
+    }
+    const expansion = normalizeText(typedUnits[0].char);
     if (!isLetter(expansion)) {
       // letters pair up; anything the checker skips needs no mirror edit
       return null;
     }
 
     const pL = countLettersBefore(reading.letters, step.from);
-    const mirrorPos = mirrorInsertDocPos(reading.letters, pL);
+    const mirrorPos = mirrorInsertDocPos(reading.letters, pL, (pos) =>
+      sourceCharLengthAt(oldState.doc, pos),
+    );
     if (mirrorPos === undefined) {
       return null;
     }
@@ -103,36 +112,46 @@ const mirrorEdits = (
     const mirrored = units.length > 1 ? units.reverse().join("") : typed.text;
 
     // the typed character is already part of newState: positions at or after
-    // the insertion point shifted by one
-    const adjusted = mirrorPos >= step.from ? mirrorPos + 1 : mirrorPos;
+    // the insertion point shifted by the inserted character's width
+    const adjusted = mirrorPos >= step.from ? mirrorPos + typed.text.length : mirrorPos;
     return newState.tr.insertText(mirrored, adjusted).setMeta(mirrorPluginKey, { own: true });
   }
 
-  // plain deletion: a single character removed from an empty slice
-  if (step.to - step.from === 1 && step.slice.content.size === 0) {
+  // plain deletion: a single source character removed from an empty slice
+  if (step.slice.content.size === 0 && step.to > step.from) {
     const deleted = oldState.doc.textBetween(step.from, step.to, "\n", "\n");
-    if (deleted.length !== 1 || !isLetter(normalizeText(deleted))) {
+    const deletedUnits = codePointUnits(deleted);
+    if (deletedUnits.length !== 1 || !isLetter(normalizeText(deletedUnits[0].char))) {
       return null;
     }
+    // an astral letter is two UTF-16 units: the range and every position
+    // after the deletion shift by the full width
+    const width = deleted.length;
 
     const dL = letterAtDocPos(reading.letters, step.from);
     if (dL === undefined) {
       return null;
     }
-    const mirrorPoses = mirrorDeleteDocPoses(reading.letters, dL);
-    if (mirrorPoses.length === 0) {
+    const mirrorSpans = mirrorDeleteDocPoses(reading.letters, dL).map((pos) => ({
+      pos,
+      length: sourceCharLengthAt(oldState.doc, pos),
+    }));
+    if (mirrorSpans.length === 0) {
       // the deleted letters are the center: what remains still reads the
       // same both ways
       return null;
     }
 
     // the deleted character is already gone in newState: positions after
-    // the deletion point shifted back by one
-    const adjusted = mirrorPoses.map((pos) => (pos > step.from ? pos - 1 : pos));
+    // the deletion point shifted back by its width
+    const adjusted = mirrorSpans.map(({ pos, length }) => ({
+      pos: pos > step.from ? pos - width : pos,
+      length,
+    }));
     // deleting the later position first leaves the earlier ones valid
     const tr = newState.tr;
-    for (const pos of adjusted.sort((a, b) => b - a)) {
-      tr.delete(pos, pos + 1);
+    for (const { pos, length } of adjusted.sort((a, b) => b.pos - a.pos)) {
+      tr.delete(pos, pos + length);
     }
     return tr.setMeta(mirrorPluginKey, { own: true });
   }

@@ -7,6 +7,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { analyzeDoc } from "@/lib/doc-analysis";
 import type { DocAnalysis } from "@/lib/doc-analysis";
 import { centerHalves } from "@/lib/letter-space";
+import { sourceCharLengthAt } from "@/lib/mirror-edit";
 import {
   CENTER_CLASSES,
   GAP_BACKGROUND,
@@ -55,6 +56,11 @@ const computeBaseDecorations = (doc: ProseMirrorNode, analysis: DocAnalysis): De
   const { reading } = analysis;
   const decorations: Decoration[] = [];
 
+  // a decoration must cover the whole source character: an astral letter is
+  // two UTF-16 units, and splitting its surrogate pair would render it as
+  // replacement glyphs
+  const endOf = (pos: number): number => pos + sourceCharLengthAt(doc, pos);
+
   const center = reading.center;
   const halves = centerHalves(center);
   if (center && halves) {
@@ -64,17 +70,19 @@ const computeBaseDecorations = (doc: ProseMirrorNode, analysis: DocAnalysis): De
     // the halves come from letter space: a lone center is both at once
     if (halves.start === "both") {
       if (startPos !== undefined) {
-        decorations.push(Decoration.inline(startPos, startPos + 1, { class: CENTER_CLASSES.both }));
+        decorations.push(
+          Decoration.inline(startPos, endOf(startPos), { class: CENTER_CLASSES.both }),
+        );
       }
     } else {
       if (startPos !== undefined) {
         decorations.push(
-          Decoration.inline(startPos, startPos + 1, { class: CENTER_CLASSES[halves.start] }),
+          Decoration.inline(startPos, endOf(startPos), { class: CENTER_CLASSES[halves.start] }),
         );
       }
       if (endPos !== undefined) {
         decorations.push(
-          Decoration.inline(endPos, endPos + 1, { class: CENTER_CLASSES[halves.end] }),
+          Decoration.inline(endPos, endOf(endPos), { class: CENTER_CLASSES[halves.end] }),
         );
       }
     }
@@ -90,7 +98,7 @@ const computeBaseDecorations = (doc: ProseMirrorNode, analysis: DocAnalysis): De
     const to = endAt ?? lastMappedPos(analysis.positions, gapStart, gapEnd);
 
     if (from !== undefined && to !== undefined) {
-      decorations.push(Decoration.inline(from, to + 1, { class: GAP_BACKGROUND }));
+      decorations.push(Decoration.inline(from, endOf(to), { class: GAP_BACKGROUND }));
     }
   }
 
@@ -109,9 +117,12 @@ const computeCaretDecorations = (state: EditorState, analysis: DocAnalysis): Dec
     mirrorOrdinal === undefined ? undefined : analysis.reading.letters[mirrorOrdinal]?.at;
   if (mirrorPos === undefined) return [];
 
+  const pivotPos = state.selection.from;
   return [
-    Decoration.inline(mirrorPos, mirrorPos + 1, { class: MIRROR_BACKGROUND }),
-    Decoration.inline(state.selection.from, state.selection.from + 1, {
+    Decoration.inline(mirrorPos, mirrorPos + sourceCharLengthAt(state.doc, mirrorPos), {
+      class: MIRROR_BACKGROUND,
+    }),
+    Decoration.inline(pivotPos, pivotPos + sourceCharLengthAt(state.doc, pivotPos), {
       class: PIVOT_BACKGROUND,
     }),
   ];

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
+import { normalizeText } from "./check-palindrome";
 import { mirrorWord, mirrorsItself } from "./mirror-word";
 
 describe("mirrorWord", () => {
@@ -19,6 +20,14 @@ describe("mirrorWord", () => {
     expect(mirrorWord("a😀b")).toBe("b😀a");
     expect(mirrorWord("cafe\u0301")).toBe("e\u0301fac");
   });
+
+  test("reverses the normalized letters when graphemes expand into several", () => {
+    // a Hangul syllable normalizes into three jamo letters. Reversing the
+    // syllable as one grapheme does not reverse those letters, so the
+    // mirror must fall back to the reversed letter sequence.
+    expect(normalizeText(mirrorWord("한"))).toBe("ᆫᅡᄒ");
+    expect(normalizeText(mirrorWord("가나"))).toBe("ᅡ나ᄀ");
+  });
 });
 
 describe("mirrorsItself", () => {
@@ -29,5 +38,12 @@ describe("mirrorsItself", () => {
 
   test("is false when the mirror differs", () => {
     expect(mirrorsItself("casa")).toBe(false);
+  });
+
+  test("checks normalized letters, not graphemes, for expanding scripts", () => {
+    // 한 reads as 한, whose reverse is ᆫᅡᄒ — not a palindrome even though
+    // reversing its single grapheme returns the same syllable
+    expect(mirrorsItself("한")).toBe(false);
+    expect(mirrorsItself("가나")).toBe(false);
   });
 });

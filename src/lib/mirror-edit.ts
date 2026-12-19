@@ -53,12 +53,34 @@ export const letterAtDocPos = (letters: readonly Letter[], docPos: number): numb
   return index === -1 ? undefined : index;
 };
 
+// Minimal document surface needed to measure one source character in UTF-16
+// units (a ProseMirror Node satisfies it).
+export interface SourceDoc {
+  content: { size: number };
+  textBetween: (from: number, to: number, blockSeparator?: string, leafText?: string) => string;
+}
+
+// UTF-16 length of the source character starting at docPos: 2 for an astral
+// code point, 1 for a BMP character. Callers that insert or delete mirror
+// positions use this so a decoration or edit never lands inside a surrogate
+// pair.
+export const sourceCharLengthAt = (doc: SourceDoc, docPos: number): number => {
+  if (docPos < 0 || docPos >= doc.content.size) return 1;
+  const end = Math.min(docPos + 2, doc.content.size);
+  const codePoint = doc.textBetween(docPos, end, "\n", "\n").codePointAt(0);
+  return codePoint !== undefined && codePoint > 0xffff ? 2 : 1;
+};
+
 // doc position (pre-edit coordinates) where a character inserted before
 // letter ordinal pL must be duplicated so the text stays a palindrome;
 // undefined when there is no whole-character mirror position (empty text,
 // or the mirror point falls inside a character a normalization expanded
 // into)
-export const mirrorInsertDocPos = (letters: readonly Letter[], pL: number): number | undefined => {
+export const mirrorInsertDocPos = (
+  letters: readonly Letter[],
+  pL: number,
+  charLengthAt: (docPos: number) => number = () => 1,
+): number | undefined => {
   const total = letters.length;
   if (total === 0) {
     return undefined;
@@ -68,9 +90,9 @@ export const mirrorInsertDocPos = (letters: readonly Letter[], pL: number): numb
   if (mirror === total) {
     // insertion at the very start mirrors to after the last source
     // character — the letter it lands before may be an expansion letter
-    // sharing one
+    // sharing one, and the character itself may be an astral code point
     const last = sourcePosOf(letters, total - 1);
-    return last === undefined ? undefined : last + 1;
+    return last === undefined ? undefined : last + charLengthAt(last);
   }
   // the mirror point sits before letter `mirror`: a letter with a position
   // starts its source character there, so the insert lands before it; an

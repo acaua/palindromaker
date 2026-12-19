@@ -71,7 +71,13 @@ export const evaluateChallenge = (challenge: Challenge, raw: string): ChallengeS
     case "center": {
       if (!reading.center) return "wrongCenter";
       const [start, end] = reading.center;
-      return letters.slice(start, end + 1) === lettersOf(challenge.center) ? "met" : "wrongCenter";
+      // letters is indexed by code point, not UTF-16 unit: slice by code
+      // points so an astral letter before the center cannot shift it
+      return Array.from(letters)
+        .slice(start, end + 1)
+        .join("") === lettersOf(challenge.center)
+        ? "met"
+        : "wrongCenter";
     }
     case "length":
       if (letters.length < challenge.min) return "tooShort";
