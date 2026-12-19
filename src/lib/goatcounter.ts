@@ -1,7 +1,7 @@
 // GoatCounter analytics, React-free: main.tsx injects the script, and the
-// router (src/router.tsx) counts one pageview per route. The script loads
-// with no_onload so the initial route is counted here too — full page loads
-// and SPA navigations go through the same countRoute().
+// router (src/router.tsx) counts one pageview per destination route. The
+// script loads with no_onload so the initial route is counted here too — full
+// page loads and SPA navigations go through the same countRoute().
 import { routePath } from "@/lib/route-path";
 
 declare global {
@@ -33,7 +33,9 @@ const countNow = (path: string): void => {
 export const countRoute = (path: string): void => {
   // a document id is a local identifier, not an analytics dimension
   const normalized = routePath(path);
-  if (!enabled || normalized === lastCounted) return;
+  // "/" is only the launcher: it replaces itself with /d/:id, so counting
+  // it would record every visit to the root twice
+  if (!enabled || normalized === "/" || normalized === lastCounted) return;
   // count() exists only once the script has loaded; earlier navigations
   // queue in order and are flushed on the script's load event, not lost
   if (window.goatcounter?.count) countNow(normalized);
