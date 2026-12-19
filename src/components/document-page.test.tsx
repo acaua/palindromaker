@@ -97,6 +97,64 @@ describe("DocumentPage", () => {
     expect(screen.queryByText(messages.en["app.tagline"])).toBeNull();
   });
 
+  test("a title saves while typing without waiting for blur", async () => {
+    const environment = openAppEnvironment({
+      storage: new MemoryStorage(),
+      detectedLanguages: ["en"],
+    });
+    const id = await environment.documents.create({ text: "", index: false });
+
+    renderDocument(environment, id!);
+    const input = (await screen.findByRole("textbox", {
+      name: "Document title",
+    })) as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "A kept title" } });
+    expect(input.value).toBe("A kept title");
+    // no blur event: the debounce alone persists the title and, because a
+    // title counts as document content, indexes the pending draft
+    await waitFor(() => expect(environment.documents.meta(id!)?.title).toBe("A kept title"));
+    expect(input.value).toBe("A kept title");
+  });
+
+  test("pagehide flushes a title that is still inside the debounce", async () => {
+    const environment = openAppEnvironment({
+      storage: new MemoryStorage(),
+      detectedLanguages: ["en"],
+    });
+    const id = await environment.documents.create({ text: "Level", index: true });
+
+    renderDocument(environment, id!);
+    const input = (await screen.findByRole("textbox", {
+      name: "Document title",
+    })) as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "Closing now" } });
+    expect(environment.documents.meta(id!)?.title).toBeNull();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(environment.documents.meta(id!)?.title).toBe("Closing now");
+  });
+
+  test("a failed title write keeps what the user typed", async () => {
+    const environment = openAppEnvironment({
+      storage: new MemoryStorage(),
+      detectedLanguages: ["en"],
+    });
+    const id = await environment.documents.create({ text: "Level", index: true });
+    const rename = vi.fn(() => null);
+    const failing = { ...environment, documents: { ...environment.documents, rename } };
+
+    renderDocument(failing, id!);
+    const input = (await screen.findByRole("textbox", {
+      name: "Document title",
+    })) as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "Still typing" } });
+    fireEvent.blur(input);
+    expect(rename).toHaveBeenCalledWith(id, "Still typing", "Level");
+    expect(input.value).toBe("Still typing");
+  });
+
   test("a missing document does not mark itself live", async () => {
     const environment = openAppEnvironment({
       storage: new MemoryStorage(),

@@ -130,6 +130,24 @@ const preferredTitle = (
   return importedIsNewer ? imported : current;
 };
 
+// Whether merging changed anything in a version list. Length alone misses
+// an imported copy that upgrades an existing version with a pin or a
+// palindromic flag while keeping the same entries.
+const versionsChanged = (before: readonly Version[], after: readonly Version[]): boolean =>
+  before.length !== after.length ||
+  before.some((entry, index) => {
+    const next = after[index];
+    return (
+      next === undefined ||
+      next.id !== entry.id ||
+      next.at !== entry.at ||
+      next.text !== entry.text ||
+      next.kind !== entry.kind ||
+      (next.pinned === true) !== (entry.pinned === true) ||
+      (next.palindromic === true) !== (entry.palindromic === true)
+    );
+  });
+
 // Merge a parsed backup into the current library. Documents pair by their
 // normalized current text; the newer updatedAt wins the text, a star on
 // either side survives, a custom title is never replaced by a derived one,
@@ -188,7 +206,7 @@ export const mergeDocuments = (
       next.createdAt !== existing.createdAt ||
       next.updatedAt !== existing.updatedAt ||
       next.starred !== existing.starred ||
-      versions.length !== existing.versions.length;
+      versionsChanged(existing.versions, versions);
     if (changed) {
       byKey.set(key, next);
       updated += 1;

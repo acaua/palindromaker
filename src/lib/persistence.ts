@@ -86,6 +86,11 @@ export const createPersistence = (
   let conflicted = false;
   let inFlight = false;
   let queued = false;
+  // Invalidates an async adopt (a storage-event read or choosing "theirs")
+  // when a newer event, a local edit or a save starts. Without it, an
+  // untouched-tab read that resolves after the user starts typing would
+  // replace the keystroke and then lose it.
+  let adoptToken = 0;
   // Where "keep mine" should rebase. It starts as a re-read so a conflict
   // raised before the first save still resolves against the record.
   let rebaseOn: RebaseTarget = "re-read";
@@ -98,6 +103,7 @@ export const createPersistence = (
   };
 
   const raiseConflict = (rebase: RebaseTarget) => {
+    adoptToken += 1;
     rebaseOn = rebase;
     rememberMine();
     queued = false;
@@ -107,6 +113,7 @@ export const createPersistence = (
   };
 
   const adopt = (stored: StoredDocument) => {
+    adoptToken += 1;
     // emitUpdate: false — the content now matches storage
     editor.commands.setContent(stored.doc, { emitUpdate: false });
     syncedWith = stored.revision;
@@ -167,19 +174,34 @@ export const createPersistence = (
   };
 
   const scheduleSave = () => {
+    adoptToken += 1;
     editedHere = true;
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(flush, delay);
   };
 
-  const handleStorage = (event: Event) => {
-    if ((event as StorageEvent).key !== revisionKey) return;
-    if (editedHere || inFlight) {
-      raiseConflict("re-read");
+  // Adopt an incoming copy only if no newer event, local edit or save has
+  // happened since the read started. A tab that started typing while the
+  // read was pending must enter the conflict path instead of losing the
+  // keystroke to the slower read.
+  const adoptWhenStillUntouched = (stored: StoredDocument | null) => {
+    if (editedHere || inFlight || conflicted) {
+      if (!conflicted) raiseConflict("re-read");
       return;
     }
+    if (stored) adopt(stored);
+  };
+
+  const handleStorage = (event: Event) => {
+    if ((event as StorageEvent).key !== revisionKey) return;
+    if (editedHere || inFlight || conflicted) {
+      if (!conflicted) raiseConflict("re-read");
+      return;
+    }
+    const token = ++adoptToken;
     void readStoredDocument(backend, schema, docId).then((incoming) => {
-      if (incoming) adopt(incoming);
+      if (token !== adoptToken) return;
+      adoptWhenStillUntouched(incoming);
     });
   };
 
@@ -187,8 +209,13 @@ export const createPersistence = (
     conflicted = false;
     if (choice === "theirs") {
       clearJournal(storage, docId);
+      // Discarding the local side makes this tab untouched again; a read
+      // that resolves after new typing is invalidated by the token/check.
+      editedHere = false;
+      const token = ++adoptToken;
       void readStoredDocument(backend, schema, docId).then((incoming) => {
-        if (incoming) adopt(incoming);
+        if (token !== adoptToken) return;
+        adoptWhenStillUntouched(incoming);
       });
       return;
     }
