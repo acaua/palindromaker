@@ -21,10 +21,9 @@ test("keeps astral letters whole and mirrors them while editing", async ({ page 
   expect(await editable.textContent()).not.toContain("\uFFFD");
 
   // start from empty, turn mirror editing on, then type an ordinary letter
-  // followed by an astral one: the astral letter must be mirrored too
-  await editable.click();
-  await page.keyboard.press("Meta+A");
-  await page.keyboard.press("Backspace");
+  // followed by an astral one: the astral letter must be mirrored too.
+  // clearEditor is platform-neutral (Meta+A is not select-all on Linux CI).
+  await clearEditor(page);
   const mirror = page.getByRole("button", { name: "Mirror editing" });
   if ((await mirror.getAttribute("aria-pressed")) !== "true") await mirror.click();
   await page.keyboard.type("a");
