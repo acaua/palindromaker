@@ -32,11 +32,12 @@ const meta = (id: string, text: string, overrides: Partial<DocumentMeta> = {}): 
   ...overrides,
 });
 
-const seed = (documents: DocumentMeta[], texts: Record<string, string>) => {
-  localStorage.setItem(
-    DOCS_INDEX_KEY,
-    JSON.stringify({ version: 1, documents, lastBackupAt: null }),
-  );
+const seed = (
+  documents: DocumentMeta[],
+  texts: Record<string, string>,
+  lastBackupAt: string | null = null,
+) => {
+  localStorage.setItem(DOCS_INDEX_KEY, JSON.stringify({ version: 1, documents, lastBackupAt }));
   for (const [id, text] of Object.entries(texts)) {
     localStorage.setItem(
       docKey(id),
@@ -311,6 +312,46 @@ describe("the library", () => {
       };
       expect(index.lastBackupAt).not.toBeNull();
     });
+  });
+
+  test("an old backup shows a suggestion to download a fresh one", async () => {
+    const old = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    seed([meta("one", "Level", { starred: true })], { one: "Level" }, old);
+    await renderLibrary();
+
+    expect(
+      screen.getByText(
+        "It has been a while since your last backup — downloading a fresh one is a good idea.",
+      ),
+    ).not.toBeNull();
+  });
+
+  test("many documents changed since a recent backup shows the nudge", async () => {
+    const lastBackupAt = new Date(Date.now() - 60_000).toISOString();
+    const updatedAt = new Date().toISOString();
+    const documents = Array.from({ length: 10 }, (_, index) =>
+      meta(`doc-${index}`, "Level", { starred: true, updatedAt }),
+    );
+    seed(
+      documents,
+      Object.fromEntries(documents.map((document) => [document.id, "Level"])),
+      lastBackupAt,
+    );
+    await renderLibrary();
+
+    expect(
+      screen.getByText(
+        "Many documents changed since your last backup — consider downloading a fresh one.",
+      ),
+    ).not.toBeNull();
+  });
+
+  test("a fresh backup with few changes shows no nudge", async () => {
+    const lastBackupAt = new Date(Date.now() - 60_000).toISOString();
+    seed([meta("one", "Level", { starred: true })], { one: "Level" }, lastBackupAt);
+    await renderLibrary();
+
+    expect(screen.queryByText(/downloading a fresh one|consider downloading/)).toBeNull();
   });
 
   test("a backup imports its documents and reports the merge", async () => {

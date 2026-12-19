@@ -290,12 +290,17 @@ export const en = {
   "saved.backup": "Back up",
   "saved.copyBackup": "Copy backup",
   "saved.import": "Import",
-  "saved.backupHint": "A backup file holds every document and its versions.",
+  "saved.backupHint":
+    "A backup file holds every document and its versions. Download one now and then — it is the only copy that survives clearing this browser.",
   "saved.storageUsage": "Browser storage: {used} of {quota}",
   "saved.storageUsageNoQuota": "Browser storage: {used}",
   "saved.lastBackup": "Last backup: {when}",
   "saved.neverBackedUp": "Not backed up yet.",
   "saved.changesSince": "{count} changes since",
+  "saved.backupNudgeStale":
+    "It has been a while since your last backup — downloading a fresh one is a good idea.",
+  "saved.backupNudgeGrown":
+    "Many documents changed since your last backup — consider downloading a fresh one.",
   "saved.importTitle": "Import a backup",
   "saved.importHint": "Choose a backup file or paste its contents.",
   "saved.importFile": "Backup file",

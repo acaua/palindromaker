@@ -304,12 +304,17 @@ export const de: Table = {
   "saved.backup": "Sichern",
   "saved.copyBackup": "Sicherung kopieren",
   "saved.import": "Importieren",
-  "saved.backupHint": "Eine Sicherungsdatei enthält alle Dokumente und ihre Versionen.",
+  "saved.backupHint":
+    "Eine Sicherungsdatei enthält jedes Dokument und seine Versionen. Lade hin und wieder eine herunter — nur diese Kopie übersteht das Löschen der Browserdaten.",
   "saved.storageUsage": "Browserspeicher: {used} von {quota}",
   "saved.storageUsageNoQuota": "Browserspeicher: {used}",
   "saved.lastBackup": "Letzte Sicherung: {when}",
   "saved.neverBackedUp": "Noch nicht gesichert.",
   "saved.changesSince": "{count} Änderungen seither",
+  "saved.backupNudgeStale":
+    "Deine letzte Sicherung ist eine Weile her — eine neue Sicherung wäre sinnvoll.",
+  "saved.backupNudgeGrown":
+    "Seit deiner letzten Sicherung haben sich viele Dokumente geändert — eine neue Sicherung wäre sinnvoll.",
   "saved.importTitle": "Sicherung importieren",
   "saved.importHint": "Wähle eine Sicherungsdatei oder füge ihren Inhalt ein.",
   "saved.importFile": "Sicherungsdatei",

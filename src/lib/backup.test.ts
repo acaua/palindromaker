@@ -4,6 +4,7 @@ import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
   MAX_BACKUP_CHARS,
+  backupNudge,
   buildBackup,
   mergeDocuments,
   parseBackup,
@@ -207,5 +208,42 @@ describe("pruneModels", () => {
     expect(pruned).toHaveLength(MAX_DOCUMENTS);
     expect(pruned.some((doc) => doc.id === "doc-0")).toBe(false);
     expect(pruned.some((doc) => doc.id === `doc-${MAX_DOCUMENTS + 1}`)).toBe(true);
+  });
+});
+
+describe("backupNudge", () => {
+  const now = Date.parse("2026-12-19T12:00:00.000Z");
+  const doc = (updatedAt: string) => ({ updatedAt });
+
+  test("no nudge without a previous backup or a valid date", () => {
+    expect(backupNudge({ lastBackupAt: null, now, documents: [] })).toBeNull();
+    expect(backupNudge({ lastBackupAt: "not a date", now, documents: [] })).toBeNull();
+  });
+
+  test("an old backup is stale even when little changed", () => {
+    expect(
+      backupNudge({
+        lastBackupAt: "2026-11-18T12:00:00.000Z",
+        now,
+        documents: [doc("2026-11-19T12:00:00.000Z")],
+      }),
+    ).toBe("stale");
+  });
+
+  test("many documents changed since a recent backup is a nudge", () => {
+    const lastBackupAt = "2026-12-18T12:00:00.000Z";
+    const changed = Array.from({ length: 10 }, () => doc("2026-12-19T10:00:00.000Z"));
+    expect(backupNudge({ lastBackupAt, now, documents: changed })).toBe("grown");
+    expect(backupNudge({ lastBackupAt, now, documents: changed.slice(0, 9) })).toBeNull();
+  });
+
+  test("a fresh backup with few changes stays quiet", () => {
+    expect(
+      backupNudge({
+        lastBackupAt: "2026-12-18T12:00:00.000Z",
+        now,
+        documents: [doc("2026-12-18T11:00:00.000Z")],
+      }),
+    ).toBeNull();
   });
 });

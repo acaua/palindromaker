@@ -302,12 +302,17 @@ export const fr: Table = {
   "saved.backup": "Sauvegarder",
   "saved.copyBackup": "Copier la sauvegarde",
   "saved.import": "Importer",
-  "saved.backupHint": "Un fichier de sauvegarde contient tous les documents et leurs versions.",
+  "saved.backupHint":
+    "Un fichier de sauvegarde contient tous les documents et leurs versions. Téléchargez-en un de temps en temps — c’est la seule copie qui survit à l’effacement des données du navigateur.",
   "saved.storageUsage": "Stockage du navigateur : {used} sur {quota}",
   "saved.storageUsageNoQuota": "Stockage du navigateur : {used}",
   "saved.lastBackup": "Dernière sauvegarde : {when}",
   "saved.neverBackedUp": "Pas encore sauvegardé.",
   "saved.changesSince": "{count} modifications depuis",
+  "saved.backupNudgeStale":
+    "Votre dernière sauvegarde date un peu — en télécharger une nouvelle serait judicieux.",
+  "saved.backupNudgeGrown":
+    "Beaucoup de documents ont changé depuis votre dernière sauvegarde — pensez à en télécharger une nouvelle.",
   "saved.importTitle": "Importer une sauvegarde",
   "saved.importHint": "Choisissez un fichier de sauvegarde ou collez son contenu.",
   "saved.importFile": "Fichier de sauvegarde",

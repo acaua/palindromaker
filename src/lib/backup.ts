@@ -217,3 +217,28 @@ export const pruneModels = (documents: DocumentModel[]): DocumentModel[] => {
   }
   return kept;
 };
+
+// The library's gentle reminder that the only durable copy is getting stale.
+// "never" is already shown by the ordinary last-backup line; a nudge needs a
+// previous backup and either age or a meaningful amount of new writing.
+export const BACKUP_NUDGE_DAYS = 30;
+export const BACKUP_NUDGE_CHANGED_DOCUMENTS = 10;
+
+export type BackupNudge = "stale" | "grown" | null;
+
+export const backupNudge = ({
+  lastBackupAt,
+  now = Date.now(),
+  documents,
+}: {
+  lastBackupAt: string | null;
+  now?: number;
+  documents: readonly { updatedAt: string }[];
+}): BackupNudge => {
+  if (!lastBackupAt) return null;
+  const backedUp = Date.parse(lastBackupAt);
+  if (Number.isNaN(backedUp)) return null;
+  if (now - backedUp >= BACKUP_NUDGE_DAYS * 86_400_000) return "stale";
+  const changed = documents.filter((meta) => Date.parse(meta.updatedAt) > backedUp).length;
+  return changed >= BACKUP_NUDGE_CHANGED_DOCUMENTS ? "grown" : null;
+};

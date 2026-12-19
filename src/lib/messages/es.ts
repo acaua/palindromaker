@@ -300,12 +300,17 @@ export const es: Table = {
   "saved.backup": "Hacer copia",
   "saved.copyBackup": "Copiar copia",
   "saved.import": "Importar",
-  "saved.backupHint": "Un archivo de copia guarda todos los documentos y sus versiones.",
+  "saved.backupHint":
+    "Un archivo de copia de seguridad contiene todos los documentos y sus versiones. Descarga uno de vez en cuando: es la única copia que sobrevive al borrado de los datos del navegador.",
   "saved.storageUsage": "Almacenamiento del navegador: {used} de {quota}",
   "saved.storageUsageNoQuota": "Almacenamiento del navegador: {used}",
   "saved.lastBackup": "Última copia: {when}",
   "saved.neverBackedUp": "Aún sin copia de seguridad.",
   "saved.changesSince": "{count} cambios desde entonces",
+  "saved.backupNudgeStale":
+    "Hace un tiempo que no haces una copia de seguridad: sería buena idea descargar una nueva.",
+  "saved.backupNudgeGrown":
+    "Muchos documentos han cambiado desde tu última copia de seguridad: conviene descargar una nueva.",
   "saved.importTitle": "Importar una copia",
   "saved.importHint": "Elige un archivo de copia o pega su contenido.",
   "saved.importFile": "Archivo de copia",

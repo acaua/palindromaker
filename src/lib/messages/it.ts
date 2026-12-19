@@ -298,12 +298,17 @@ export const it: Table = {
   "saved.backup": "Esegui backup",
   "saved.copyBackup": "Copia backup",
   "saved.import": "Importa",
-  "saved.backupHint": "Un file di backup contiene tutti i documenti e le loro versioni.",
+  "saved.backupHint":
+    "Un file di backup contiene ogni documento e le sue versioni. Scaricane uno di tanto in tanto: è l’unica copia che sopravvive alla cancellazione dei dati del browser.",
   "saved.storageUsage": "Archiviazione del browser: {used} di {quota}",
   "saved.storageUsageNoQuota": "Archiviazione del browser: {used}",
   "saved.lastBackup": "Ultimo backup: {when}",
   "saved.neverBackedUp": "Nessun backup ancora.",
   "saved.changesSince": "{count} modifiche da allora",
+  "saved.backupNudgeStale":
+    "È passato un po’ dall’ultimo backup: sarebbe utile scaricarne uno nuovo.",
+  "saved.backupNudgeGrown":
+    "Molti documenti sono cambiati dall’ultimo backup: conviene scaricarne uno nuovo.",
   "saved.importTitle": "Importa un backup",
   "saved.importHint": "Scegli un file di backup o incolla il suo contenuto.",
   "saved.importFile": "File di backup",
