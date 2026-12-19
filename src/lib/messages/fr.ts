@@ -377,6 +377,8 @@ export const fr: Table = {
   "versionHint.message": "Une version a été conservée.",
   "versionHint.open": "Voir l’historique",
   "versionHint.dismiss": "Compris",
+  "palindromeRestore.message": "C’était un palindrome — restaure la version de {time}.",
+  "palindromeRestore.dismiss": "Ignorer",
   "nav.daily": "Défi",
   "meta.daily": "Défi du jour",
   "challenge.title": "Défi du jour",

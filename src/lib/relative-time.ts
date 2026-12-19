@@ -20,6 +20,22 @@ const formatterFor = (lang: UiLanguage): Intl.RelativeTimeFormat => {
   return formatter;
 };
 
+// "10:42" in the UI language's locale; "" for an unparseable timestamp
+const clockFormatters = new Map<UiLanguage, Intl.DateTimeFormat>();
+export const formatClockTime = (iso: string, lang: UiLanguage): string => {
+  const time = Date.parse(iso);
+  if (Number.isNaN(time)) return "";
+  let formatter = clockFormatters.get(lang);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(UI_LANGUAGE_LOCALES[lang], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    clockFormatters.set(lang, formatter);
+  }
+  return formatter.format(time);
+};
+
 // "2 days ago" / "há 2 dias"; "" when the timestamp is not a real date
 export const formatRelativeTime = (iso: string, lang: UiLanguage, now = Date.now()): string => {
   const time = Date.parse(iso);

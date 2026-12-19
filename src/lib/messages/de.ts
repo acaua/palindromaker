@@ -379,6 +379,8 @@ export const de: Table = {
   "versionHint.message": "Eine Version wurde aufbewahrt.",
   "versionHint.open": "Verlauf ansehen",
   "versionHint.dismiss": "Verstanden",
+  "palindromeRestore.message": "Das war ein Palindrom — stelle die Version von {time} wieder her.",
+  "palindromeRestore.dismiss": "Ausblenden",
   "nav.daily": "Aufgabe",
   "meta.daily": "Tagesaufgabe",
   "challenge.title": "Tagesaufgabe",

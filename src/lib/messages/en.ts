@@ -359,6 +359,8 @@ export const en = {
   "versionHint.message": "A version was kept.",
   "versionHint.open": "See history",
   "versionHint.dismiss": "Got it",
+  "palindromeRestore.message": "That was a palindrome — restore the {time} version.",
+  "palindromeRestore.dismiss": "Dismiss",
   "nav.daily": "Challenge",
   "meta.daily": "Daily challenge",
   "challenge.title": "Daily challenge",

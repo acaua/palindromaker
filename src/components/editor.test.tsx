@@ -1,15 +1,24 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { RefObject } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
+import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import Editor from "@/components/editor";
 import type { FinderHandle } from "@/components/editor";
+import { openAppEnvironment } from "@/lib/app-environment";
 import type { AttachedChallenge } from "@/lib/challenge";
+import { conflictKey } from "@/lib/conflict-recovery";
+import { localBackend } from "@/lib/content-backend";
 import { DOCS_INDEX_KEY, docKey } from "@/lib/documents";
+import { versionsKey } from "@/lib/versions";
 import type { DocumentSession } from "@/lib/editor-session";
 import { readPrefs } from "@/lib/prefs";
 import { textToDoc } from "@/lib/share-link";
-import { renderWithQuery } from "@/test/query-client";
+import {
+  createTestQueryClient,
+  renderWithQuery,
+  TestQueryClientProvider,
+} from "@/test/query-client";
 
 // the real loader fetches megabytes; the panel only needs it to settle
 vi.mock("@/lib/dictionary", async (importOriginal) => {
@@ -219,6 +228,142 @@ describe("Editor", () => {
 
     expect(await screen.findByText("Practice complete — nice work.")).not.toBeNull();
     expect(localStorage.getItem("palindromaker:challenge:v1")).toBeNull();
+  });
+
+  test("breaking a palindrome offers the newest palindromic version and restores it", async () => {
+    const at = new Date(2026, 8, 8, 10, 42).toISOString();
+    localStorage.setItem(
+      versionsKey("test-doc"),
+      JSON.stringify({
+        version: 1,
+        entries: [
+          {
+            id: "pal",
+            text: "A b, b a",
+            at,
+            kind: "auto",
+            palindromic: true,
+          },
+        ],
+      }),
+    );
+    renderEditor(makeSession({ content: textToDoc("A b, b a") }));
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    textbox.focus();
+    fireEvent.paste(textbox, { clipboardData: { getData: () => "x" } });
+
+    expect(await screen.findByText(/That was a palindrome/)).not.toBeNull();
+    expect(screen.getByText(/10:42/)).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+
+    await waitFor(() => expect(textbox.textContent).toBe("A b, b a"));
+    expect(screen.queryByText(/That was a palindrome/)).toBeNull();
+  });
+
+  test("dismissing the palindrome restore strip hides it until the next break", async () => {
+    localStorage.setItem(
+      versionsKey("test-doc"),
+      JSON.stringify({
+        version: 1,
+        entries: [
+          {
+            id: "pal",
+            text: "A b, b a",
+            at: new Date(2026, 8, 8, 10, 42).toISOString(),
+            kind: "auto",
+            palindromic: true,
+          },
+        ],
+      }),
+    );
+    renderEditor(makeSession({ content: textToDoc("A b, b a") }));
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    textbox.focus();
+    fireEvent.paste(textbox, { clipboardData: { getData: () => "x" } });
+
+    expect(await screen.findByText(/That was a palindrome/)).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(screen.queryByText(/That was a palindrome/)).toBeNull();
+  });
+
+  test("the restore strip refuses to restore when the current text cannot be kept", async () => {
+    localStorage.setItem(
+      versionsKey("test-doc"),
+      JSON.stringify({
+        version: 1,
+        entries: [
+          {
+            id: "pal",
+            text: "A b, b a",
+            at: new Date(2026, 8, 8, 10, 42).toISOString(),
+            kind: "auto",
+            palindromic: true,
+          },
+        ],
+      }),
+    );
+    const environment = openAppEnvironment({
+      backend: { ...localBackend(localStorage), writeVersions: async () => false },
+    });
+    render(
+      <AppEnvironmentProvider environment={environment}>
+        <TestQueryClientProvider client={createTestQueryClient()}>
+          <Editor session={makeSession({ content: textToDoc("A b, b a") })} finder={makeFinder()} />
+        </TestQueryClientProvider>
+      </AppEnvironmentProvider>,
+    );
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    textbox.focus();
+    fireEvent.paste(textbox, { clipboardData: { getData: () => "x" } });
+
+    await screen.findByText(/That was a palindrome/);
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+
+    // the failed snapshot raises the at-risk strip, which outranks the offer;
+    // the text is not replaced without a copy
+    expect(
+      await screen.findByText(/The text is kept, but this version couldn’t be added to history/),
+    ).not.toBeNull();
+    expect(textbox.textContent).toContain("x");
+    expect(screen.queryByText(/That was a palindrome/)).toBeNull();
+  });
+
+  test("the restore strip waits below conflict recovery in the strip slot", async () => {
+    localStorage.setItem(
+      versionsKey("test-doc"),
+      JSON.stringify({
+        version: 1,
+        entries: [
+          {
+            id: "pal",
+            text: "A b, b a",
+            at: new Date(2026, 8, 8, 10, 42).toISOString(),
+            kind: "auto",
+            palindromic: true,
+          },
+        ],
+      }),
+    );
+    localStorage.setItem(
+      conflictKey("test-doc"),
+      JSON.stringify({
+        version: 1,
+        at: new Date().toISOString(),
+        text: "Old text",
+        doc: textToDoc("Old text"),
+      }),
+    );
+    renderEditor(makeSession({ content: textToDoc("A b, b a") }));
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    textbox.focus();
+    fireEvent.paste(textbox, { clipboardData: { getData: () => "x" } });
+
+    expect(await screen.findByText(/text from another tab/)).not.toBeNull();
+    expect(screen.queryByText(/That was a palindrome/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(await screen.findByText(/That was a palindrome/)).not.toBeNull();
   });
 
   test("a challenge banner names the rule still missing", async () => {

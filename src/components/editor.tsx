@@ -7,6 +7,7 @@ import { useAppEnvironment } from "@/components/app-environment-context";
 import ChallengeBanner from "@/components/challenge-banner";
 import ConflictRecovery from "@/components/conflict-recovery";
 import HistoryDrawer from "@/components/history-drawer";
+import PalindromeRestoreStrip from "@/components/palindrome-restore-strip";
 import { useI18n } from "@/hooks/use-i18n";
 import { evaluateChallenge } from "@/lib/challenge";
 import type { AttachedChallenge } from "@/lib/challenge";
@@ -20,7 +21,7 @@ import type { DocumentSession } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
 import { textToDoc } from "@/lib/share-link";
-import type { VersionKind } from "@/lib/versions";
+import type { Version, VersionKind } from "@/lib/versions";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { useEditorPersistence } from "@/hooks/use-editor-persistence";
 import { useVersionCapture } from "@/hooks/use-version-capture";
@@ -52,7 +53,7 @@ export default function Editor({
   // null when the document was not opened from the daily challenge
   challenge?: AttachedChallenge | null;
 }) {
-  const { prefs, storage, backend, documents } = useAppEnvironment();
+  const { prefs, storage, backend, documents, versions } = useAppEnvironment();
   const { t } = useI18n();
 
   const editorExtensions = useMemo(
@@ -196,6 +197,79 @@ export default function Editor({
     onCaptured,
     onFailed: onVersionProblem,
   });
+
+  // When the text flips from a palindrome to not, offer the newest stored
+  // palindromic reading once. The trigger is a primitive transition, so this
+  // effect never runs per keystroke; a lookup that finishes after the text
+  // changed again is dropped.
+  const [palindromeRestore, setPalindromeRestore] = useState<Version | null>(null);
+  const [restoreProblem, setRestoreProblem] = useState(false);
+  const rawRef = useRef(currentFacts.raw);
+  const previousPalindromeRef = useRef<boolean | null>(null);
+  const restoreLookupRef = useRef(0);
+  const isPalindrome = facts?.isPalindrome;
+  const hasLetters = facts?.hasLetters;
+  useEffect(() => {
+    rawRef.current = currentFacts.raw;
+  }, [currentFacts.raw]);
+  useEffect(() => {
+    if (isPalindrome === undefined || hasLetters === undefined) return;
+    const was = previousPalindromeRef.current;
+    previousPalindromeRef.current = isPalindrome;
+    if (isPalindrome || !hasLetters) {
+      const run = ++restoreLookupRef.current;
+      // clearing after the commit keeps the effect free of synchronous state
+      // updates; the render condition below already hides the strip
+      void Promise.resolve().then(() => {
+        if (restoreLookupRef.current !== run) return;
+        setPalindromeRestore(null);
+        setRestoreProblem(false);
+      });
+      return () => {
+        restoreLookupRef.current += 1;
+      };
+    }
+    if (was !== true) return;
+    const run = ++restoreLookupRef.current;
+    void versions.read(session.docId).then((read) => {
+      if (restoreLookupRef.current !== run || read.corrupt) return;
+      const match = [...read.state.entries]
+        .reverse()
+        .find((entry) => entry.palindromic === true && entry.text !== rawRef.current);
+      if (match) {
+        setPalindromeRestore(match);
+        setRestoreProblem(false);
+      } else {
+        setPalindromeRestore(null);
+      }
+    });
+    return () => {
+      restoreLookupRef.current += 1;
+    };
+  }, [isPalindrome, hasLetters, session.docId, versions]);
+
+  const restoreText = useCallback(
+    (text: string) => {
+      editor?.commands.setContent(textToDoc(text));
+      editor?.commands.focus("end");
+    },
+    [editor],
+  );
+
+  const restoreFromStrip = () => {
+    if (!palindromeRestore) return;
+    const text = palindromeRestore.text;
+    setRestoreProblem(false);
+    void (async () => {
+      const outcome = await saveVersion();
+      if (outcome === "failed" || outcome === "too_long") {
+        setRestoreProblem(true);
+        return;
+      }
+      setPalindromeRestore(null);
+      restoreText(text);
+    })();
+  };
 
   // the star is the document's "saved" state; the confirmation is tied to the
   // text it was about, so editing hides it without an effect
@@ -358,6 +432,17 @@ export default function Editor({
         <WorkAtRisk raw={currentFacts.raw} kind="blocked" />
       ) : risk !== null ? (
         <WorkAtRisk raw={currentFacts.raw} kind={risk === "version" ? "version" : "failed"} />
+      ) : palindromeRestore && isPalindrome === false && hasLetters === true ? (
+        <PalindromeRestoreStrip
+          at={palindromeRestore.at}
+          failed={restoreProblem}
+          onRestore={restoreFromStrip}
+          onDismiss={() => {
+            restoreLookupRef.current += 1;
+            setPalindromeRestore(null);
+            setRestoreProblem(false);
+          }}
+        />
       ) : null}
       <div
         className={`overflow-hidden ${raisedCardClass} ${
@@ -422,10 +507,7 @@ export default function Editor({
         currentText={currentFacts.raw}
         onSaveVersion={saveVersion}
         revision={revision}
-        onRestore={(text) => {
-          editor.commands.setContent(textToDoc(text));
-          editor.commands.focus("end");
-        }}
+        onRestore={restoreText}
       />
 
       <EditorLegend />
