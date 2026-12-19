@@ -252,6 +252,9 @@ export const fr: Table = {
   "deleted.gone": "Ce document n’est plus disponible.",
   "editor.notFoundTitle": "Document introuvable",
   "editor.notFound": "Ce document n’est pas disponible dans ce navigateur.",
+  "editor.rawAvailable":
+    "Ce document est stocké dans ce navigateur, mais l’éditeur ne peut pas ouvrir sa forme enregistrée. Téléchargez les données brutes pour ne rien perdre.",
+  "editor.rawDownload": "Télécharger le JSON",
   "saved.title": "Mes palindromes",
   "saved.filterAria": "Filtrer les documents",
   "saved.hint":

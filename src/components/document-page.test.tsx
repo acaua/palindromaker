@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -7,10 +7,14 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { afterEach, describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+
+vi.mock("@/lib/download", () => ({ downloadBlob: vi.fn() }));
 
 import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import DocumentPage from "@/components/document-page";
+import { docKey } from "@/lib/documents";
+import { downloadBlob } from "@/lib/download";
 import { openAppEnvironment } from "@/lib/app-environment";
 import { messages, setUiLanguage } from "@/lib/i18n";
 import { liveDocumentId, setLiveDocumentId } from "@/lib/live-document";
@@ -102,5 +106,46 @@ describe("DocumentPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Document not found" })).not.toBeNull();
     expect(liveDocumentId()).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download JSON" })).toBeNull();
+  });
+
+  test("a schema-invalid record stays downloadable as raw JSON", async () => {
+    const storage = new MemoryStorage();
+    const environment = openAppEnvironment({
+      storage,
+      detectedLanguages: ["en"],
+    });
+    const raw = JSON.stringify({
+      version: 2,
+      revision: "rev-bad",
+      text: "Level",
+      doc: { type: "doc", content: [{ type: "bogus" }] },
+    });
+    storage.setItem(docKey("bad"), raw);
+
+    renderDocument(environment, "bad");
+
+    expect(await screen.findByRole("heading", { name: "Document not found" })).not.toBeNull();
+    expect(screen.getByText(/stored in this browser, but the editor can’t open/)).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Download JSON" }));
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), "palindromaker-bad-raw.json");
+    expect(liveDocumentId()).toBeNull();
+    // the raw record is only read, never rewritten
+    expect(storage.getItem(docKey("bad"))).toBe(raw);
+  });
+
+  test("an unreadable record is still downloadable", async () => {
+    const storage = new MemoryStorage();
+    const environment = openAppEnvironment({
+      storage,
+      detectedLanguages: ["en"],
+    });
+    storage.setItem(docKey("broken"), "{not json");
+
+    renderDocument(environment, "broken");
+
+    expect(await screen.findByRole("heading", { name: "Document not found" })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Download JSON" }));
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), "palindromaker-broken-raw.json");
   });
 });

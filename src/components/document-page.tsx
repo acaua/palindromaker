@@ -17,11 +17,13 @@ import { readChallengeProgress } from "@/lib/challenge-progress";
 import { recoverySinkFor } from "@/lib/documents";
 import { openDocumentSession } from "@/lib/editor-session";
 import type { DocumentSession } from "@/lib/editor-session";
+import { downloadBlob } from "@/lib/download";
 import { schema } from "@/lib/editor-schema";
 import { setLiveDocumentId } from "@/lib/live-document";
 import { dateForKey, dayKey } from "@/lib/local-day";
 import { sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
+import { readRawDocument } from "@/lib/stored-document";
 import { recoverStoredDocuments } from "@/lib/stored-write";
 import { trashFor } from "@/lib/trash";
 
@@ -35,16 +37,28 @@ export default function DocumentPage() {
   return <DocumentView key={id} id={id} />;
 }
 
-const DocumentNotFound = () => {
+const DocumentNotFound = ({ id, raw = null }: { id?: string; raw?: string | null }) => {
   const { t } = useI18n();
+  const downloadRaw = () => {
+    if (raw === null) return;
+    const safeId = (id ?? "document").replace(/[^A-Za-z0-9_-]/g, "_") || "document";
+    downloadBlob(new Blob([raw], { type: "application/json" }), `palindromaker-${safeId}-raw.json`);
+  };
   return (
     <ReaderMain>
       <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
         <div className="w-full xl:max-w-3xl">
           <PageHeading>{t("editor.notFoundTitle")}</PageHeading>
           <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
-            {t("editor.notFound")}
+            {raw !== null ? t("editor.rawAvailable") : t("editor.notFound")}
           </p>
+          {raw !== null && (
+            <p className="mt-6">
+              <button type="button" onClick={downloadRaw} className={buttonClass({ size: "lg" })}>
+                {t("editor.rawDownload")}
+              </button>
+            </p>
+          )}
           <p className="mt-6">
             <Link to="/" className={buttonClass({ size: "lg" })}>
               {t("reader.back")}
@@ -80,6 +94,7 @@ function DocumentView({ id }: { id: string }) {
     langRef.current = lang;
   }, [lang]);
   const [session, setSession] = useState<DocumentSession | null | undefined>(undefined);
+  const [rawDocument, setRawDocument] = useState<string | null>(null);
   const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
   const [trashed, setTrashed] = useState(() => trash.has(id) && documents.meta(id) === null);
 
@@ -127,6 +142,11 @@ function DocumentView({ id }: { id: string }) {
           setLiveDocumentId(id);
           return;
         }
+        // the record may still be in the backend even when it cannot be read
+        // as an editable document; keep it downloadable, never writable here
+        const raw = await readRawDocument(backend, id);
+        if (cancelled) return;
+        setRawDocument(raw);
         setLiveDocumentId(null);
         setSession(null);
       } catch {
@@ -150,7 +170,7 @@ function DocumentView({ id }: { id: string }) {
     );
   }
   if (session === undefined) return <DocumentLoading />;
-  if (session === null) return <DocumentNotFound />;
+  if (session === null) return <DocumentNotFound id={id} raw={rawDocument} />;
   return <DocumentEditor key={id} id={id} session={session} />;
 }
 

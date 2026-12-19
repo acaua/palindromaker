@@ -249,6 +249,9 @@ export const it: Table = {
   "deleted.gone": "Questo documento non è più disponibile.",
   "editor.notFoundTitle": "Documento non trovato",
   "editor.notFound": "Questo documento non è disponibile in questo browser.",
+  "editor.rawAvailable":
+    "Questo documento è salvato in questo browser, ma l’editor non riesce ad aprire il formato salvato. Scarica i dati grezzi per non perdere nulla.",
+  "editor.rawDownload": "Scarica JSON",
   "saved.title": "I miei palindromi",
   "saved.filterAria": "Filtra i documenti",
   "saved.hint":

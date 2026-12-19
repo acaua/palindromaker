@@ -46,6 +46,14 @@ export const revisionOfRaw = (raw: string | null): string | null => {
   }
 };
 
+// The raw record without parsing or schema validation. Used by the not-found
+// state to offer a schema-invalid document's bytes for download; the caller
+// must never write this value back.
+export const readRawDocument = async (
+  backend: ContentBackend,
+  id: string,
+): Promise<string | null> => backend.readDoc(id);
+
 export const readStoredDocument = async (
   backend: ContentBackend,
   schema: Schema,

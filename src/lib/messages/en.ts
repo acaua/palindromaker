@@ -242,6 +242,9 @@ export const en = {
   "deleted.gone": "This document is no longer available.",
   "editor.notFoundTitle": "Document not found",
   "editor.notFound": "That document isn’t available in this browser.",
+  "editor.rawAvailable":
+    "This document is stored in this browser, but the editor can’t open its saved form. Download the raw data so nothing is lost.",
+  "editor.rawDownload": "Download JSON",
   "saved.title": "My palindromes",
   "saved.filterAria": "Filter documents",
   "saved.hint":

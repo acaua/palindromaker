@@ -253,6 +253,9 @@ export const de: Table = {
   "deleted.gone": "Dieses Dokument ist nicht mehr verfügbar.",
   "editor.notFoundTitle": "Dokument nicht gefunden",
   "editor.notFound": "Dieses Dokument ist in diesem Browser nicht verfügbar.",
+  "editor.rawAvailable":
+    "Dieses Dokument ist in diesem Browser gespeichert, aber seine gespeicherte Form kann nicht geöffnet werden. Lade die Rohdaten herunter, damit nichts verloren geht.",
+  "editor.rawDownload": "JSON herunterladen",
   "saved.title": "Meine Palindrome",
   "saved.filterAria": "Dokumente filtern",
   "saved.hint":
