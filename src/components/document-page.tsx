@@ -176,6 +176,8 @@ function DocumentView({ id }: { id: string }) {
   return <DocumentEditor key={id} id={id} session={session} />;
 }
 
+const TITLE_SAVE_DELAY = 400;
+
 function DocumentEditor({ id, session }: { id: string; session: DocumentSession }) {
   const { prefs, documents, storage } = useAppEnvironment();
   const { t } = useI18n();
@@ -197,6 +199,12 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
 
   const [meta, setMeta] = useState(() => documents.meta(id));
   const [title, setTitle] = useState(meta?.title ?? "");
+  // The title autosaves like the body: the refs make the latest typed value
+  // available to the debounce timer and to the pagehide/unmount flush, where
+  // waiting for a React render would be too late.
+  const titleRef = useRef(meta?.title ?? "");
+  const savedTitleRef = useRef(meta?.title ?? "");
+  const titleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showTagline = !meta?.title?.trim();
   const [finderOpen, setFinderOpen] = useState(session.finderOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -236,14 +244,64 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
     triggerRef,
   };
 
-  const commitTitle = () => {
-    const value = title;
-    if (value.trim() === (meta?.title ?? "")) return;
-    const next = documents.rename(id, value, session.text);
-    // a blocked or failed write must not clear what the user typed
-    if (!next) return;
-    setMeta(next);
-    setTitle(next.title ?? "");
+  const clearTitleTimer = useCallback(() => {
+    if (titleTimerRef.current) clearTimeout(titleTimerRef.current);
+    titleTimerRef.current = null;
+  }, []);
+
+  // Persist whatever is currently typed. `normalize` trims the input on a
+  // successful blur/Enter commit; the background save leaves the caret alone.
+  // `updateUi` is false for the final unmount flush, where setting React
+  // state serves no purpose.
+  const flushTitle = useCallback(
+    (normalize: boolean, updateUi = true): boolean => {
+      clearTitleTimer();
+      const value = titleRef.current;
+      const trimmed = value.trim();
+      if (trimmed === savedTitleRef.current) {
+        if (updateUi && normalize) setTitle(savedTitleRef.current);
+        return true;
+      }
+      const next = documents.rename(id, value, session.text);
+      // a blocked or failed write must not clear what the user typed
+      if (!next) return false;
+      savedTitleRef.current = next.title ?? "";
+      if (updateUi) {
+        setMeta(next);
+        if (normalize) setTitle(next.title ?? "");
+      }
+      return true;
+    },
+    [clearTitleTimer, documents, id, session.text],
+  );
+
+  // Flush an unsaved title when the tab hides or closes; a synchronous
+  // localStorage write is reliable here, unlike waiting for a debounce.
+  useEffect(() => {
+    const onPageHide = () => {
+      void flushTitle(false, false);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") void flushTitle(false);
+    };
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      void flushTitle(false, false);
+    };
+  }, [flushTitle]);
+
+  const changeTitle = (value: string) => {
+    titleRef.current = value;
+    setTitle(value);
+    clearTitleTimer();
+    if (value.trim() === savedTitleRef.current) return;
+    titleTimerRef.current = setTimeout(() => {
+      titleTimerRef.current = null;
+      void flushTitle(false);
+    }, TITLE_SAVE_DELAY);
   };
 
   return (
@@ -266,8 +324,8 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
               id="document-title"
               type="text"
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              onBlur={commitTitle}
+              onChange={(event) => changeTitle(event.target.value)}
+              onBlur={() => void flushTitle(true)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();

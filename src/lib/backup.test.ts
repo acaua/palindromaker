@@ -187,6 +187,44 @@ describe("mergeDocuments", () => {
     expect(merged.documents[0]?.versions.map((version) => version.id)).toEqual(["a", "b"]);
   });
 
+  test("an imported copy can pin an already-present version", () => {
+    // nothing else differs: same text, title, timestamps and version count.
+    // The only change is that the imported version is pinned.
+    const merged = mergeDocuments(
+      [
+        model("Level", {
+          versions: [{ id: "a", text: "Level", at: AT, kind: "manual", pinned: false }],
+        }),
+      ],
+      [
+        model("Level", {
+          versions: [{ id: "a", text: "Level", at: AT, kind: "manual", pinned: true }],
+        }),
+      ],
+    );
+
+    expect(merged).toMatchObject({ added: 0, updated: 1, skipped: 0 });
+    expect(merged.documents[0]?.versions[0]?.pinned).toBe(true);
+  });
+
+  test("an imported copy can upgrade a version's palindromic flag", () => {
+    const merged = mergeDocuments(
+      [
+        model("Level", {
+          versions: [{ id: "a", text: "Level", at: AT, kind: "manual", palindromic: false }],
+        }),
+      ],
+      [
+        model("Level", {
+          versions: [{ id: "a", text: "Level", at: AT, kind: "manual", palindromic: true }],
+        }),
+      ],
+    );
+
+    expect(merged).toMatchObject({ added: 0, updated: 1, skipped: 0 });
+    expect(merged.documents[0]?.versions[0]?.palindromic).toBe(true);
+  });
+
   test("a text with no letters is kept as its own document", () => {
     const merged = mergeDocuments([], [model("12321")]);
     expect(merged).toMatchObject({ added: 1, updated: 0, skipped: 0 });

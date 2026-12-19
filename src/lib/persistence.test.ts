@@ -224,6 +224,59 @@ describe("createPersistence", () => {
     persistence.detach();
   });
 
+  test("typing while an incoming read is pending is not overwritten by it", async () => {
+    const storage = new MemoryStorage();
+    const editor = new FakeEditor();
+    const events = new EventTarget();
+    const onConflict = vi.fn();
+    const base = localBackend(storage);
+    let releaseRead: (() => void) | undefined;
+    let deferRead = false;
+    const slowRead = {
+      ...base,
+      readDoc: async (id: string) => {
+        if (deferRead) {
+          deferRead = false;
+          await new Promise<void>((resolve) => {
+            releaseRead = resolve;
+          });
+        }
+        return base.readDoc(id);
+      },
+    };
+    const persistence = makePersistence(editor, storage, {
+      backend: slowRead,
+      storageEvents: events,
+      onConflict,
+      getText: () => "Local edit",
+    });
+
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
+    );
+    deferRead = true;
+    events.dispatchEvent(storageEvent());
+    await settle();
+
+    // the user starts typing while the untouched-tab read is still pending
+    editor.emit("update");
+    await settle();
+    releaseRead?.();
+    await settle();
+
+    expect(editor.applied).toEqual([]);
+    expect(onConflict).not.toHaveBeenCalled();
+
+    // the eventual save conflicts instead of overwriting the other tab
+    vi.advanceTimersByTime(500);
+    await settle();
+    expect(onConflict).toHaveBeenCalledTimes(1);
+    expect(readConflictCopy(storage, DOC_ID)?.text).toBe("Local edit");
+    expect(JSON.parse(stored(storage) ?? "{}").text).toBe("Other");
+    persistence.detach();
+  });
+
   test("an edited tab raises a conflict instead of adopting", async () => {
     const storage = new MemoryStorage();
     const editor = new FakeEditor();
