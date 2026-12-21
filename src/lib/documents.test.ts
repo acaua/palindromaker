@@ -5,6 +5,7 @@ import { openContentBackend, localBackend } from "@/lib/content-backend";
 import {
   DOCS_INDEX_KEY,
   MAX_DOCUMENTS,
+  copyTitleOf,
   docKey,
   docTextFromJson,
   documentsFor,
@@ -20,8 +21,7 @@ import { textToDoc } from "@/lib/share-link";
 import { recoverStoredDocuments } from "@/lib/stored-write";
 import { testSchema } from "@/test/schema";
 import { MemoryStorage } from "@/test/storages";
-import { versionsKey } from "@/lib/versions";
-import { conflictKey } from "@/lib/conflict-recovery";
+import { versionsFor, versionsKey } from "@/lib/versions";
 import { TRASH_KEY, docRevisionKey, journalKey } from "@/lib/content-keys";
 
 const AT = "2026-12-07T10:00:00.000Z";
@@ -333,7 +333,7 @@ describe("documentsFor", () => {
     storage.setItem(docRevisionKey("orphan"), "rev");
     storage.setItem(journalKey("orphan"), "{}");
     storage.setItem(journalKey("other"), "{}");
-    storage.setItem(conflictKey("orphan"), "{}");
+    storage.setItem("palindromaker:conflict:orphan:v1", "{}");
     storage.setItem(TRASH_KEY, "{}");
     storage.setItem("palindromaker:prefs:v1", "{}");
 
@@ -343,7 +343,7 @@ describe("documentsFor", () => {
     expect(storage.getItem(docKey("orphan"))).toBeNull();
     expect(storage.getItem(versionsKey("orphan"))).toBeNull();
     expect(storage.getItem(docRevisionKey("orphan"))).toBeNull();
-    expect(storage.getItem(conflictKey("orphan"))).toBeNull();
+    expect(storage.getItem("palindromaker:conflict:orphan:v1")).toBeNull();
     expect(storage.getItem(journalKey("orphan"))).toBeNull();
     expect(storage.getItem(journalKey("other"))).toBeNull();
     // preferences are not part of the library
@@ -391,5 +391,56 @@ describe("documentsFor", () => {
     expect(docTextFromJson(testSchema, { type: "doc", content: [{ type: "bogus" }] })).toBeNull();
     expect(docTextFromJson(testSchema, null)).toBeNull();
     expect(await store.read("missing", testSchema)).toBeNull();
+  });
+});
+
+describe("createCopy", () => {
+  test("writes a journaled draft copy with its title and a fresh timeline", async () => {
+    const storage = new MemoryStorage();
+    const backend = localBackend(storage);
+    const store = documentsFor(storage, backend);
+    const created = await store.createCopy({
+      id: "copy-1",
+      text: "A man, a plan",
+      doc: textToDoc("A man, a plan"),
+      title: "My doc (copy)",
+    });
+
+    expect(created).toMatchObject({ id: "copy-1", revision: expect.any(String) });
+    expect(await store.readText("copy-1")).toBe("A man, a plan");
+    expect(store.meta("copy-1")).toMatchObject({
+      id: "copy-1",
+      title: "My doc (copy)",
+      starred: false,
+      versionCount: 0,
+    });
+    expect(await store.read("copy-1", testSchema)).toMatchObject({
+      revision: created?.revision,
+      text: "A man, a plan",
+    });
+    // announced under its own revision key, with the journal already cleared
+    expect(storage.getItem(docRevisionKey("copy-1"))).toBe(created?.revision);
+    expect(storage.getItem(journalKey("copy-1"))).toBeNull();
+    expect((await versionsFor(backend).read("copy-1")).state.entries).toEqual([]);
+  });
+
+  test("a failed write indexes nothing and an untitled copy stays untitled", async () => {
+    const storage = new MemoryStorage();
+    const failing = { ...localBackend(storage), writeDoc: async () => "failed" as const };
+    const store = documentsFor(storage, failing);
+    expect(
+      await store.createCopy({ id: "c", text: "Level", doc: textToDoc("Level"), title: null }),
+    ).toBeNull();
+    expect(store.meta("c")).toBeNull();
+
+    const good = documentsFor(storage, localBackend(storage));
+    await good.createCopy({ id: "d", text: "Level", doc: textToDoc("Level"), title: "   " });
+    expect(good.meta("d")?.title).toBeNull();
+  });
+
+  test("copyTitleOf appends the suffix only to a titled source", () => {
+    expect(copyTitleOf("My doc", "(copy)")).toBe("My doc (copy)");
+    expect(copyTitleOf("  ", "(copy)")).toBeNull();
+    expect(copyTitleOf(null, "(copy)")).toBeNull();
   });
 });

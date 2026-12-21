@@ -1,27 +1,32 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Schema } from "@tiptap/pm/model";
 
-import { clearConflictCopy, readConflictCopy, writeConflictCopy } from "@/lib/conflict-recovery";
-import type { ConflictCopy } from "@/lib/conflict-recovery";
 import type { ContentBackend } from "@/lib/content-backend";
-import { docRevisionKey } from "@/lib/content-keys";
 import type { DocumentsStore } from "@/lib/documents";
-import { clearJournal, readJournal } from "@/lib/journal";
+import { copyTitleOf } from "@/lib/documents";
+import { getUiLanguage, translate } from "@/lib/i18n";
+import { localId } from "@/lib/local-id";
 import { textToDoc } from "@/lib/share-link";
 import type { StorageLike } from "@/lib/storage";
-import { readStoredDocument, revisionOfRaw } from "@/lib/stored-document";
-import type { StoredDocument } from "@/lib/stored-document";
 import { writeStoredDocument } from "@/lib/stored-write";
+import type { Presence } from "@/lib/tab-presence";
 import { mostlyReplaced, shouldCaptureVersion, VERSION_IDLE_MS } from "@/lib/version-policy";
 import { MAX_VERSION_TEXT, appendOutcome } from "@/lib/versions";
 import type { AppendOutcome, VersionKind, VersionsStore } from "@/lib/versions";
 
 // One open document's session: the rules that keep a reading durable while it
 // is being edited. It owns the debounced body and title saves, the star's
-// pinned version, version capture, snapshot-before-replace and the conflict
-// recovery copy — behind one small interface, free of React and TipTap. The
-// editor binds a DocumentAdapter and the React hook; the library shares the
-// same save command.
+// pinned version, version capture and snapshot-before-replace — behind one
+// small interface, free of React and TipTap. The editor binds a
+// DocumentAdapter and the React hook; the library shares the same save
+// command.
+//
+// A session is a strict single writer: it never adopts another tab's text,
+// and it only ever advances its own revision. When its save loses the
+// revision compare-and-write, another tab advanced the record first; this
+// tab forks its text into a brand-new draft copy and reports the new id
+// through onForked, so the caller can move the tab there. Nothing is frozen
+// and nothing overwrites the other tab's reading.
 //
 // It stops at the stored-write seam: the record write, the index, and the
 // timeline store are dependencies, not part of this module.
@@ -29,10 +34,6 @@ import type { AppendOutcome, VersionKind, VersionsStore } from "@/lib/versions";
 export const BODY_SAVE_DELAY = 500;
 export const TITLE_SAVE_DELAY = 400;
 
-export type ConflictChoice = "theirs" | "mine";
-
-// Conflict recovery is also in conflict-recovery.ts's vocabulary; the choice
-// is the user's answer to the notice.
 export interface DocumentAdapter {
   getText: () => string;
   getJSON: () => JSONContent;
@@ -49,7 +50,6 @@ export interface SessionScheduler {
 }
 
 export interface SessionLifecycle {
-  onStorage: (handler: (event: Event) => void) => () => void;
   onBeforeUnload: (handler: () => void) => () => void;
   onPageHide: (handler: () => void) => () => void;
   onHidden: (handler: () => void) => () => void;
@@ -67,7 +67,6 @@ const onWindow = (event: string, handler: EventListener): (() => void) => {
 };
 
 export const browserSessionLifecycle = (): SessionLifecycle => ({
-  onStorage: (handler) => onWindow("storage", handler),
   onBeforeUnload: (handler) => onWindow("beforeunload", handler),
   onPageHide: (handler) => onWindow("pagehide", handler),
   onHidden: (handler) => {
@@ -122,9 +121,7 @@ export interface TitleSaveResult {
 }
 
 export interface DocumentSessionSnapshot {
-  conflict: boolean;
   starred: boolean;
-  recoveryCopy: ConflictCopy | null;
   versionRevision: number;
   savedTitle: string;
 }
@@ -134,6 +131,9 @@ export interface SessionCallbacks {
   onSaveError?: () => void;
   onCaptured?: (kind: VersionKind) => void;
   onFailed?: () => void;
+  // a save lost the revision race and this tab's text was written as a new
+  // draft copy with this id; the caller moves the tab there
+  onForked?: (newDocId: string) => void;
 }
 
 export interface DocumentSessionOptions extends SessionCallbacks {
@@ -154,6 +154,10 @@ export interface DocumentSessionOptions extends SessionCallbacks {
   // the first body save
   fallbackText: string;
   starred: boolean;
+  // claim a fresh copy's id while it is being written; advisory, optional
+  presence?: Presence;
+  // the "(copy)" suffix for a forked title, in the current UI language
+  copySuffix?: () => string;
   scheduler?: SessionScheduler;
   lifecycle?: SessionLifecycle;
 }
@@ -173,15 +177,10 @@ export interface DocumentSession {
   setTitle: (value: string) => void;
   flushTitle: () => TitleSaveResult;
   setSaved: (next: boolean) => Promise<SetSavedOutcome>;
-  resolveConflict: (choice: ConflictChoice) => void;
-  discardRecoveryCopy: () => void;
-  recoverRecoveryCopy: () => Promise<ReplaceOutcome>;
   captureNow: (kind: VersionKind) => Promise<CaptureOutcome>;
   saveVersion: () => Promise<CaptureOutcome>;
   replaceReading: (reading: { text: string; content?: JSONContent }) => Promise<ReplaceOutcome>;
 }
-
-type RebaseTarget = { revision: string | null } | "re-read";
 
 export const createDocumentSession = (options: DocumentSessionOptions): DocumentSession => {
   const {
@@ -189,7 +188,6 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     revision,
     storage,
     backend,
-    schema,
     documents,
     versions,
     document: adapter,
@@ -205,26 +203,26 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     onSaveError: options.onSaveError,
     onCaptured: options.onCaptured,
     onFailed: options.onFailed,
+    onForked: options.onForked,
   };
   const setCallbacks = (next: SessionCallbacks) => {
     callbacks = next;
   };
 
-  const revisionKey = docRevisionKey(docId);
   let syncedWith = revision;
-  let editedHere = false;
-  let conflicted = false;
   let inFlight = false;
   let queued = false;
-  // Invalidates an async adopt (a storage-event read or choosing "theirs")
-  // when a newer event, a local edit or a save starts.
-  let adoptToken = 0;
-  // Where "keep mine" should rebase. It starts as a re-read so a conflict
-  // raised before the first save still resolves against the record.
-  let rebaseOn: RebaseTarget = "re-read";
+  // Set once a lost race sends this session to a new copy: no further save,
+  // title or version write belongs to the old record.
+  let moved = false;
+  // A failed fork leaves the text only on screen; hiding or leaving the page
+  // retries the fork even when no further edit scheduled a save.
+  let needsFork = false;
+  // While a fork is pending, nothing but the body save (which retries it) may
+  // write to the old record: no title, version, star or restore.
+  const leaving = () => moved || needsFork;
 
   let starred = options.starred;
-  let recoveryCopy = readConflictCopy(storage, docId);
   let versionRevision = 0;
   let savedTitle = initialTitle;
   let titleDraft = initialTitle;
@@ -239,83 +237,83 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
 
   const listeners = new Set<() => void>();
   let snapshot: DocumentSessionSnapshot = {
-    conflict: conflicted,
     starred,
-    recoveryCopy,
     versionRevision,
     savedTitle,
   };
 
   const emit = () => {
-    snapshot = { conflict: conflicted, starred, recoveryCopy, versionRevision, savedTitle };
+    snapshot = { starred, versionRevision, savedTitle };
     for (const listener of Array.from(listeners)) listener();
   };
 
-  const sameRecoveryCopy = (left: ConflictCopy | null, right: ConflictCopy | null): boolean => {
-    if (left === right) return true;
-    if (!left || !right) return false;
-    return left.at === right.at && left.text === right.text;
-  };
+  // --- body -----------------------------------------------------------------
 
-  const syncRecoveryCopy = (next: ConflictCopy | null) => {
-    if (sameRecoveryCopy(recoveryCopy, next)) return;
-    recoveryCopy = next;
-    emit();
-  };
-
-  const rememberMine = () => {
-    writeConflictCopy(storage, docId, { text: adapter.getText(), doc: adapter.getJSON() });
-    // the snapshot follows what the store actually holds
-    syncRecoveryCopy(readConflictCopy(storage, docId));
-  };
-
-  const rememberIfConflicted = () => {
-    if (conflicted) rememberMine();
-  };
-
-  // whether the stored copy was written by this session's conflict; a copy
-  // read at mount is an unanswered offer and is never cleared incidentally
-  let recoveryOwnedByConflict = false;
-
-  const raiseConflict = (rebase: RebaseTarget) => {
-    adoptToken += 1;
-    rebaseOn = rebase;
-    recoveryOwnedByConflict = true;
-    rememberMine();
+  const fork = async (): Promise<void> => {
+    if (moved) return;
+    moved = true;
+    needsFork = true;
     queued = false;
-    if (conflicted) return;
-    conflicted = true;
-    emit();
-  };
-
-  const adopt = (stored: StoredDocument) => {
-    adoptToken += 1;
-    // emitUpdate: false — the content now matches storage
-    adapter.setContent(stored.doc, { emitUpdate: false });
-    syncedWith = stored.revision;
-    editedHere = false;
-    queued = false;
-    let changed = conflicted;
-    conflicted = false;
-    if (recoveryOwnedByConflict) {
-      clearConflictCopy(storage, docId);
-      recoveryOwnedByConflict = false;
-      if (recoveryCopy !== null) {
-        recoveryCopy = null;
-        changed = true;
-      }
+    if (bodyTimer !== undefined) {
+      scheduler.clearTimeout(bodyTimer);
+      bodyTimer = undefined;
     }
-    if (readJournal(storage, docId)) clearJournal(storage, docId);
-    if (changed) emit();
+    if (titleTimer !== undefined) {
+      scheduler.clearTimeout(titleTimer);
+      titleTimer = undefined;
+    }
+    if (versionTimer !== undefined) {
+      scheduler.clearTimeout(versionTimer);
+      versionTimer = undefined;
+    }
+    try {
+      const newId = localId();
+      // claim the fresh id so a recovery sweep in another tab leaves the
+      // copy's journal alone while it is being written
+      const release = (await options.presence?.claim(newId)) ?? (() => {});
+      try {
+        let text = adapter.getText();
+        const created = await documents.createCopy({
+          id: newId,
+          text,
+          doc: adapter.getJSON(),
+          title: copyTitleOf(
+            titleDraft,
+            options.copySuffix?.() ?? translate(getUiLanguage(), "copy.suffix"),
+          ),
+        });
+        if (created === null) throw new Error("Could not keep a copy");
+        let revision = created.revision;
+        // typing while the copy was being written: bring the copy up to date
+        // before navigating, since the next editor reads it from storage
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          const latest = adapter.getText();
+          if (latest === text) break;
+          text = latest;
+          if (!storage) break;
+          const result = await writeStoredDocument(
+            { storage, backend },
+            { id: newId, text, doc: adapter.getJSON(), base: revision },
+          );
+          if (result.status !== "written") break;
+          revision = result.stored.revision;
+          documents.recordReading(newId, text);
+        }
+      } finally {
+        release();
+      }
+      needsFork = false;
+      callbacks.onForked?.(newId);
+    } catch {
+      // the text is still on screen; the next save — or hiding/leaving the
+      // page — retries the fork
+      moved = false;
+      callbacks.onSaveError?.();
+    }
   };
 
   const save = () => {
-    if (!storage) return;
-    if (conflicted) {
-      // refresh the recovery copy with the text typed after the conflict
-      rememberMine();
-      return;
-    }
+    if (!storage || moved) return;
     if (inFlight) {
       // the latest text will be saved when the current write lands
       queued = true;
@@ -328,8 +326,10 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     )
       .then((result) => {
         inFlight = false;
+        if (moved) return;
         if (result.status === "conflict") {
-          raiseConflict({ revision: result.currentRevision });
+          queued = false;
+          void fork();
           return;
         }
         if (result.status !== "written") {
@@ -338,11 +338,6 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
           return;
         }
         syncedWith = result.stored.revision;
-        if (recoveryOwnedByConflict) {
-          clearConflictCopy(storage, docId);
-          recoveryOwnedByConflict = false;
-          syncRecoveryCopy(null);
-        }
         // the index meta follows the reading that actually landed
         documents.recordReading(docId, result.stored.text);
         callbacks.onSaved?.();
@@ -359,72 +354,24 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
   };
 
   const flushBody = () => {
-    if (bodyTimer === undefined) return;
-    scheduler.clearTimeout(bodyTimer);
-    bodyTimer = undefined;
-    save();
+    if (bodyTimer !== undefined) {
+      scheduler.clearTimeout(bodyTimer);
+      bodyTimer = undefined;
+      save();
+      return;
+    }
+    // a fork that could not write its copy has no timer left: retry it when
+    // the page hides or unloads so the text is not lost on close
+    if (needsFork && !inFlight && !moved) save();
   };
 
   const scheduleSave = () => {
-    if (!storage) return;
-    adoptToken += 1;
-    editedHere = true;
+    if (!storage || moved) return;
     if (bodyTimer !== undefined) scheduler.clearTimeout(bodyTimer);
     bodyTimer = scheduler.setTimeout(() => {
       bodyTimer = undefined;
       save();
     }, BODY_SAVE_DELAY);
-  };
-
-  // Adopt an incoming copy only if no newer event, local edit or save has
-  // happened since the read started.
-  const adoptWhenStillUntouched = (stored: StoredDocument | null) => {
-    if (editedHere || inFlight || conflicted) {
-      if (!conflicted) raiseConflict("re-read");
-      return;
-    }
-    if (stored) adopt(stored);
-  };
-
-  const handleStorage = (event: Event) => {
-    if ((event as StorageEvent).key !== revisionKey) return;
-    if (editedHere || inFlight || conflicted) {
-      if (!conflicted) raiseConflict("re-read");
-      return;
-    }
-    const token = ++adoptToken;
-    void readStoredDocument(backend, schema, docId).then((incoming) => {
-      if (token !== adoptToken) return;
-      adoptWhenStillUntouched(incoming);
-    });
-  };
-
-  const resolveConflict = (choice: ConflictChoice) => {
-    if (!storage) return;
-    const wasConflicted = conflicted;
-    conflicted = false;
-    if (wasConflicted) emit();
-    if (choice === "theirs") {
-      clearJournal(storage, docId);
-      // Discarding the local side makes this tab untouched again; a read
-      // that resolves after new typing is invalidated by the token/check.
-      editedHere = false;
-      const token = ++adoptToken;
-      void readStoredDocument(backend, schema, docId).then((incoming) => {
-        if (token !== adoptToken) return;
-        adoptWhenStillUntouched(incoming);
-      });
-      return;
-    }
-    // Keep this tab's text, but rebase on whatever the other tab stored so
-    // the compare-and-write can succeed instead of conflicting again.
-    const target = rebaseOn;
-    void (async () => {
-      syncedWith =
-        target === "re-read" ? revisionOfRaw(await backend.readDoc(docId)) : target.revision;
-      editedHere = true;
-      scheduleSave();
-    })();
   };
 
   // --- title ---------------------------------------------------------------
@@ -437,6 +384,7 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
 
   const flushTitle = (): TitleSaveResult => {
     clearTitleTimer();
+    if (leaving()) return { ok: true, title: savedTitle };
     const trimmed = titleDraft.trim();
     if (trimmed === savedTitle) {
       return { ok: true, title: savedTitle };
@@ -451,6 +399,7 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
   const setTitle = (value: string) => {
     titleDraft = value;
     clearTitleTimer();
+    if (leaving()) return;
     if (value.trim() === savedTitle) return;
     titleTimer = scheduler.setTimeout(() => {
       titleTimer = undefined;
@@ -465,6 +414,7 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     kind: VersionKind,
     pinned = false,
   ): Promise<CaptureOutcome> => {
+    if (leaving()) return "skipped";
     // a pin may be shorter than the capture floor: a two-letter palindrome
     // is a real reading
     if (!pinned && !shouldCaptureVersion(text)) {
@@ -494,6 +444,7 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     latestText = raw;
     const previous = previousText;
     previousText = raw;
+    if (leaving()) return;
     if (previous === null || previous === raw) return;
     dirty = true;
     if (versionTimer !== undefined) {
@@ -513,7 +464,7 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
       scheduler.clearTimeout(versionTimer);
       versionTimer = undefined;
     }
-    if (!dirty) return;
+    if (!dirty || leaving()) return;
     void appendReading(latestText, "auto");
   };
 
@@ -524,6 +475,7 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     text: string;
     content?: JSONContent;
   }): Promise<ReplaceOutcome> => {
+    if (leaving()) return "failed";
     const current = adapter.getText();
     if (current !== reading.text) {
       // keep the reading on screen as a version before replacing it; refusing
@@ -538,6 +490,7 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
   // --- save / collection ---------------------------------------------------
 
   const setSaved = async (next: boolean): Promise<SetSavedOutcome> => {
+    if (leaving()) return { status: "unavailable" };
     if (!next) {
       const ok = await documents.setStarred(docId, false);
       if (!ok) return { status: "unavailable" };
@@ -566,44 +519,18 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     return { status: "saved", kept: saved.kept, alreadyStarred };
   };
 
-  // --- conflict recovery copy ---------------------------------------------
-
-  const discardRecoveryCopy = () => {
-    clearConflictCopy(storage, docId);
-    recoveryOwnedByConflict = false;
-    syncRecoveryCopy(null);
-  };
-
-  const recoverRecoveryCopy = async (): Promise<ReplaceOutcome> => {
-    // the store is authoritative; the snapshot is only the fallback
-    const copy = readConflictCopy(storage, docId) ?? recoveryCopy;
-    if (!copy) return "failed";
-    syncRecoveryCopy(copy);
-    const outcome = await replaceReading({ text: copy.text, content: copy.doc });
-    if (outcome === "replaced") {
-      clearConflictCopy(storage, docId);
-      recoveryOwnedByConflict = false;
-      syncRecoveryCopy(null);
-    }
-    return outcome;
-  };
-
   // --- lifecycle -----------------------------------------------------------
 
   const handleEditorUpdate = () => scheduleSave();
   const handleBeforeUnload = () => {
     flushBody();
-    rememberIfConflicted();
   };
   const handlePageHide = () => {
     flushTitle();
     flushVersion();
   };
   const handleHidden = () => {
-    if (storage) {
-      flushBody();
-      rememberIfConflicted();
-    }
+    if (storage) flushBody();
     flushTitle();
   };
 
@@ -618,7 +545,6 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     if (storage) {
       adapter.on("update", handleEditorUpdate);
       adapter.on("destroy", flushBody);
-      unsubscribers.push(lifecycle.onStorage(handleStorage));
       unsubscribers.push(lifecycle.onBeforeUnload(handleBeforeUnload));
     }
     unsubscribers.push(lifecycle.onPageHide(handlePageHide));
@@ -637,7 +563,6 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     for (const unsubscribe of unsubscribers) unsubscribe();
     unsubscribers.length = 0;
     flushBody();
-    rememberIfConflicted();
     flushTitle();
     flushVersion();
   };
@@ -655,9 +580,6 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     setTitle,
     flushTitle,
     setSaved,
-    resolveConflict,
-    discardRecoveryCopy,
-    recoverRecoveryCopy,
     captureNow,
     saveVersion,
     replaceReading,

@@ -15,10 +15,11 @@ const desktopLinkClass = (active: boolean) =>
 const panelLinkClass = (active: boolean) =>
   `rounded-lg px-3 py-2.5 text-sm max-md:min-h-11 ${active ? "bg-violet-50 font-semibold text-violet-700" : "font-medium text-gray-700 transition hover:bg-gray-50"}`;
 
-// the brand goes home; on an open document that is the document itself, so
-// the editor is not remounted and its undo history and caret survive. The
-// page's visible name lives in the header, not in a heading, so each page
-// carries its own h1
+// On an open document the brand is the document itself, so the editor is not
+// remounted and its undo history and caret survive. Off the editor it opens
+// the Library (the root starts a brand-new palindrome, which the logo must not
+// do by accident). The page's visible name lives in the header, not in a
+// heading, so each page carries its own h1
 const BrandContent = ({ compact = false }: { compact?: boolean }) => (
   <>
     <span
@@ -40,7 +41,7 @@ const BrandLink = ({ compact = false, docId }: { compact?: boolean; docId?: stri
       <BrandContent compact={compact} />
     </Link>
   ) : (
-    <Link to="/" className={className}>
+    <Link to="/saved" className={className}>
       <BrandContent compact={compact} />
     </Link>
   );

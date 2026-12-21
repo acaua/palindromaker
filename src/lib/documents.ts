@@ -5,8 +5,8 @@ import { normalizeText } from "@/lib/check-palindrome";
 import { localBackend } from "@/lib/content-backend";
 import type { ContentBackend, ContentWrite } from "@/lib/content-backend";
 import {
-  CONFLICT_PREFIX,
   JOURNAL_PREFIX,
+  LEGACY_CONFLICT_PREFIX,
   TRASH_KEY,
   docKey,
   docRevisionKey,
@@ -25,6 +25,7 @@ import {
   readStoredDocument,
 } from "@/lib/stored-document";
 import type { StoredDocument } from "@/lib/stored-document";
+import { writeStoredDocument } from "@/lib/stored-write";
 import { notifyIndexChanged } from "@/lib/store-events";
 import { emptyVersions, readVersions, versionsBytes, versionsKey } from "@/lib/versions";
 import type { Version, VersionsState } from "@/lib/versions";
@@ -84,6 +85,27 @@ export interface DocumentSnapshot {
   meta: DocumentMeta | null;
   stored: StoredDocument;
   versions: VersionsState;
+}
+
+// The title a copy takes: the source's title with the UI language's "(copy)"
+// suffix, or null when the source is untitled (the preview speaks for it).
+export const copyTitleOf = (
+  sourceTitle: string | null | undefined,
+  suffix: string,
+): string | null => {
+  const trimmed = (sourceTitle ?? "").trim();
+  if (trimmed === "") return null;
+  return `${trimmed} ${suffix}`;
+};
+
+export interface CreateCopyOptions {
+  // generated and claimed by the caller, so a recovery sweep cannot replay the
+  // copy's journal while it is being written
+  id: string;
+  text: string;
+  doc: JSONContent;
+  title: string | null;
+  starred?: boolean;
 }
 
 export const emptyIndex = (): DocumentsIndex => ({
@@ -297,6 +319,9 @@ export interface DocumentsStore {
   // index's preview is only 120 characters
   search: (query: string) => Promise<Set<string>>;
   create: (options: { text: string; index: boolean; protectId?: string }) => Promise<string | null>;
+  // A new draft document holding an existing reading and its editor JSON,
+  // indexed with the given title: the tab that loses a save race forks here.
+  createCopy: (options: CreateCopyOptions) => Promise<{ id: string; revision: string } | null>;
   updateFromEditor: (id: string, facts: { text: string; isPalindrome: boolean }) => void;
   // a reading that arrives from outside the editor: the palindrome verdict is
   // derived from the text here instead of trusted from the caller
@@ -525,6 +550,29 @@ export const documentsFor = (
       }
       return id;
     },
+    async createCopy({ id, text, doc, title, starred = false }) {
+      if (!storage) return { id, revision: localId() };
+      // write through the journaled seam (base null: the id is fresh), so a
+      // crash mid-fork still recovers the copy's text on the next load
+      const result = await writeStoredDocument({ storage, backend }, { id, text, doc, base: null });
+      if (result.status !== "written") return null;
+      const current = readIndex(storage);
+      if (!current.corrupt) {
+        const at = new Date().toISOString();
+        const trimmed = title === null ? "" : title.trim();
+        const meta: DocumentMeta = {
+          ...metaFor({ id, text, at, starred, versions: emptyVersions() }),
+          title: trimmed === "" ? null : trimmed,
+        };
+        commitPrepared(
+          prepareIndex({
+            ...current.index,
+            documents: upsertMeta(current.index.documents, meta),
+          }),
+        );
+      }
+      return { id, revision: result.stored.revision };
+    },
     updateFromEditor,
     recordReading,
     updateVersionMeta(id, { count, bytes }) {
@@ -701,7 +749,7 @@ export const documentsFor = (
         if (
           key.startsWith("palindromaker:docrev:") ||
           key.startsWith(JOURNAL_PREFIX) ||
-          key.startsWith(CONFLICT_PREFIX)
+          key.startsWith(LEGACY_CONFLICT_PREFIX)
         ) {
           writes[key] = null;
         }

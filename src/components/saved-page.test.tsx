@@ -5,13 +5,16 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 vi.mock("@/lib/download", () => ({ downloadBlob: vi.fn() }));
 
 import SavedPage from "@/components/saved-page";
+import { openAppEnvironment } from "@/lib/app-environment";
 import { DOCS_INDEX_KEY, docKey, previewOf } from "@/lib/documents";
 import type { DocumentMeta } from "@/lib/documents";
 import { buildBackup, serializeBackup } from "@/lib/backup";
 import { downloadBlob } from "@/lib/download";
 import { letterCountOf, readsBothWays } from "@/lib/letters";
 import { textToDoc } from "@/lib/share-link";
+import type { Presence } from "@/lib/tab-presence";
 import { versionsKey } from "@/lib/versions";
+import { fakePresence } from "@/test/presence";
 import { renderWithRouter } from "@/test/render-with-router";
 
 const AT = "2026-12-01T10:00:00.000Z";
@@ -57,7 +60,7 @@ const DocProbe = () => {
   return <p data-testid="doc-path">{hash}</p>;
 };
 
-async function renderLibrary() {
+async function renderLibrary(presence?: Presence) {
   const rootRoute = createRootRoute({ component: () => <Outlet /> });
   const savedRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -82,6 +85,7 @@ async function renderLibrary() {
   const view = renderWithRouter({
     routeTree: rootRoute.addChildren([savedRoute, homeRoute, docRoute, readerRoute]),
     initialEntry: "/saved",
+    ...(presence ? { environment: openAppEnvironment({ presence }) } : {}),
   });
   await screen.findByRole("heading", { name: "Library" });
   return view;
@@ -138,7 +142,7 @@ describe("the library", () => {
     await renderLibrary();
 
     const blank = screen.getByRole("link", { name: "New window" });
-    expect(blank.getAttribute("href")).toBe("/?new=1");
+    expect(blank.getAttribute("href")).toBe("/");
     expect(blank.getAttribute("target")).toBe("_blank");
 
     const row = screen.getByRole("link", { name: "Open “Level” in a new window" });
@@ -269,6 +273,40 @@ describe("the library", () => {
     expect(await screen.findByText("Deleted.")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(await screen.findByText("2 documents")).not.toBeNull();
+  });
+
+  test("deleting a document open in another tab asks first and keeps it on cancel", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+    await renderLibrary(fakePresence(["one"]));
+
+    const deleteButton = screen.getByRole("button", { name: /^Delete “Level”$/ });
+    fireEvent.click(deleteButton);
+
+    expect(await screen.findByText(/This document is open in another tab/)).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Delete anyway" })).toBe(document.activeElement);
+    expect(localStorage.getItem(docKey("one"))).not.toBeNull();
+    expect(screen.queryByText("Recently deleted")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText(/This document is open in another tab/)).toBeNull();
+    expect(deleteButton).toBe(document.activeElement);
+    expect(localStorage.getItem(docKey("one"))).not.toBeNull();
+
+    fireEvent.click(deleteButton);
+    await screen.findByText(/This document is open in another tab/);
+    fireEvent.click(screen.getByRole("button", { name: "Delete anyway" }));
+    expect(await screen.findByText("Recently deleted")).not.toBeNull();
+    expect(screen.queryByText(/This document is open in another tab/)).toBeNull();
+  });
+
+  test("a document no other tab holds is deleted without asking", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+    await renderLibrary(fakePresence());
+
+    fireEvent.click(screen.getByRole("button", { name: /^Delete “Level”$/ }));
+
+    expect(await screen.findByText("Recently deleted")).not.toBeNull();
+    expect(screen.queryByText(/This document is open in another tab/)).toBeNull();
   });
 
   test("a deleted document waits in Recently deleted and can be restored", async () => {

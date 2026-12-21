@@ -71,13 +71,17 @@ export const de: Table = {
   "mirror.editing": "Gespiegeltes Bearbeiten",
   "mirror.on": "Gespiegeltes Bearbeiten ist aktiviert",
   "mirror.off": "Gespiegeltes Bearbeiten ist deaktiviert",
-  "conflict.message": "Dieses Palindrom wurde in einem anderen Tab bearbeitet.",
-  "conflict.loadTheirs": "Andere Version laden",
-  "conflict.keepMine": "Diese behalten",
-  "conflict.recover":
-    "Dieses Dokument enthielt Text aus einem anderen Tab, der noch nicht gesichert war.",
-  "conflict.recoverAction": "Wiederherstellen",
-  "conflict.discard": "Verwerfen",
+  "openElsewhere.title": "Dieses Palindrom ist in einem anderen Tab geöffnet",
+  "openElsewhere.body":
+    "Ein anderer Tab bearbeitet es gerade. Öffne eine Kopie, um an deiner eigenen zu arbeiten, oder bearbeite es trotzdem hier.",
+  "openElsewhere.openCopy": "Eine Kopie öffnen",
+  "openElsewhere.editHere": "Trotzdem hier bearbeiten",
+  "openElsewhere.openHere": "In diesem Tab öffnen",
+  "openElsewhere.failed": "In diesem Browser konnte keine Kopie erstellt werden.",
+  "copy.suffix": "(Kopie)",
+  "forkNotice.message":
+    "Dieses Dokument wurde in einem anderen Tab geändert, deshalb wurde deine Version als separate Kopie gespeichert.",
+  "forkNotice.dismiss": "Schließen",
   "edit.undo": "Rückgängig",
   "edit.redo": "Wiederholen",
   "share.label": "Teilen",
@@ -249,9 +253,9 @@ export const de: Table = {
     "Diese Seite gibt es nicht. Der Link ist vielleicht alt oder falsch geschrieben.",
   "error.generic.title": "Etwas ist schiefgelaufen",
   "error.generic.body":
-    "Die Seite konnte nicht angezeigt werden. Versuche es erneut oder gehe zur Startseite.",
+    "Die Seite konnte nicht angezeigt werden. Versuche es erneut oder beginne ein neues Palindrom.",
   "error.retry": "Erneut versuchen",
-  "error.home": "Zur Startseite",
+  "error.home": "Schreiben beginnen",
 
   "nav.saved": "Bibliothek",
   "meta.saved": "Bibliothek",
@@ -305,6 +309,9 @@ export const de: Table = {
   "saved.unstar": "Aus Gespeichert entfernen",
   "saved.read": "Lesen",
   "saved.delete": "Löschen",
+  "saved.deleteLive":
+    "Dieses Dokument ist in einem anderen Tab geöffnet. Wenn du es hier löschst, behält jener Tab beim nächsten Speichern eine separate Kopie.",
+  "saved.deleteLiveConfirm": "Trotzdem löschen",
   "saved.starDoc": "„{title}“ speichern",
   "saved.unstarDoc": "„{title}“ aus Gespeichert entfernen",
   "saved.readDoc": "„{title}“ lesen",

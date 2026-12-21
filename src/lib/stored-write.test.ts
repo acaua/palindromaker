@@ -224,6 +224,30 @@ describe("recoverStoredDocuments", () => {
     expect(readJournal(storage, ID)).not.toBeNull();
   });
 
+  test("a journal whose document is live in another tab is left alone", async () => {
+    const { storage, backend } = setup();
+    writeJournal(storage, ID, journal(ID, null));
+    const onRecovered = vi.fn();
+    let live = true;
+
+    expect(
+      await recoverStoredDocuments(
+        { storage, backend },
+        { onRecovered, isLiveElsewhere: () => live },
+      ),
+    ).toEqual([{ id: ID, status: "live" }]);
+    expect(readJournal(storage, ID)).not.toBeNull();
+    expect(await backend.readDoc(ID)).toBeNull();
+    expect(onRecovered).not.toHaveBeenCalled();
+
+    // once the other tab is gone the next sweep recovers it
+    live = false;
+    expect(
+      await recoverStoredDocuments({ storage, backend }, { isLiveElsewhere: () => live }),
+    ).toEqual([{ id: ID, status: "recovered" }]);
+    expect(await backend.readDoc(ID)).toContain("Level");
+  });
+
   test("two documents recover independently", async () => {
     const { storage, backend } = setup();
     writeJournal(storage, "one", { ...journal("one", null), stored: stored("Noon") });

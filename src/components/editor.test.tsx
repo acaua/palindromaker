@@ -7,7 +7,7 @@ import Editor from "@/components/editor";
 import type { FinderHandle } from "@/components/editor";
 import { openAppEnvironment } from "@/lib/app-environment";
 import type { AttachedChallenge } from "@/lib/challenge";
-import { conflictKey } from "@/lib/conflict-recovery";
+import { markForkNotice } from "@/lib/fork-notice";
 import { localBackend } from "@/lib/content-backend";
 import { DOCS_INDEX_KEY, docKey } from "@/lib/documents";
 import { versionsKey } from "@/lib/versions";
@@ -389,76 +389,6 @@ describe("Editor", () => {
     expect(screen.queryByText(/That was a palindrome/)).toBeNull();
   });
 
-  test("recovering a conflict refuses to replace the text when the current reading cannot be kept", async () => {
-    localStorage.setItem(
-      conflictKey("test-doc"),
-      JSON.stringify({
-        version: 1,
-        at: new Date().toISOString(),
-        text: "Old text",
-        doc: textToDoc("Old text"),
-      }),
-    );
-    const environment = openAppEnvironment({
-      backend: { ...localBackend(localStorage), writeVersions: async () => false },
-    });
-    render(
-      <AppEnvironmentProvider environment={environment}>
-        <TestQueryClientProvider client={createTestQueryClient()}>
-          <Editor session={makeSession({ content: textToDoc("A b, b a") })} finder={makeFinder()} />
-        </TestQueryClientProvider>
-      </AppEnvironmentProvider>,
-    );
-    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
-    expect(await screen.findByText(/text from another tab/)).not.toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Recover it" }));
-
-    expect(
-      await screen.findByText(
-        /Couldn’t restore: a copy of the current text needs to be kept first/,
-      ),
-    ).not.toBeNull();
-    expect(textbox.textContent).toContain("A b, b a");
-    expect(localStorage.getItem(conflictKey("test-doc"))).not.toBeNull();
-  });
-
-  test("the restore strip waits below conflict recovery in the strip slot", async () => {
-    localStorage.setItem(
-      versionsKey("test-doc"),
-      JSON.stringify({
-        version: 1,
-        entries: [
-          {
-            id: "pal",
-            text: "A b, b a",
-            at: new Date(2026, 8, 8, 10, 42).toISOString(),
-            kind: "auto",
-            palindromic: true,
-          },
-        ],
-      }),
-    );
-    localStorage.setItem(
-      conflictKey("test-doc"),
-      JSON.stringify({
-        version: 1,
-        at: new Date().toISOString(),
-        text: "Old text",
-        doc: textToDoc("Old text"),
-      }),
-    );
-    renderEditor(makeSession({ content: textToDoc("A b, b a") }));
-    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
-    textbox.focus();
-    fireEvent.paste(textbox, { clipboardData: { getData: () => "x" } });
-
-    expect(await screen.findByText(/text from another tab/)).not.toBeNull();
-    expect(screen.queryByText(/That was a palindrome/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
-    expect(await screen.findByText(/That was a palindrome/)).not.toBeNull();
-  });
-
   test("a challenge banner names the rule still missing", async () => {
     const attached: AttachedChallenge = {
       challenge: {
@@ -556,20 +486,13 @@ describe("Editor", () => {
     expect(screen.queryByText(/That was a palindrome/)).toBeNull();
   });
 
-  test("a recovery copy identical to the text on screen is not offered", async () => {
-    localStorage.setItem(
-      conflictKey("test-doc"),
-      JSON.stringify({
-        version: 1,
-        at: new Date().toISOString(),
-        text: "A b, b a",
-        doc: textToDoc("A b, b a"),
-      }),
-    );
+  test("a fork notice is shown on the copy it created and can be dismissed", async () => {
+    markForkNotice("test-doc");
     renderEditor(makeSession({ content: textToDoc("A b, b a") }));
 
-    await screen.findByRole("textbox", { name: "Palindrome editor" });
-    expect(screen.queryByText(/text from another tab/)).toBeNull();
+    expect(await screen.findByText(/saved as a separate copy/)).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/saved as a separate copy/)).toBeNull();
   });
 
   test("a failed autosave raises the at-risk strip with a way to copy the text", async () => {

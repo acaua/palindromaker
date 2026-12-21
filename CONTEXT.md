@@ -57,7 +57,7 @@ Putting a whole word into the document the way mirror editing puts in one letter
 ### The editor
 
 **Session**:
-A document while it is open in the editor, with the lifecycle that keeps it durable: debounced body and title saves, the star's pinned version, version capture, keeping a version before replacing the reading, and the conflict recovery copy.
+A document while it is open in the editor, with the lifecycle that keeps it durable: debounced body and title saves, the star's pinned version, version capture, keeping a version before replacing the reading, and the fork into a copy when another tab saved the same document first.
 
 **Session seed**:
 What a session opens with: its initial content, the record revision, the remembered mirror-editing and finder states, and the star.
@@ -68,11 +68,19 @@ The choices remembered across visits — dictionary language, UI language, mirro
 **EditorFacts**:
 The single derived answer to "how does the editor read right now": the raw text, whether there are letters, whether it is a palindrome, whether mirror editing is on, whether it is over the share length limit, and whether it may be shared — which needs all of: letters, a palindrome, and within the limit.
 
-**Conflict**:
-The state where another tab saved a different document while this one held unsaved edits. Resolved by taking theirs or keeping mine.
+**Tab presence**:
+Which live tab claims a document while its editor is open, held as an advisory browser lock per document; absent where the browser has no locks. A second tab opening the same document sees the open-elsewhere card instead of the editor.
+_Avoid_: lockfile, owner
+
+**Open-elsewhere card**:
+The panel shown instead of the editor when another live tab already holds the document: **Open a copy**, **Edit here anyway**, or (once the other tab lets go) **Open in this tab**.
+
+**Fork**:
+A save that loses the Revision race writes this tab's text as a new unstarred draft (the source title plus "(copy)") and moves the tab there; the other tab's record is untouched, and the new document shows a one-time notice.
+_Avoid_: conflict, merge
 
 **Sample**:
-The starter palindrome shown when storage holds nothing usable. One per UI language.
+The starter palindrome seeded into the first new palindrome while the library is empty and no document is remembered. One per UI language.
 
 ### Documents
 
@@ -81,7 +89,7 @@ One local text being written, with its own version history. It joins the library
 _Avoid_: palindrome, note
 
 **Revision**:
-The compare-and-write token carried by a stored document. Two tabs cannot save the same base revision; a conflict is resolved by loading the other version or rebasing on it. It is not a timeline **Version**.
+The compare-and-write token carried by a stored document. Two tabs cannot save the same base revision; the save that loses forks into a copy instead of overwriting. It is not a timeline **Version**.
 _Avoid_: version (for the concurrency token)
 
 **Stored document**:
@@ -107,10 +115,6 @@ _Avoid_: starred version (the star is the document's state, not the version's)
 A deleted document whose content and timeline are kept for thirty days, behind a small pointer instead of the library index. Restoring puts it back in the library without rewriting its text; deleting permanently purges it.
 _Avoid_: trash can (it is a recovery window, not a second library)
 
-**Conflict recovery**:
-The copy a tab keeps of its own unsaved text when another tab saved the same document. The next open offers it back, so the losing side no longer exists only in memory.
-_Avoid_: merge (nothing is merged automatically)
-
 **Library**:
 The `/saved` page listing the saved collection and its drafts, with Saved (the default) / Drafts / Palindromes views. The star toggles whether a document is saved; saved documents are never pruned.
 _Avoid_: archive, shelf, collection
@@ -124,10 +128,10 @@ The versioned JSON that carries every document and its versions out of the brows
 _Avoid_: export, sync
 
 **Current document**:
-The document `/` resumes (or creates) and `/d/:id` edits.
+The document `/d/:id` edits.
 
 **Window session**:
-The per-window pointers kept in `sessionStorage`: the **Current document** this window is editing and the pending document it created. `/` prefers this window's own current document; opening a new window (`/?new=1`) gives it a fresh blank document, and cleaning up a pending draft never touches another window's draft. Preferences stay shared.
+The per-window pointers kept in `sessionStorage`: the current document this window is editing and the pending document it created. `/` always starts a new palindrome; cleaning up a pending draft never touches another window's draft or one live in another tab (a duplicated tab inherits a copy of the pointers). Preferences stay shared.
 
 **Share card**:
 The picture the Share menu renders from a finished palindrome: its text with the center and outermost mirror pair highlighted, a brand mark, an optional QR code linking to the `/p` link, and a clear non-colour cue for each highlighted role. The QR code is opt-in and off by default.

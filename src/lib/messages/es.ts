@@ -71,12 +71,17 @@ export const es: Table = {
   "mirror.editing": "Edición en espejo",
   "mirror.on": "La edición en espejo está activada",
   "mirror.off": "La edición en espejo está desactivada",
-  "conflict.message": "Este palíndromo fue editado en otra pestaña.",
-  "conflict.loadTheirs": "Cargar esa versión",
-  "conflict.keepMine": "Conservar esta",
-  "conflict.recover": "Este documento tenía texto de otra pestaña que aún no se había conservado.",
-  "conflict.recoverAction": "Recuperarlo",
-  "conflict.discard": "Descartar",
+  "openElsewhere.title": "Este palíndromo está abierto en otra pestaña",
+  "openElsewhere.body":
+    "Otra pestaña lo está editando ahora mismo. Abre una copia para trabajar en la tuya o edítalo aquí mismo.",
+  "openElsewhere.openCopy": "Abrir una copia",
+  "openElsewhere.editHere": "Editar aquí igualmente",
+  "openElsewhere.openHere": "Abrir en esta pestaña",
+  "openElsewhere.failed": "No se pudo crear una copia en este navegador.",
+  "copy.suffix": "(copia)",
+  "forkNotice.message":
+    "Este documento cambió en otra pestaña, así que tu versión se guardó como una copia separada.",
+  "forkNotice.dismiss": "Descartar",
   "edit.undo": "Deshacer",
   "edit.redo": "Rehacer",
   "share.label": "Compartir",
@@ -247,9 +252,10 @@ export const es: Table = {
   "error.notFound.body":
     "Esta página no existe. Puede que el enlace sea antiguo o esté mal escrito.",
   "error.generic.title": "Algo salió mal",
-  "error.generic.body": "No se pudo mostrar la página. Inténtalo de nuevo o vuelve al inicio.",
+  "error.generic.body":
+    "No se pudo mostrar la página. Inténtalo de nuevo o empieza un nuevo palíndromo.",
   "error.retry": "Reintentar",
-  "error.home": "Volver al inicio",
+  "error.home": "Empezar a escribir",
 
   "nav.saved": "Biblioteca",
   "meta.saved": "Biblioteca",
@@ -301,6 +307,9 @@ export const es: Table = {
   "saved.unstar": "Quitar de guardados",
   "saved.read": "Leer",
   "saved.delete": "Eliminar",
+  "saved.deleteLive":
+    "Este documento está abierto en otra pestaña. Si lo eliminas aquí, esa pestaña conservará una copia separada la próxima vez que guarde.",
+  "saved.deleteLiveConfirm": "Eliminar de todos modos",
   "saved.starDoc": "Guardar “{title}”",
   "saved.unstarDoc": "Quitar “{title}” de guardados",
   "saved.readDoc": "Leer “{title}”",

@@ -221,8 +221,6 @@ test("the panel's ✕ closes it, returns focus to the trigger, and reopening foc
 });
 
 test.describe("two tabs", () => {
-  const conflictBar = (page: Page) => page.getByRole("alert");
-
   const openTab = async (context: BrowserContext) => {
     const page = await context.newPage();
     await page.goto("/");
@@ -230,96 +228,94 @@ test.describe("two tabs", () => {
     return page;
   };
 
-  // the debounced save is what the other tab reacts to, so each step waits
-  // for it (the shared `saved` helper) to land; without that the two tabs
-  // race and whichever happens to be edited first is the one asked about
-  // the conflict
-
-  test("an untouched tab picks up what the other tab saved", async ({ context }) => {
-    const first = await openTab(context);
+  test("each tab at / gets its own palindrome and they stay independent", async ({
+    context,
+    page,
+  }) => {
+    await expect(editor(page)).toBeVisible();
     const second = await openTab(context);
+    expect(second.url()).not.toBe(page.url());
 
-    await replaceAll(first, "racecar");
-    await saved(first, "racecar");
-
-    // the second tab was never edited, so it has nothing to lose
-    await expect(editor(second)).toContainText("racecar");
-    await expect(conflictBar(second)).toHaveCount(0);
-    await expect(greenStatus(second)).toBeVisible();
-  });
-
-  test("a tab with its own edits is asked which version to keep", async ({ context }) => {
-    const first = await openTab(context);
-    const second = await openTab(context);
-
+    await replaceAll(page, "racecar");
+    await saved(page, "racecar");
     await replaceAll(second, "level");
     await saved(second, "level");
-    // the first tab has no edits yet, so it takes "level" silently
-    await expect(editor(first)).toContainText("level");
 
-    await replaceAll(first, "racecar");
-    await saved(first, "racecar");
-
-    // now both tabs have been edited: neither version can be thrown away
-    await expect(conflictBar(second)).toContainText("edited in another tab");
+    await expect(editor(page)).toContainText("racecar");
     await expect(editor(second)).toContainText("level");
-
-    await conflictBar(second).getByRole("button", { name: "Load that version" }).click();
-
-    await expect(editor(second)).toContainText("racecar");
-    await expect(conflictBar(second)).toHaveCount(0);
+    // different documents never coordinate: no card, no notice
+    await expect(page.getByRole("heading", { name: /open in another tab/ })).toHaveCount(0);
+    await expect(second.getByRole("heading", { name: /open in another tab/ })).toHaveCount(0);
+    await second.close();
   });
 
-  test("keeping this tab's version overwrites the other one", async ({ context }) => {
-    const first = await openTab(context);
-    const second = await openTab(context);
+  test("a second tab opening the live document sees the open-elsewhere card", async ({
+    context,
+    page,
+  }) => {
+    await expect(editor(page)).toBeVisible();
+    await replaceAll(page, "racecar");
+    await saved(page, "racecar");
+    const liveUrl = page.url();
 
-    await replaceAll(second, "level");
-    await saved(second, "level");
-    await expect(editor(first)).toContainText("level");
+    const second = await context.newPage();
+    await second.goto(liveUrl);
 
-    await replaceAll(first, "racecar");
-    await saved(first, "racecar");
-    await expect(conflictBar(second)).toBeVisible();
+    await expect(
+      second.getByRole("heading", { name: "This palindrome is open in another tab" }),
+    ).toBeVisible();
+    await expect(editor(second)).toHaveCount(0);
+    expect((await new AxeBuilder({ page: second }).analyze()).violations).toEqual([]);
 
-    await conflictBar(second).getByRole("button", { name: "Keep this one" }).click();
+    await second.getByRole("button", { name: "Open a copy" }).click();
+    await expect(editor(second)).toContainText("racecar");
+    expect(second.url()).not.toBe(liveUrl);
 
-    await expect(conflictBar(second)).toHaveCount(0);
-    await expect(editor(second)).toContainText("level");
-    await saved(second, "level");
-
-    // the first tab has edits of its own, so it is asked rather than
-    // having "racecar" replaced behind the user's back
-    await expect(conflictBar(first)).toBeVisible();
-    await expect(editor(first)).toContainText("racecar");
-
-    await second.reload();
-    await expect(editor(second)).toContainText("level");
+    // the original tab is untouched and keeps its own document
+    await expect(editor(page)).toContainText("racecar");
+    await replaceAll(page, "noon");
+    await saved(page, "noon");
+    await expect(editor(page)).toContainText("noon");
+    await expect(editor(second)).toContainText("racecar");
+    await second.close();
   });
 
-  test("a conflicted tab can recover its text after a reload", async ({ context }) => {
-    const first = await openTab(context);
-    const second = await openTab(context);
+  test("losing a save race forks the losing tab into a copy with the notice", async ({
+    context,
+    page,
+  }) => {
+    await expect(editor(page)).toBeVisible();
+    await replaceAll(page, "racecar");
+    await saved(page, "racecar");
+    const liveUrl = page.url();
 
-    await replaceAll(second, "level");
-    await saved(second, "level");
-    await expect(editor(first)).toContainText("level");
+    const second = await context.newPage();
+    await second.goto(liveUrl);
+    await second.getByRole("button", { name: "Edit here anyway" }).click();
+    await expect(editor(second)).toBeVisible();
 
-    await replaceAll(first, "racecar");
-    await saved(first, "racecar");
-    await expect(conflictBar(second)).toContainText("edited in another tab");
+    // the original tab saves first
+    await replaceAll(page, "level");
+    await saved(page, "level");
 
-    // the losing tab is reloaded without answering: its text lived only in
-    // memory, and the recovery copy is what brings it back
-    await second.reload();
-    await expect(editor(second)).toContainText("racecar");
+    // the second tab's save loses the revision race and forks into a copy
+    await replaceAll(second, "noon");
+    await expect(second.getByText(/changed in another tab/)).toBeVisible();
+    expect(second.url()).not.toBe(liveUrl);
+    await expect(editor(second)).toContainText("noon");
+    await expect(editor(page)).toContainText("level");
+    await second.close();
+  });
 
-    const recovery = second.getByRole("alert").filter({ hasText: "text from another tab" });
-    await expect(recovery).toBeVisible();
-    await recovery.getByRole("button", { name: "Recover it" }).click();
+  test("reloading the live tab reopens its own document, not the card", async ({ page }) => {
+    await expect(editor(page)).toBeVisible();
+    await replaceAll(page, "racecar");
+    await saved(page, "racecar");
 
-    await expect(editor(second)).toContainText("level");
-    await expect(recovery).toHaveCount(0);
+    await page.reload();
+
+    await expect(editor(page)).toContainText("racecar");
+    await expect(page.getByRole("heading", { name: /open in another tab/ })).toHaveCount(0);
   });
 });
 
@@ -359,16 +355,16 @@ test("the header links keep the editor and its undo history", async ({ page }) =
   await expect(editor(page)).toContainText("level");
 });
 
-test("the brand goes home from a missing document", async ({ page }) => {
+test("the brand opens the Library from a missing document", async ({ page }) => {
   await page.goto("/d/this-document-does-not-exist");
   await expect(page.getByRole("heading", { name: "Document not found" })).toBeVisible();
 
   const brand = page.getByRole("link", { name: "Palindromaker" }).first();
-  await expect(brand).toHaveAttribute("href", "/");
+  await expect(brand).toHaveAttribute("href", "/saved");
   await brand.click();
 
-  await expect(editor(page)).toBeVisible();
-  await expect(page).not.toHaveURL(/this-document-does-not-exist/);
+  await expect(page).toHaveURL(/\/saved$/);
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
 });
 
 test("the footer stays tappable on a phone", async ({ page }) => {

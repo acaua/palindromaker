@@ -22,7 +22,7 @@ export const docRevisionKey = (id: string): string => `palindromaker:docrev:${id
 // it alongside the other app keys.
 export const TRASH_KEY = "palindromaker:trash:v1";
 
-// Per-document conflict recovery copies. A reset clears them with the rest of
-// the per-document keys.
-export const CONFLICT_PREFIX = "palindromaker:conflict:";
-export const conflictKey = (id: string): string => `${CONFLICT_PREFIX}${id}:v1`;
+// Retired: per-document conflict recovery copies from the old shared-record
+// model. Nothing writes them any more; a library reset still sweeps them so a
+// pre-upgrade key does not linger forever.
+export const LEGACY_CONFLICT_PREFIX = "palindromaker:conflict:";

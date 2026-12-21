@@ -71,13 +71,17 @@ export const fr: Table = {
   "mirror.editing": "Édition en miroir",
   "mirror.on": "L’édition en miroir est activée",
   "mirror.off": "L’édition en miroir est désactivée",
-  "conflict.message": "Ce palindrome a été modifié dans un autre onglet.",
-  "conflict.loadTheirs": "Charger cette version",
-  "conflict.keepMine": "Garder celle-ci",
-  "conflict.recover":
-    "Ce document contenait du texte d’un autre onglet qui n’avait pas encore été conservé.",
-  "conflict.recoverAction": "Le récupérer",
-  "conflict.discard": "Ignorer",
+  "openElsewhere.title": "Ce palindrome est ouvert dans un autre onglet",
+  "openElsewhere.body":
+    "Un autre onglet est en train de le modifier. Ouvrez une copie pour travailler sur la vôtre, ou modifiez-le ici quand même.",
+  "openElsewhere.openCopy": "Ouvrir une copie",
+  "openElsewhere.editHere": "Modifier ici quand même",
+  "openElsewhere.openHere": "Ouvrir dans cet onglet",
+  "openElsewhere.failed": "Impossible de créer une copie dans ce navigateur.",
+  "copy.suffix": "(copie)",
+  "forkNotice.message":
+    "Ce document a été modifié dans un autre onglet ; votre version a donc été enregistrée comme copie séparée.",
+  "forkNotice.dismiss": "Ignorer",
   "edit.undo": "Annuler",
   "edit.redo": "Rétablir",
   "share.label": "Partager",
@@ -248,9 +252,10 @@ export const fr: Table = {
   "error.notFound.title": "Page introuvable",
   "error.notFound.body": "Cette page n’existe pas. Le lien est peut-être ancien ou mal saisi.",
   "error.generic.title": "Une erreur est survenue",
-  "error.generic.body": "La page n’a pas pu s’afficher. Réessayez ou revenez à l’accueil.",
+  "error.generic.body":
+    "La page n’a pas pu s’afficher. Réessayez ou commencez un nouveau palindrome.",
   "error.retry": "Réessayer",
-  "error.home": "Retour à l’accueil",
+  "error.home": "Commencer à écrire",
 
   "nav.saved": "Bibliothèque",
   "meta.saved": "Bibliothèque",
@@ -303,6 +308,9 @@ export const fr: Table = {
   "saved.unstar": "Retirer des enregistrés",
   "saved.read": "Lire",
   "saved.delete": "Supprimer",
+  "saved.deleteLive":
+    "Ce document est ouvert dans un autre onglet. Le supprimer ici permettra à cet onglet de conserver une copie séparée lors du prochain enregistrement.",
+  "saved.deleteLiveConfirm": "Supprimer quand même",
   "saved.starDoc": "Enregistrer « {title} »",
   "saved.unstarDoc": "Retirer « {title} » des enregistrements",
   "saved.readDoc": "Lire « {title} »",

@@ -140,12 +140,17 @@ backup card below the documents. Autosaved drafts stay until you delete them;
 saved documents stay in the library and keep a pinned version, and the backup
 card is the copy that survives clearing browser data.
 
-**New window** creates a fresh blank document in another browser window, and
-each Library row has **Open in new window**. Each window remembers its own
-current and pending document (per-window `sessionStorage`), so two windows can
-edit different palindromes independently while UI, dictionary and editing
-preferences stay shared. Editing the same document in two windows still
-raises the conflict notice.
+**New window** creates a fresh document in another browser window, and each
+Library row has **Open in new window**. `/` always starts a new palindrome, so
+each browser tab keeps its own document in its own URL (the first new one in
+an empty library starts from the localized sample instead of blank), while UI,
+dictionary and editing preferences stay shared. Opening a document that is
+already open in another tab shows a card offering **Open a copy** or **Edit
+here anyway**; if two tabs do edit the same document, the save that loses the
+revision race forks into a "(copy)" draft with a notice instead of pausing or
+overwriting the other tab. Deleting a document that is open in another tab
+asks for confirmation first. See
+[ADR-0016](docs/adr/0016-independent-tabs.md).
 
 ## Share as image
 
