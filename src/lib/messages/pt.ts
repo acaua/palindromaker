@@ -268,7 +268,7 @@ export const pt: Table = {
   "saved.title": "Biblioteca",
   "saved.filterAria": "Filtrar documentos",
   "saved.hint":
-    "Os documentos salvos ficam guardados e nunca são limpos; faça backup de tudo para que limpar os dados do site não apague nada.",
+    "Os rascunhos se salvam sozinhos e podem ser limpos; os documentos salvos ficam na sua biblioteca e guardam uma versão fixada. Faça backup de tudo para que limpar os dados do site não apague nada.",
   "saved.new": "Novo documento",
   "saved.newWindow": "Nova janela",
   "saved.openWindowDoc": "Abrir “{title}” em uma nova janela",
@@ -365,8 +365,8 @@ export const pt: Table = {
   "atRisk.copy": "Copiar meu texto",
   "atRisk.versionFailed":
     "O texto está guardado, mas esta versão não pôde ser adicionada ao histórico.",
-  "save.title": "Salvar na sua biblioteca",
-  "save.removeTitle": "Remover da sua biblioteca",
+  "save.title": "Salvar na sua biblioteca e fixar esta versão",
+  "save.removeTitle": "Remover da sua biblioteca (as versões guardadas ficam)",
   "history.open": "Histórico",
   "history.title": "Histórico de versões",
   "history.hint":

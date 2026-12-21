@@ -106,6 +106,15 @@ describe("the library", () => {
     expect(screen.getByRole("button", { name: "Import" })).not.toBeNull();
   });
 
+  test("explains how autosaved drafts differ from saved documents", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+    await renderLibrary();
+
+    expect(
+      screen.getByText(/Drafts save themselves and may be cleaned up; Saved documents stay/),
+    ).not.toBeNull();
+  });
+
   test("keeps Import beside New document and puts the backup card after the documents", async () => {
     seed([meta("one", "Level", { starred: true })], { one: "Level" });
     await renderLibrary();

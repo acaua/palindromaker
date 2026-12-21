@@ -274,7 +274,7 @@ export const fr: Table = {
   "saved.title": "Bibliothèque",
   "saved.filterAria": "Filtrer les documents",
   "saved.hint":
-    "Les documents enregistrés sont conservés et jamais nettoyés ; sauvegardez tout pour que l’effacement des données du site ne les emporte pas.",
+    "Les brouillons s’enregistrent seuls et peuvent être nettoyés ; les documents enregistrés restent dans votre bibliothèque et conservent une version épinglée. Sauvegardez tout pour que l’effacement des données du site ne les emporte pas.",
   "saved.new": "Nouveau document",
   "saved.newWindow": "Nouvelle fenêtre",
   "saved.openWindowDoc": "Ouvrir « {title} » dans une nouvelle fenêtre",
@@ -373,8 +373,8 @@ export const fr: Table = {
   "atRisk.copy": "Copier mon texte",
   "atRisk.versionFailed":
     "Le texte est conservé, mais cette version n’a pas pu être ajoutée à l’historique.",
-  "save.title": "Enregistrer dans votre bibliothèque",
-  "save.removeTitle": "Retirer de votre bibliothèque",
+  "save.title": "Enregistrer dans votre bibliothèque et épingler cette version",
+  "save.removeTitle": "Retirer de votre bibliothèque (les versions conservées restent)",
   "history.open": "Historique",
   "history.title": "Historique des versions",
   "history.hint":

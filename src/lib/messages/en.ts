@@ -264,7 +264,7 @@ export const en = {
   "saved.title": "Library",
   "saved.filterAria": "Filter documents",
   "saved.hint":
-    "Saved documents are kept and never cleaned up; back everything up so clearing site data can’t erase it.",
+    "Drafts save themselves and may be cleaned up; Saved documents stay in your library and keep a pinned version. Back everything up so clearing site data can’t erase it.",
   "saved.new": "New document",
   "saved.newWindow": "New window",
   "saved.openWindowDoc": "Open “{title}” in a new window",
@@ -357,8 +357,8 @@ export const en = {
   "atRisk.failed": "Couldn’t keep your work in this browser. Your latest changes may be lost.",
   "atRisk.copy": "Copy my text",
   "atRisk.versionFailed": "The text is kept, but this version couldn’t be added to history.",
-  "save.title": "Save to your library",
-  "save.removeTitle": "Remove from your library",
+  "save.title": "Save to your library and pin this version",
+  "save.removeTitle": "Remove from your library (kept versions stay)",
   "history.open": "History",
   "history.title": "Version history",
   "history.hint":

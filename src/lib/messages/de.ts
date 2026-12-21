@@ -275,7 +275,7 @@ export const de: Table = {
   "saved.title": "Bibliothek",
   "saved.filterAria": "Dokumente filtern",
   "saved.hint":
-    "Gespeicherte Dokumente bleiben erhalten und werden nie aufgeräumt; sichere alles, damit das Löschen der Websitedaten nichts mitnimmt.",
+    "Entwürfe speichern sich selbst und können aufgeräumt werden; gespeicherte Dokumente bleiben in deiner Bibliothek und behalten eine fixierte Version. Sichere alles, damit das Löschen der Websitedaten nichts mitnimmt.",
   "saved.new": "Neues Dokument",
   "saved.newWindow": "Neues Fenster",
   "saved.openWindowDoc": "„{title}“ in einem neuen Fenster öffnen",
@@ -375,8 +375,8 @@ export const de: Table = {
   "atRisk.copy": "Meinen Text kopieren",
   "atRisk.versionFailed":
     "Der Text ist gesichert, aber diese Version konnte nicht zum Verlauf hinzugefügt werden.",
-  "save.title": "In deiner Bibliothek speichern",
-  "save.removeTitle": "Aus deiner Bibliothek entfernen",
+  "save.title": "In deiner Bibliothek speichern und diese Version fixieren",
+  "save.removeTitle": "Aus deiner Bibliothek entfernen (gespeicherte Versionen bleiben)",
   "history.open": "Verlauf",
   "history.title": "Versionsverlauf",
   "history.hint":

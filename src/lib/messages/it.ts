@@ -271,7 +271,7 @@ export const it: Table = {
   "saved.title": "Biblioteca",
   "saved.filterAria": "Filtra i documenti",
   "saved.hint":
-    "I documenti salvati restano e non vengono mai ripuliti; fai un backup di tutto così cancellare i dati del sito non li elimina.",
+    "Le bozze si salvano da sole e possono essere ripulite; i documenti salvati restano nella tua libreria e conservano una versione fissata. Fai un backup di tutto così cancellare i dati del sito non li elimina.",
   "saved.new": "Nuovo documento",
   "saved.newWindow": "Nuova finestra",
   "saved.openWindowDoc": "Apri “{title}” in una nuova finestra",
@@ -370,8 +370,8 @@ export const it: Table = {
   "atRisk.copy": "Copia il mio testo",
   "atRisk.versionFailed":
     "Il testo è conservato, ma questa versione non è stata aggiunta alla cronologia.",
-  "save.title": "Salva nella tua libreria",
-  "save.removeTitle": "Rimuovi dalla tua libreria",
+  "save.title": "Salva nella tua libreria e fissa questa versione",
+  "save.removeTitle": "Rimuovi dalla tua libreria (le versioni conservate restano)",
   "history.open": "Cronologia",
   "history.title": "Cronologia delle versioni",
   "history.hint":

@@ -215,7 +215,7 @@ describe("Editor", () => {
 
     const saved = await screen.findByRole("button", { name: "Saved" });
     expect(saved.getAttribute("aria-pressed")).toBe("true");
-    expect(saved.getAttribute("title")).toBe("Remove from your library");
+    expect(saved.getAttribute("title")).toBe("Remove from your library (kept versions stay)");
 
     fireEvent.click(saved);
 
