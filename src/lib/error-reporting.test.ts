@@ -198,6 +198,51 @@ describe("error reporting", () => {
     }
   });
 
+  test("a stale chunk rejection leaves a newer init's listeners attached", async () => {
+    vi.resetModules();
+    let attempts = 0;
+    const init = vi.fn();
+    const captureException = vi.fn();
+    const setTag = vi.fn();
+    vi.doMock("@/lib/sentry-sdk", () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error("chunk unavailable");
+      return { init, captureException, setTag };
+    });
+    try {
+      await withWindow(async (fake) => {
+        const idleTasks: Array<() => void> = [];
+        Object.assign(fake, {
+          requestIdleCallback: (task: () => void) => {
+            idleTasks.push(task);
+            return idleTasks.length;
+          },
+        });
+        const fresh = await import("./error-reporting");
+
+        // A starts loading, then a reset + init B supersede it before A's
+        // rejected chunk load has settled
+        fresh.initErrorReporting({ dsn, enabled: true });
+        idleTasks[0]!();
+        fresh.resetErrorReportingForTests();
+        fresh.initErrorReporting({ dsn, enabled: true });
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        // B is still loading; its temporary listener must still buffer errors
+        const early = new Error("during B load");
+        fake.dispatchEvent(Object.assign(new Event("error"), { error: early }));
+
+        idleTasks[1]!();
+        await vi.waitFor(() => expect(init).toHaveBeenCalledTimes(1));
+        expect(captureException).toHaveBeenCalledWith(early, { tags: { source: "window" } });
+        fresh.resetErrorReportingForTests();
+      });
+    } finally {
+      vi.doUnmock("@/lib/sentry-sdk");
+      vi.resetModules();
+    }
+  });
+
   test("a reset before the idle load keeps the SDK off and detaches the listeners", async () => {
     await withWindow(async (fake) => {
       initErrorReporting({ dsn, enabled: true });

@@ -124,8 +124,11 @@ export interface ErrorReportingOptions {
   environment?: string;
 }
 
-// Returns true when the SDK was initialized. Without a DSN (local dev,
-// tests, a preview without Sentry configured) calls are inert.
+// Returns true when reporting was accepted — enabled, a DSN is present and
+// no init is already pending — and the SDK load was scheduled. The SDK itself
+// initializes asynchronously; a failed chunk load turns reporting back off.
+// Without a DSN (local dev, tests, a preview without Sentry configured)
+// calls are inert.
 export const initErrorReporting = ({
   dsn = import.meta.env.VITE_SENTRY_DSN,
   enabled = enabledByDefault(),
@@ -164,10 +167,11 @@ export const initErrorReporting = ({
       })
       // error reporting must never break the app; a failed chunk load turns
       // reporting off and drops buffered work instead of leaving a queue
-      // that can never drain
+      // that can never drain. A superseded load must leave the newer init's
+      // listeners alone, so check the guard before detaching.
       .catch(() => {
-        detachWindowListeners();
         if (generation !== run) return;
+        detachWindowListeners();
         initialized = false;
         sdk = null;
         queued.length = 0;
