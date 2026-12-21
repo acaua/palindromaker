@@ -135,7 +135,7 @@ describe("useDocumentSession", () => {
     const { result } = setup({ document: null });
 
     expect(result.current.session).toBeNull();
-    expect(result.current.snapshot.conflict).toBe(false);
+    expect(result.current.snapshot.starred).toBe(false);
     expect(result.current.title).toBe("");
   });
 
@@ -377,6 +377,6 @@ describe("useDocumentSession", () => {
     });
 
     expect(result.current.session).not.toBeNull();
-    expect(result.current.snapshot.recoveryCopy).toBeNull();
+    expect(result.current.snapshot.starred).toBe(false);
   });
 });

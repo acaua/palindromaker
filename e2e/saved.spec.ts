@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { editor, expectNoHorizontalOverflow, replaceAll, saved } from "./helpers";
+import { clearEditor, editor, expectNoHorizontalOverflow, replaceAll, saved } from "./helpers";
 import { CONTENT_DB_NAME } from "@/lib/content-backend";
 import { DOCS_INDEX_KEY } from "@/lib/documents";
 import { textToDoc } from "@/lib/share-link";
@@ -162,12 +162,12 @@ test("a deleted document's URL opens the restore card, not the editor", async ({
   await expect(page.getByRole("heading", { name: "This document was deleted" })).toBeVisible();
   await expect(editor(page)).toHaveCount(0);
 
-  // deleted is not a live document: the brand must go home, not stay here
+  // deleted is not a live document: the brand goes to the Library, not here
   const brand = page.getByRole("link", { name: "Palindromaker" }).first();
-  await expect(brand).toHaveAttribute("href", "/");
+  await expect(brand).toHaveAttribute("href", "/saved");
   await brand.click();
-  await expect(editor(page)).toBeVisible();
-  await expect(page).not.toHaveURL(new RegExp(`${docPath}$`));
+  await expect(page).toHaveURL(/\/saved$/);
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
 
   await page.goto(docPath);
   await expect(page.getByRole("heading", { name: "This document was deleted" })).toBeVisible();
@@ -199,6 +199,8 @@ test("Read then Edit this returns to the document instead of duplicating it", as
 test("leaving before the first version does not consume the hint", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "level");
+  await saved(page, "level");
+  const docPath = new URL(page.url()).pathname;
   // under the five-second idle wait: the unmount flush keeps the version but
   // must not mark the one-time hint as seen
   await openSaved(page);
@@ -208,7 +210,7 @@ test("leaving before the first version does not consume the hint", async ({ page
   });
   expect(seen).not.toBe(true);
 
-  await page.goto("/");
+  await page.goto(docPath);
   await editor(page).click();
   await page.keyboard.insertText(" more");
   await expect(page.getByText("A version was kept.")).toBeVisible({ timeout: 8000 });
@@ -218,6 +220,8 @@ test("a titled blank draft has no reader", async ({ page }) => {
   await openSaved(page);
   await page.getByRole("button", { name: "New document" }).click();
   await expect(editor(page)).toBeVisible();
+  // the first document in an empty library starts from the sample; clear it
+  await clearEditor(page);
   await titleInput(page).fill("Only a title");
   await titleInput(page).press("Enter");
 

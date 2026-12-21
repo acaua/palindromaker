@@ -40,7 +40,7 @@ export type WriteOutcome =
   | { status: "failed" }
   | { status: "unavailable" };
 
-export type RecoveryStatus = "recovered" | "stale" | "corrupt" | "failed";
+export type RecoveryStatus = "recovered" | "stale" | "corrupt" | "failed" | "live";
 
 export interface RecoveryEntry {
   id: string;
@@ -51,6 +51,10 @@ export interface RecoverOptions {
   // called for a reading that was written back, before its journal is
   // cleared; the caller records it in the index
   onRecovered?: (id: string, stored: StoredDocument) => void;
+  // a journal whose document is being edited in another live tab is not ours
+  // to finish: leave it in place for that tab (or a later load after it is
+  // gone) instead of replaying or dropping it
+  isLiveElsewhere?: (id: string) => boolean | Promise<boolean>;
 }
 
 const isoNow = (): string => new Date().toISOString();
@@ -116,7 +120,7 @@ const canRecover = async (
 // revision as its base, so two tabs cannot both replay the same journal.
 export const recoverStoredDocuments = async (
   { storage, backend }: StoredWriteContext,
-  { onRecovered }: RecoverOptions = {},
+  { onRecovered, isLiveElsewhere }: RecoverOptions = {},
 ): Promise<RecoveryEntry[]> => {
   const entries: RecoveryEntry[] = [];
   if (!storage) return entries;
@@ -126,6 +130,10 @@ export const recoverStoredDocuments = async (
     if (!journal) {
       forgetKey(storage, key);
       entries.push({ id: journalIdOf(key), status: "corrupt" });
+      continue;
+    }
+    if (await isLiveElsewhere?.(journal.id)) {
+      entries.push({ id: journal.id, status: "live" });
       continue;
     }
     const { ok, current } = await canRecover(backend, journal);

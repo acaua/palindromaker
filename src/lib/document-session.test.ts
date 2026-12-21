@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import type { JSONContent } from "@tiptap/core";
 
-import { conflictKey, readConflictCopy } from "@/lib/conflict-recovery";
 import { localBackend } from "@/lib/content-backend";
 import { docKey, docRevisionKey, journalKey } from "@/lib/content-keys";
 import { documentsFor } from "@/lib/documents";
@@ -87,23 +86,20 @@ class FakeLifecycle {
   }
 
   readonly lifecycle: SessionLifecycle = {
-    onStorage: (handler) => this.add("storage", handler as (event?: Event) => void),
     onBeforeUnload: (handler) => this.add("beforeunload", () => handler()),
     onPageHide: (handler) => this.add("pagehide", () => handler()),
     onHidden: (handler) => this.add("hidden", () => handler()),
   };
 
-  emit(name: "storage" | "beforeunload" | "pagehide" | "hidden", event?: Event): void {
+  emit(name: "beforeunload" | "pagehide" | "hidden", event?: Event): void {
     // oxlint-disable-next-line unicorn/no-useless-spread
     for (const handler of [...(this.handlers.get(name) ?? [])]) handler(event);
   }
 
-  count(name: "storage" | "beforeunload" | "pagehide" | "hidden"): number {
+  count(name: "beforeunload" | "pagehide" | "hidden"): number {
     return this.handlers.get(name)?.size ?? 0;
   }
 }
-
-const storageEvent = (key = REVISION) => Object.assign(new Event("storage"), { key });
 
 const settle = async (rounds = 12) => {
   for (let index = 0; index < rounds; index += 1) await Promise.resolve();
@@ -222,225 +218,298 @@ describe("body persistence", () => {
     expect(journal.stored?.text).toBe("Ab, ba");
   });
 
-  test("an untouched tab adopts another tab's document", async () => {
-    const storage = new MemoryStorage();
-    const doc = new FakeDocument();
-    const { session, lifecycle } = makeSession(storage, { document: doc });
-    storage.setItem(
-      KEY,
-      JSON.stringify({ version: 2, revision: "rev-other", text: "Level", doc: docWith("Level") }),
-    );
-
-    lifecycle.emit("storage", storageEvent());
-    await settle();
-
-    expect(doc.applied).toEqual([docWith("Level")]);
-    session.detach();
-  });
-
-  test("untouched adoption preserves a mount-time recovery offer", async () => {
-    const storage = new MemoryStorage();
-    storage.setItem(
-      conflictKey(DOC_ID),
-      JSON.stringify({
-        version: 1,
-        at: new Date().toISOString(),
-        text: "Old text",
-        doc: docWith("Old text"),
-      }),
-    );
-    const doc = new FakeDocument();
-    const { session, lifecycle } = makeSession(storage, { document: doc });
-    storage.setItem(
-      KEY,
-      JSON.stringify({ version: 2, revision: "rev-other", text: "Level", doc: docWith("Level") }),
-    );
-
-    lifecycle.emit("storage", storageEvent());
-    await settle();
-
-    expect(doc.applied).toEqual([docWith("Level")]);
-    expect(readConflictCopy(storage, DOC_ID)?.text).toBe("Old text");
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Old text");
-  });
-
-  test("a storage event for another key is ignored", async () => {
-    const storage = new MemoryStorage();
-    const doc = new FakeDocument();
-    const { lifecycle } = makeSession(storage, { document: doc });
-    storage.setItem(
-      KEY,
-      JSON.stringify({ version: 2, revision: "rev-other", text: "Level", doc: docWith("Level") }),
-    );
-
-    lifecycle.emit("storage", storageEvent("other-key"));
-    await settle();
-
-    expect(doc.applied).toEqual([]);
-  });
-
-  test("typing while an incoming read is pending is not overwritten by it", async () => {
+  test("a save that loses the revision race forks the text into a new draft copy", async () => {
     const storage = new MemoryStorage();
     const doc = new FakeDocument();
     doc.text = "Local edit";
-    const onSaved = vi.fn();
-    const base = localBackend(storage);
-    let releaseRead: (() => void) | undefined;
-    let deferRead = false;
-    const slowRead = {
-      ...base,
-      readDoc: async (id: string) => {
-        if (deferRead) {
-          deferRead = false;
-          await new Promise<void>((resolve) => {
-            releaseRead = resolve;
-          });
-        }
-        return base.readDoc(id);
-      },
-    };
-    const { session, lifecycle } = makeSession(storage, {
-      document: doc,
-      backend: slowRead,
-      onSaved,
-    });
-
+    doc.doc = docWith("Local edit");
+    const onForked = vi.fn();
+    const { session, documents } = makeSession(storage, { document: doc, onForked });
+    // another tab advanced the record after this session opened
     storage.setItem(
       KEY,
       JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
     );
-    deferRead = true;
-    lifecycle.emit("storage", storageEvent());
-    await settle();
+    session.setTitle("My doc");
 
-    // the user starts typing while the untouched-tab read is still pending
     doc.emit("update");
-    await settle();
-    releaseRead?.();
-    await settle();
-
-    expect(doc.applied).toEqual([]);
-    expect(session.getSnapshot().conflict).toBe(false);
-    expect(onSaved).not.toHaveBeenCalled();
-
-    // the eventual save conflicts instead of overwriting the other tab
     vi.advanceTimersByTime(500);
-    await settle();
-    expect(session.getSnapshot().conflict).toBe(true);
-    expect(readConflictCopy(storage, DOC_ID)?.text).toBe("Local edit");
+    await settle(60);
+
+    expect(onForked).toHaveBeenCalledTimes(1);
+    const newId = onForked.mock.calls[0]![0] as string;
+    expect(newId).not.toBe(DOC_ID);
+    // the winner's record is untouched and this tab's text is a new draft
+    expect(JSON.parse(stored(storage) ?? "{}").text).toBe("Other");
+    expect(documents.meta(newId)).toMatchObject({
+      id: newId,
+      title: "My doc (copy)",
+      preview: "Local edit",
+      starred: false,
+    });
+    expect(await documents.readText(newId)).toBe("Local edit");
+    expect(storage.getItem(journalKey(newId))).toBeNull();
+
+    // once moved, the session no longer writes to the old record
+    doc.text = "After fork";
+    doc.doc = docWith("After fork");
+    doc.emit("update");
+    vi.advanceTimersByTime(500);
+    await settle(60);
+    expect(onForked).toHaveBeenCalledTimes(1);
     expect(JSON.parse(stored(storage) ?? "{}").text).toBe("Other");
     session.detach();
   });
 
-  test("an edited tab raises a conflict instead of adopting", async () => {
+  test("text typed while the copy is being written is carried into the copy", async () => {
     const storage = new MemoryStorage();
     const doc = new FakeDocument();
-    const { session, lifecycle } = makeSession(storage, { document: doc });
-
-    doc.emit("update");
-    storage.setItem(
-      KEY,
-      JSON.stringify({ version: 2, revision: "rev-other", text: "Level", doc: docWith("Level") }),
-    );
-    lifecycle.emit("storage", storageEvent());
-    await settle();
-
-    expect(session.getSnapshot().conflict).toBe(true);
-    expect(doc.applied).toEqual([]);
-  });
-
-  test("resolving with theirs adopts; mine overwrites", async () => {
-    const storage = new MemoryStorage();
-    const doc = new FakeDocument();
-    const { session, lifecycle } = makeSession(storage, { document: doc });
-    doc.emit("update");
-    storage.setItem(
-      KEY,
-      JSON.stringify({ version: 2, revision: "rev-other", text: "Level", doc: docWith("Level") }),
-    );
-    lifecycle.emit("storage", storageEvent());
-    await settle();
-
-    session.resolveConflict("theirs");
-    await settle();
-    expect(doc.applied).toEqual([docWith("Level")]);
-    expect(session.getSnapshot().conflict).toBe(false);
-
-    session.resolveConflict("mine");
-    vi.advanceTimersByTime(500);
-    await settle();
-    expect(JSON.parse(stored(storage) ?? "{}").doc).toEqual(doc.doc);
-  });
-
-  test("a conflicted tab keeps the latest text for recovery", async () => {
-    const storage = new MemoryStorage();
-    const doc = new FakeDocument();
-    doc.text = "Level";
-    const { session, lifecycle } = makeSession(storage, { document: doc });
-
-    doc.emit("update");
+    doc.text = "First";
+    doc.doc = docWith("First");
+    const baseDocuments = documentsFor(storage, localBackend(storage));
+    let releaseCopy!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseCopy = resolve;
+    });
+    let copyStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      copyStarted = resolve;
+    });
+    const slowDocuments = {
+      ...baseDocuments,
+      createCopy: async (options: Parameters<typeof baseDocuments.createCopy>[0]) => {
+        copyStarted();
+        await gate;
+        return baseDocuments.createCopy(options);
+      },
+    };
+    const onForked = vi.fn();
+    const { session } = makeSession(storage, {
+      document: doc,
+      documents: slowDocuments,
+      onForked,
+    });
     storage.setItem(
       KEY,
       JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
     );
-    storage.setItem(REVISION, "other-revision");
-    lifecycle.emit("storage", storageEvent());
-    await settle();
-
-    expect(readConflictCopy(storage, DOC_ID)?.text).toBe("Level");
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Level");
-
-    doc.text = "Level now";
-    vi.advanceTimersByTime(500);
-    await settle();
-
-    expect(readConflictCopy(storage, DOC_ID)?.text).toBe("Level now");
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Level now");
-  });
-
-  test("an ordinary save preserves a mount-time recovery offer", async () => {
-    const storage = new MemoryStorage();
-    storage.setItem(
-      conflictKey(DOC_ID),
-      JSON.stringify({
-        version: 1,
-        at: new Date().toISOString(),
-        text: "Old text",
-        doc: docWith("Old text"),
-      }),
-    );
-    const doc = new FakeDocument();
-    const { session } = makeSession(storage, { document: doc });
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Old text");
 
     doc.emit("update");
     vi.advanceTimersByTime(500);
-    await settle();
+    await started;
 
-    expect(stored(storage)).not.toBeNull();
-    expect(readConflictCopy(storage, DOC_ID)?.text).toBe("Old text");
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Old text");
+    doc.text = "Second";
+    doc.doc = docWith("Second");
+    releaseCopy();
+    await settle(60);
+
+    expect(onForked).toHaveBeenCalledTimes(1);
+    const newId = onForked.mock.calls[0]![0] as string;
+    expect(await slowDocuments.readText(newId)).toBe("Second");
+    expect(slowDocuments.meta(newId)?.preview).toBe("Second");
+    session.detach();
   });
 
-  test("a resolved conflict clears the recovery copy", async () => {
+  test("a fork that cannot write a copy warns and the next save retries it", async () => {
     const storage = new MemoryStorage();
     const doc = new FakeDocument();
-    const { session, lifecycle } = makeSession(storage, { document: doc });
-
-    doc.emit("update");
+    doc.text = "Local edit";
+    doc.doc = docWith("Local edit");
+    const baseDocuments = documentsFor(storage, localBackend(storage));
+    let failNext = true;
+    const onSaveError = vi.fn();
+    const onForked = vi.fn();
+    const flakyDocuments = {
+      ...baseDocuments,
+      createCopy: async (options: Parameters<typeof baseDocuments.createCopy>[0]) => {
+        if (failNext) {
+          failNext = false;
+          return null;
+        }
+        return baseDocuments.createCopy(options);
+      },
+    };
+    const { session } = makeSession(storage, {
+      document: doc,
+      documents: flakyDocuments,
+      onSaveError,
+      onForked,
+    });
     storage.setItem(
       KEY,
       JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
     );
-    lifecycle.emit("storage", storageEvent());
-    await settle();
-    expect(storage.getItem(conflictKey(DOC_ID))).not.toBeNull();
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Ab, ba");
 
-    session.resolveConflict("theirs");
-    await settle();
-    expect(storage.getItem(conflictKey(DOC_ID))).toBeNull();
-    expect(session.getSnapshot().recoveryCopy).toBeNull();
+    doc.emit("update");
+    vi.advanceTimersByTime(500);
+    await settle(60);
+    expect(onSaveError).toHaveBeenCalledTimes(1);
+    expect(onForked).not.toHaveBeenCalled();
+
+    doc.emit("update");
+    vi.advanceTimersByTime(500);
+    await settle(60);
+    expect(onForked).toHaveBeenCalledTimes(1);
+    session.detach();
+  });
+
+  test("a failed fork retries when the page hides or unloads without another edit", async () => {
+    for (const event of ["hidden", "beforeunload"] as const) {
+      const storage = new MemoryStorage();
+      const doc = new FakeDocument();
+      doc.text = "Local edit";
+      doc.doc = docWith("Local edit");
+      const baseDocuments = documentsFor(storage, localBackend(storage));
+      let failNext = true;
+      const onSaveError = vi.fn();
+      const onForked = vi.fn();
+      const flakyDocuments = {
+        ...baseDocuments,
+        createCopy: async (options: Parameters<typeof baseDocuments.createCopy>[0]) => {
+          if (failNext) {
+            failNext = false;
+            return null;
+          }
+          return baseDocuments.createCopy(options);
+        },
+      };
+      const { session, lifecycle } = makeSession(storage, {
+        document: doc,
+        documents: flakyDocuments,
+        onSaveError,
+        onForked,
+      });
+      storage.setItem(
+        KEY,
+        JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
+      );
+
+      doc.emit("update");
+      vi.advanceTimersByTime(500);
+      await settle(60);
+      expect(onSaveError).toHaveBeenCalledTimes(1);
+      expect(onForked).not.toHaveBeenCalled();
+
+      // no further edit: leading the page retries the fork
+      lifecycle.emit(event);
+      await settle(60);
+      expect(onForked).toHaveBeenCalledTimes(1);
+      const newId = onForked.mock.calls[0]![0] as string;
+      expect(await flakyDocuments.readText(newId)).toBe("Local edit");
+      session.detach();
+    }
+  });
+
+  test("nothing but the body save touches the old record while a fork is pending", async () => {
+    const storage = new MemoryStorage();
+    const doc = new FakeDocument();
+    doc.text = "Local edit";
+    doc.doc = docWith("Local edit");
+    const baseDocuments = documentsFor(storage, localBackend(storage));
+    let failNext = true;
+    const onSaveError = vi.fn();
+    const onForked = vi.fn();
+    const flakyDocuments = {
+      ...baseDocuments,
+      createCopy: async (options: Parameters<typeof baseDocuments.createCopy>[0]) => {
+        if (failNext) {
+          failNext = false;
+          return null;
+        }
+        return baseDocuments.createCopy(options);
+      },
+    };
+    const { session, versions } = makeSession(storage, {
+      document: doc,
+      documents: flakyDocuments,
+      onSaveError,
+      onForked,
+    });
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
+    );
+
+    doc.emit("update");
+    vi.advanceTimersByTime(500);
+    await settle(60);
+    expect(onSaveError).toHaveBeenCalledTimes(1);
+    expect(onForked).not.toHaveBeenCalled();
+
+    // the fork is pending: title, versions, star and restore all stay off the
+    // old record; only the draft changes
+    expect(await session.saveVersion()).toBe("skipped");
+    expect(await session.captureNow("share")).toBe("skipped");
+    expect(await session.setSaved(true)).toEqual({ status: "unavailable" });
+    expect(await session.replaceReading({ text: "Replaced" })).toBe("failed");
+    session.setTitle("Renamed");
+    expect(session.flushTitle()).toEqual({ ok: true, title: "" });
+    expect(await entriesOf(versions)).toEqual([]);
+    expect(flakyDocuments.meta(DOC_ID)).toBeNull();
+    expect(JSON.parse(stored(storage) ?? "{}").text).toBe("Other");
+
+    // typing only schedules the body save; the idle version timer must not
+    // capture into the old timeline, and the save retries the fork
+    doc.text = "Local edit 2";
+    doc.doc = docWith("Local edit 2");
+    doc.emit("update");
+    session.noteText("Local edit 2");
+    vi.advanceTimersByTime(500);
+    await settle(80);
+    vi.advanceTimersByTime(5000);
+    await settle(20);
+
+    expect(onForked).toHaveBeenCalledTimes(1);
+    const newId = onForked.mock.calls[0]![0] as string;
+    expect(await flakyDocuments.readText(newId)).toBe("Local edit 2");
+    expect(flakyDocuments.meta(newId)?.title).toBe("Renamed (copy)");
+    expect(flakyDocuments.meta(DOC_ID)).toBeNull();
+    expect(await entriesOf(versions)).toEqual([]);
+    expect(JSON.parse(stored(storage) ?? "{}").text).toBe("Other");
+    session.detach();
+  });
+
+  test("two tabs saving the same revision produce one winner and one fork", async () => {
+    const storage = new MemoryStorage();
+    const backend = localBackend(storage);
+    const first = new FakeDocument();
+    first.text = "one";
+    first.doc = docWith("one");
+    const second = new FakeDocument();
+    second.text = "two";
+    second.doc = docWith("two");
+    const saved = vi.fn();
+    const forked = vi.fn();
+    const firstTab = makeSession(storage, {
+      document: first,
+      backend,
+      revision: null,
+      onSaved: saved,
+      onForked: forked,
+    });
+    const secondTab = makeSession(storage, {
+      document: second,
+      backend,
+      revision: null,
+      onSaved: saved,
+      onForked: forked,
+    });
+
+    first.emit("update");
+    second.emit("update");
+    vi.advanceTimersByTime(500);
+    await settle(80);
+
+    expect(saved).toHaveBeenCalledTimes(1);
+    expect(forked).toHaveBeenCalledTimes(1);
+    const winner = JSON.parse(stored(storage) ?? "{}").text as string;
+    expect(["one", "two"]).toContain(winner);
+    const loserText = winner === "one" ? "two" : "one";
+    const copyId = forked.mock.calls[0]![0] as string;
+    expect(await firstTab.documents.readText(copyId)).toBe(loserText);
+    expect(firstTab.documents.meta(copyId)?.starred).toBe(false);
+    firstTab.session.detach();
+    secondTab.session.detach();
   });
 
   test("restarting after detach reattaches listeners once and keeps the baseline", async () => {
@@ -454,14 +523,11 @@ describe("body persistence", () => {
     });
     await settle();
     expect((await entriesOf(versions)).map((entry) => entry.text)).toEqual(["Level"]);
-    expect(lifecycle.count("storage")).toBe(1);
 
     session.detach();
-    expect(lifecycle.count("storage")).toBe(0);
     expect(lifecycle.count("pagehide")).toBe(0);
 
     session.start();
-    expect(lifecycle.count("storage")).toBe(1);
     await settle();
     expect(await entriesOf(versions)).toHaveLength(1);
 
@@ -469,91 +535,6 @@ describe("body persistence", () => {
     vi.advanceTimersByTime(500);
     await settle();
     expect(stored(storage)).not.toBeNull();
-  });
-
-  test("keeping mine clears the copy and snapshot once the save lands", async () => {
-    const storage = new MemoryStorage();
-    const doc = new FakeDocument();
-    const { session, lifecycle } = makeSession(storage, { document: doc });
-
-    doc.emit("update");
-    storage.setItem(
-      KEY,
-      JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
-    );
-    lifecycle.emit("storage", storageEvent());
-    await settle();
-    expect(session.getSnapshot().conflict).toBe(true);
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Ab, ba");
-
-    session.resolveConflict("mine");
-    await settle();
-    vi.advanceTimersByTime(500);
-    await settle();
-
-    expect(storage.getItem(conflictKey(DOC_ID))).toBeNull();
-    expect(session.getSnapshot().recoveryCopy).toBeNull();
-    expect(session.getSnapshot().conflict).toBe(false);
-  });
-
-  test("keeping mine clears the copy only after the save lands", async () => {
-    const storage = new MemoryStorage();
-    const doc = new FakeDocument();
-    const { session, lifecycle } = makeSession(storage, {
-      document: doc,
-      backend: { ...localBackend(storage), writeDoc: async () => "failed" as const },
-    });
-
-    doc.emit("update");
-    storage.setItem(
-      KEY,
-      JSON.stringify({ version: 2, revision: "rev-other", text: "Other", doc: docWith("Other") }),
-    );
-    lifecycle.emit("storage", storageEvent());
-    await settle();
-
-    session.resolveConflict("mine");
-    await settle();
-    vi.advanceTimersByTime(500);
-    await settle();
-    // the write failed, so the recovery copy must survive
-    expect(storage.getItem(conflictKey(DOC_ID))).not.toBeNull();
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Ab, ba");
-  });
-
-  test("two tabs saving the same revision produce one winner and one conflict", async () => {
-    const storage = new MemoryStorage();
-    const base = localBackend(storage);
-    const first = new FakeDocument();
-    first.text = "one";
-    const second = new FakeDocument();
-    second.text = "two";
-    const saved = vi.fn();
-    const firstTab = makeSession(storage, {
-      document: first,
-      backend: base,
-      revision: null,
-      onSaved: saved,
-    });
-    const secondTab = makeSession(storage, {
-      document: second,
-      backend: base,
-      revision: null,
-      onSaved: saved,
-    });
-
-    first.emit("update");
-    second.emit("update");
-    vi.advanceTimersByTime(500);
-    await settle();
-
-    expect(saved).toHaveBeenCalledTimes(1);
-    expect(
-      [firstTab.session.getSnapshot().conflict, secondTab.session.getSnapshot().conflict].filter(
-        Boolean,
-      ),
-    ).toHaveLength(1);
-    expect(JSON.parse(stored(storage) ?? "{}").text).toBeTruthy();
   });
 
   test("detaching flushes a pending save and stops listening", async () => {
@@ -566,7 +547,6 @@ describe("body persistence", () => {
     await settle();
 
     expect(stored(storage)).not.toBeNull();
-    expect(lifecycle.count("storage")).toBe(0);
     expect(lifecycle.count("pagehide")).toBe(0);
 
     doc.emit("update");
@@ -593,7 +573,7 @@ describe("body persistence", () => {
     expect(doc.applied).toEqual([]);
   });
 
-  test("beforeunload flushes a pending save and remembers a conflicted copy", async () => {
+  test("beforeunload flushes a pending save", async () => {
     const storage = new MemoryStorage();
     const doc = new FakeDocument();
     const { session, lifecycle } = makeSession(storage, { document: doc });
@@ -1038,103 +1018,6 @@ describe("replaceReading", () => {
   });
 });
 
-describe("conflict recovery copy", () => {
-  const seedCopy = (storage: MemoryStorage, text = "Old text") => {
-    storage.setItem(
-      conflictKey(DOC_ID),
-      JSON.stringify({
-        version: 1,
-        at: new Date().toISOString(),
-        text,
-        doc: docWith(text),
-      }),
-    );
-  };
-
-  test("is read at mount and can be discarded", () => {
-    const storage = new MemoryStorage();
-    seedCopy(storage);
-    const { session } = makeSession(storage);
-
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Old text");
-    session.discardRecoveryCopy();
-    expect(session.getSnapshot().recoveryCopy).toBeNull();
-    expect(storage.getItem(conflictKey(DOC_ID))).toBeNull();
-  });
-
-  test("recovers the lost text after keeping the current reading", async () => {
-    const storage = new MemoryStorage();
-    seedCopy(storage);
-    const doc = new FakeDocument();
-    doc.text = "New text";
-    doc.doc = docWith("New text");
-    const { session, versions } = makeSession(storage, { document: doc });
-
-    expect(await session.recoverRecoveryCopy()).toBe("replaced");
-    expect(doc.applied).toEqual([docWith("Old text")]);
-    expect(doc.text).toBe("Old text");
-    expect((await entriesOf(versions)).map((entry) => entry.text)).toEqual(["New text"]);
-    expect(session.getSnapshot().recoveryCopy).toBeNull();
-    expect(storage.getItem(conflictKey(DOC_ID))).toBeNull();
-  });
-
-  test("keeps the copy when the current text cannot be kept", async () => {
-    const storage = new MemoryStorage();
-    seedCopy(storage);
-    const { versions } = makeSession(storage);
-    const failing = {
-      ...versions,
-      append: async () => ({
-        appended: false,
-        count: 0,
-        bytes: 0,
-        failed: true,
-        reason: "failed" as const,
-      }),
-    };
-    const doc = new FakeDocument();
-    doc.text = "New text";
-    doc.doc = docWith("New text");
-    const { session } = makeSession(storage, { document: doc, versions: failing });
-
-    expect(await session.recoverRecoveryCopy()).toBe("failed");
-    expect(doc.applied).toEqual([]);
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Old text");
-    expect(storage.getItem(conflictKey(DOC_ID))).not.toBeNull();
-  });
-
-  test("recovering reads the freshest stored copy over a stale snapshot", async () => {
-    const storage = new MemoryStorage();
-    seedCopy(storage, "Old text");
-    const doc = new FakeDocument();
-    doc.text = "New text";
-    doc.doc = docWith("New text");
-    const { session } = makeSession(storage, { document: doc });
-    expect(session.getSnapshot().recoveryCopy?.text).toBe("Old text");
-
-    storage.setItem(
-      conflictKey(DOC_ID),
-      JSON.stringify({
-        version: 1,
-        at: new Date().toISOString(),
-        text: "Fresh text",
-        doc: docWith("Fresh text"),
-      }),
-    );
-
-    expect(await session.recoverRecoveryCopy()).toBe("replaced");
-    expect(doc.applied).toEqual([docWith("Fresh text")]);
-    expect(session.getSnapshot().recoveryCopy).toBeNull();
-    expect(storage.getItem(conflictKey(DOC_ID))).toBeNull();
-  });
-
-  test("recovering without a copy fails", async () => {
-    const { session } = makeSession(new MemoryStorage());
-
-    expect(await session.recoverRecoveryCopy()).toBe("failed");
-  });
-});
-
 describe("title", () => {
   test("saves while typing after the title debounce", () => {
     const storage = new MemoryStorage();
@@ -1206,11 +1089,11 @@ describe("title", () => {
 });
 
 describe("observable snapshot", () => {
-  test("subscribers hear conflict, star, title, and version changes", async () => {
+  test("subscribers hear star, title, and version changes", async () => {
     const storage = new MemoryStorage();
     const doc = new FakeDocument();
     const handler = vi.fn();
-    const { session, lifecycle } = makeSession(storage, { document: doc });
+    const { session } = makeSession(storage, { document: doc });
     const unsubscribe = session.subscribe(handler);
 
     doc.emit("update");
@@ -1223,23 +1106,13 @@ describe("observable snapshot", () => {
     expect(snapshots.at(-1)).toMatchObject({
       savedTitle: "Title",
       versionRevision: 1,
-      conflict: false,
       starred: false,
     });
     unsubscribe();
-
-    storage.setItem(
-      KEY,
-      JSON.stringify({ version: 2, revision: "rev-other", text: "Level", doc: docWith("Level") }),
-    );
-    lifecycle.emit("storage", storageEvent());
-    await settle();
-    expect(session.getSnapshot().conflict).toBe(true);
   });
 
   test("a null-storage session can still be built and detached", () => {
     const { session } = makeSession(null);
-    expect(session.getSnapshot().recoveryCopy).toBeNull();
     expect(() => session.detach()).not.toThrow();
     expect(() => session.detach()).not.toThrow();
   });

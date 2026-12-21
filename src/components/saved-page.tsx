@@ -37,7 +37,6 @@ import {
   MAX_COPY_BACKUP_CHARS,
 } from "@/lib/backup";
 import { normalizeText } from "@/lib/check-palindrome";
-import { clearConflictCopy } from "@/lib/conflict-recovery";
 import { TRASH_KEY } from "@/lib/content-keys";
 import { dayKey } from "@/lib/daily-palindrome";
 import { MAX_DOCUMENTS } from "@/lib/documents";
@@ -45,7 +44,7 @@ import type { DocumentMeta, DocumentSnapshot } from "@/lib/documents";
 import { downloadBlob } from "@/lib/download";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatCount, interpolate, UI_LANGUAGE_LOCALES } from "@/lib/i18n";
-import { createLocalDocument } from "@/lib/open-document";
+import { startNewDocument } from "@/lib/open-document";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { saveDocument } from "@/lib/document-session";
 import { trashFor } from "@/lib/trash";
@@ -86,8 +85,13 @@ export default function SavedPage() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [backupTooLarge, setBackupTooLarge] = useState(false);
   const [pinWarning, setPinWarning] = useState(false);
+  // the row asking "open in another tab — delete anyway?"
+  const [liveDelete, setLiveDelete] = useState<DocumentMeta | null>(null);
   const missingRef = useRef(0);
   const undoRef = useRef<HTMLButtonElement>(null);
+  const liveConfirmRef = useRef<HTMLButtonElement>(null);
+  const liveTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const wasLiveDeleteRef = useRef(false);
   const unstarRef = useRef<HTMLButtonElement>(null);
   const importRef = useRef<HTMLButtonElement>(null);
   const resetTriggerRef = useRef<HTMLButtonElement>(null);
@@ -308,8 +312,6 @@ export default function SavedPage() {
       trash.remove(id);
       return;
     }
-    // the recovery copy belongs to a document the library no longer lists
-    clearConflictCopy(storage, id);
     if (prefs.read().lastDocId === id) prefs.write({ lastDocId: "" });
     if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
     const session = windowSession.read();
@@ -370,6 +372,18 @@ export default function SavedPage() {
     wasConfirmResetRef.current = confirmReset;
   }, [confirmReset]);
 
+  // Same for the live-delete warning: focus the confirm, and return to the
+  // row's Delete button when it is cancelled.
+  useEffect(() => {
+    if (liveDelete) {
+      wasLiveDeleteRef.current = true;
+      liveConfirmRef.current?.focus();
+    } else if (wasLiveDeleteRef.current) {
+      wasLiveDeleteRef.current = false;
+      liveTriggerRef.current?.focus();
+    }
+  }, [liveDelete]);
+
   // The reader loads the document by id, so a long document can be read
   // without putting its text in the URL or hitting the share-length cap.
   const read = (meta: DocumentMeta) => {
@@ -377,8 +391,25 @@ export default function SavedPage() {
   };
 
   const newDocument = async () => {
-    const id = await createLocalDocument(environment, "");
+    const id = await startNewDocument(environment, lang);
     if (id) void navigate({ to: "/d/$id", params: { id } });
+  };
+
+  // A document being edited in another live tab is still deletable, but
+  // warns first: its tab will fork a fresh copy on the next save.
+  const beginDelete = async (meta: DocumentMeta, trigger: HTMLButtonElement) => {
+    if (await environment.presence.isLiveElsewhere(meta.id)) {
+      liveTriggerRef.current = trigger;
+      setLiveDelete(meta);
+      return;
+    }
+    setLiveDelete(null);
+    await remove(meta.id);
+  };
+
+  const confirmLiveDelete = async (meta: DocumentMeta) => {
+    setLiveDelete(null);
+    await remove(meta.id);
   };
 
   // the zero-document case has its own compact panel, so this only covers a
@@ -426,7 +457,7 @@ export default function SavedPage() {
                 {t("saved.new")}
               </button>
               <a
-                href="/?new=1"
+                href="/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={buttonClass({ variant: "secondary" })}
@@ -477,6 +508,8 @@ export default function SavedPage() {
                     type="button"
                     onClick={() => {
                       void documents.clear().then(() => {
+                        prefs.write({ lastDocId: "", pendingDocId: "" });
+                        windowSession.write({ currentDocId: "", pendingDocId: "" });
                         setConfirmReset(false);
                         view.refresh();
                         // the corrupt section disappears with its trigger;
@@ -521,7 +554,7 @@ export default function SavedPage() {
                     {t("saved.new")}
                   </button>
                   <a
-                    href="/?new=1"
+                    href="/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className={buttonClass({ variant: "secondary" })}
@@ -714,13 +747,36 @@ export default function SavedPage() {
                             aria-label={interpolate(t("saved.deleteDoc"), {
                               title: titleOf(meta),
                             })}
-                            onClick={() => void remove(meta.id)}
+                            onClick={(event) => void beginDelete(meta, event.currentTarget)}
                             className={`ml-auto ${buttonClass({ variant: "danger", size: "sm" })}`}
                           >
                             <TrashIcon aria-hidden="true" className="h-4 w-4" />
                             {t("saved.delete")}
                           </button>
                         </div>
+                        {liveDelete?.id === meta.id && (
+                          <div
+                            role="alert"
+                            className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                          >
+                            <span className="min-w-0 flex-1">{t("saved.deleteLive")}</span>
+                            <button
+                              ref={liveConfirmRef}
+                              type="button"
+                              onClick={() => void confirmLiveDelete(meta)}
+                              className={buttonClass({ variant: "danger", size: "sm" })}
+                            >
+                              {t("saved.deleteLiveConfirm")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setLiveDelete(null)}
+                              className={buttonClass({ variant: "ghost", size: "sm" })}
+                            >
+                              {t("saved.cancel")}
+                            </button>
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>

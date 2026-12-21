@@ -194,6 +194,8 @@ test("a stored editable challenge draft deleted in another window stops offering
   await other.goto("/saved");
   await other.getByRole("button", { name: "Drafts", exact: true }).click();
   await other.getByRole("button", { name: /^Delete “/ }).click();
+  // the draft is live in the first window, so the library asks first
+  await other.getByRole("button", { name: "Delete anyway" }).click();
   await expect(other.getByText("Deleted.")).toBeVisible();
   await other.close();
 

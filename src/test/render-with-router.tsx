@@ -13,16 +13,20 @@ import type { AnyRoute } from "@tanstack/react-router";
 import { createTestQueryClient, TestQueryClientProvider } from "@/test/query-client";
 import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import { openAppEnvironment } from "@/lib/app-environment";
+import type { AppEnvironment } from "@/lib/app-environment";
 import { validateExploreSearch } from "@/lib/explore-search";
 
 type RenderWithRouterOptions = {
   routeTree: AnyRoute;
   initialEntry?: string;
+  // defaults to a fresh app environment over the page's storage
+  environment?: AppEnvironment;
 };
 
 export const renderWithRouter = ({
   routeTree,
   initialEntry = "/",
+  environment = openAppEnvironment(),
 }: RenderWithRouterOptions): RenderResult => {
   const router = createRouter({
     routeTree,
@@ -30,7 +34,7 @@ export const renderWithRouter = ({
   });
 
   return render(
-    <AppEnvironmentProvider environment={openAppEnvironment()}>
+    <AppEnvironmentProvider environment={environment}>
       <TestQueryClientProvider client={createTestQueryClient()}>
         <RouterProvider router={router} />
       </TestQueryClientProvider>

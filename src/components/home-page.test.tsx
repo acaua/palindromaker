@@ -99,28 +99,48 @@ describe("HomePage", () => {
     expect(await environment.documents.readText(id)).toBe(SAMPLE_CONTENT);
   });
 
-  test("opens the document remembered as last edited", async () => {
+  test("starts a new blank document even when a remembered document exists", async () => {
     const environment = newEnvironment();
-    const id = await environment.documents.create({ text: "Never odd or even", index: true });
-    expect(id).not.toBeNull();
-    environment.prefs.write({ lastDocId: id! });
+    const existing = await environment.documents.create({ text: "Never odd or even", index: true });
+    expect(existing).not.toBeNull();
+    environment.prefs.write({ lastDocId: existing! });
+    environment.windowSession.write({ currentDocId: existing! });
 
     const router = renderHome(environment);
 
-    expect((await screen.findByTestId("doc")).textContent).toBe(id);
+    const id = (await screen.findByTestId("doc")).textContent ?? "";
+    expect(id).not.toBe("");
+    expect(id).not.toBe(existing);
     expect(router.state.location.pathname).toBe(`/d/${id}`);
+    expect(await environment.documents.readText(id)).toBe("");
   });
 
-  test("prefers this window's own document over the shared last document", async () => {
+  test("a second new document after an unedited sample starts blank", async () => {
     const environment = newEnvironment();
-    const mine = await environment.documents.create({ text: "Never odd or even", index: true });
-    const other = await environment.documents.create({ text: "Level", index: true });
-    environment.prefs.write({ lastDocId: other! });
-    environment.windowSession.write({ currentDocId: mine! });
 
     renderHome(environment);
+    const first = (await screen.findByTestId("doc")).textContent ?? "";
+    expect(await environment.documents.readText(first)).toBe(SAMPLE_CONTENT);
+    cleanup();
 
-    expect((await screen.findByTestId("doc")).textContent).toBe(mine);
+    renderHome(environment);
+    const second = (await screen.findByTestId("doc")).textContent ?? "";
+    expect(second).not.toBe("");
+    expect(second).not.toBe(first);
+    expect(await environment.documents.readText(second)).toBe("");
+  });
+
+  test("a dangling last-document pointer does not stop the first sample", async () => {
+    const environment = newEnvironment();
+    environment.prefs.write({ lastDocId: "not-a-document" });
+
+    const router = renderHome(environment);
+
+    const id = (await screen.findByTestId("doc")).textContent ?? "";
+    expect(id).not.toBe("");
+    expect(router.state.location.pathname).toBe(`/d/${id}`);
+    expect(await environment.documents.readText(id)).toBe(SAMPLE_CONTENT);
+    expect(environment.prefs.read().lastDocId).toBe(id);
   });
 
   test("?new=1 starts a fresh blank document instead of resuming the last one", async () => {
@@ -138,19 +158,6 @@ describe("HomePage", () => {
     expect(router.state.location.searchStr).toBe("");
     expect(await environment.documents.readText(id)).toBe("");
     expect(environment.windowSession.read().currentDocId).toBe(id);
-  });
-
-  test("falls back to a library document when the remembered one is gone", async () => {
-    const environment = newEnvironment();
-    const id = await environment.documents.create({ text: "Level", index: true });
-    expect(id).not.toBeNull();
-    environment.prefs.write({ lastDocId: "not-a-document" });
-
-    const router = renderHome(environment);
-
-    expect((await screen.findByTestId("doc")).textContent).toBe(id);
-    expect(router.state.location.pathname).toBe(`/d/${id}`);
-    expect(environment.prefs.read().lastDocId).toBe(id);
   });
 
   test("turns a shared #t= fragment into a new library document and clears it", async () => {

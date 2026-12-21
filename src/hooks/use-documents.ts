@@ -19,7 +19,7 @@ export interface DocumentsView {
 }
 
 export const useDocuments = (): DocumentsView => {
-  const { documents, storage, backend } = useAppEnvironment();
+  const { documents, storage, backend, presence } = useAppEnvironment();
   const startedRef = useRef(false);
   const [, bump] = useReducer((value: number) => value + 1, 0);
   const refresh = useCallback(() => bump(), [bump]);
@@ -44,8 +44,14 @@ export const useDocuments = (): DocumentsView => {
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    void recoverStoredDocuments({ storage, backend }, { onRecovered: recoverySinkFor(documents) });
-  }, [storage, backend, documents]);
+    void recoverStoredDocuments(
+      { storage, backend },
+      {
+        onRecovered: recoverySinkFor(documents),
+        isLiveElsewhere: (id) => presence.isLiveElsewhere(id),
+      },
+    );
+  }, [storage, backend, documents, presence]);
 
   // raw is read by useSyncExternalStore, so an index change (same tab or
   // another) re-renders here; the read itself is cheap and brings the parsed

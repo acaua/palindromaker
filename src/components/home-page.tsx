@@ -7,17 +7,17 @@ import { useI18n } from "@/hooks/use-i18n";
 import { recoverySinkFor } from "@/lib/documents";
 import { clearShareFragment } from "@/lib/editor-session";
 import { captureError } from "@/lib/error-reporting";
-import { createLocalDocument } from "@/lib/open-document";
-import { sampleContent } from "@/lib/sample";
+import { startNewDocument } from "@/lib/open-document";
 import { readShareText } from "@/lib/share-link";
 import { readFromParam } from "@/lib/source-doc";
 import { recoverStoredDocuments } from "@/lib/stored-write";
 import { trashFor } from "@/lib/trash";
 
-// The home route is a launcher: it resolves (or creates) the document to
-// edit, then hands off to /d/:id, where the editor actually mounts. A shared
-// #t= fragment becomes a new document (or returns to `from`'s document when
-// the reader came from the library); otherwise the last document opens.
+// The home route starts a new palindrome: it creates a fresh document and
+// hands off to /d/:id, where the editor actually mounts. Each browser tab
+// keeps its own document in its own URL, so opening a new tab never shares or
+// resumes another tab's reading. A shared #t= fragment becomes a new document
+// (or returns to `from`'s document when the reader came from the library).
 // A launch is cancelled when the visitor leaves the route: an in-flight step
 // never creates or navigates after that, and a failed launch keeps the #t=
 // fragment so Retry can try the same text again.
@@ -51,10 +51,7 @@ export default function HomePage() {
     const run = ++runRef.current;
     const current = (): boolean => runRef.current === run;
     void (async () => {
-      const { storage, prefs, documents, backend, windowSession } = environment;
-      // A window opened with ?new=1 gets its own blank document instead of
-      // resuming the document the other window is editing.
-      const freshWindow = new URLSearchParams(window.location.search).get("new") === "1";
+      const { storage, prefs, documents, backend, windowSession, presence } = environment;
       const fail = (error: unknown): void => {
         if (!current()) return;
         captureError(error, "launch");
@@ -62,30 +59,18 @@ export default function HomePage() {
       };
       try {
         // recover anything a save could not finish before choosing a document;
-        // this updates the index too, so a recovered first edit is visible
+        // this updates the index too, so a recovered first edit is visible.
+        // A document being edited in another live tab is left alone.
         await recoverStoredDocuments(
           { storage, backend },
-          { onRecovered: recoverySinkFor(documents) },
+          {
+            onRecovered: recoverySinkFor(documents),
+            isLiveElsewhere: (id) => presence.isLiveElsewhere(id),
+          },
         );
         if (!current()) return;
         // expired trash is purged on the same load, before a document is chosen
         void trashFor(storage, documents).sweep();
-
-        if (freshWindow) {
-          const id = await createLocalDocument(environment, "");
-          if (!current()) {
-            if (id) {
-              void documents.remove(id).catch((error: unknown) => captureError(error, "launch"));
-            }
-            return;
-          }
-          if (!id) {
-            fail(new Error("Could not create a document"));
-            return;
-          }
-          void navigate({ to: "/d/$id", params: { id }, replace: true, search: {} });
-          return;
-        }
 
         const shared = readShareText(window.location.hash);
         if (shared) {
@@ -120,48 +105,15 @@ export default function HomePage() {
           return;
         }
 
-        // this window remembers its own document first, so opening the app
-        // in a second window does not necessarily jump to the other one
-        const own = windowSession.read().currentDocId;
-        if (own) {
-          const text = await documents.readText(own);
-          if (!current()) return;
-          if (text !== null) {
-            void navigate({ to: "/d/$id", params: { id: own }, replace: true, search: {} });
-            return;
+        // "/" always starts a new palindrome — a fresh pending document (the
+        // localized sample is seeded only while the library is empty)
+        const id = await startNewDocument(environment, langRef.current);
+        if (!current()) {
+          if (id) {
+            void documents.remove(id).catch((error: unknown) => captureError(error, "launch"));
           }
-          windowSession.write({ currentDocId: "" });
-        }
-
-        const last = prefs.read().lastDocId;
-        if (last) {
-          const text = await documents.readText(last);
-          if (!current()) return;
-          if (text !== null) {
-            windowSession.write({ currentDocId: last });
-            void navigate({ to: "/d/$id", params: { id: last }, replace: true, search: {} });
-            return;
-          }
-          // the remembered document is gone; stop pointing at it
-          prefs.write({ lastDocId: "" });
-        }
-
-        // no pointer: the most recently updated readable document
-        const recent = [...documents.index().index.documents].sort(
-          (left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt),
-        );
-        for (const entry of recent) {
-          const text = await documents.readText(entry.id);
-          if (!current()) return;
-          if (text === null) continue;
-          prefs.write({ lastDocId: entry.id });
-          windowSession.write({ currentDocId: entry.id });
-          void navigate({ to: "/d/$id", params: { id: entry.id }, replace: true, search: {} });
           return;
         }
-
-        const id = await createLocalDocument(environment, sampleContent(langRef.current));
-        if (!current()) return;
         if (!id) {
           fail(new Error("Could not create a document"));
           return;

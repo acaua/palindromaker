@@ -16,6 +16,10 @@ const openNewWindow = async (page: Page) => {
 test("New window opens a separate blank document and both windows edit independently", async ({
   page,
 }) => {
+  // an existing document in this window means the new window starts blank
+  // instead of taking the first-run sample
+  await page.goto("/");
+  await expect(editor(page)).toBeVisible();
   await page.goto("/saved");
   const popup = await openNewWindow(page);
   const firstUrl = popup.url();
@@ -73,4 +77,42 @@ test("Open in new window reuses an existing document in a second window", async 
   // the library stays where it was
   await expect(page).toHaveURL(/\/saved$/);
   await popup.close();
+});
+
+test("deleting a document open in another window asks first and the live tab forks a copy", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await replaceAll(page, "level");
+  await saved(page, "level");
+  const liveUrl = page.url();
+
+  const other = await context.newPage();
+  await other.goto("/saved");
+  await expect(other.getByRole("heading", { name: "Library" })).toBeVisible();
+  await other.getByRole("button", { name: "Drafts", exact: true }).click();
+
+  const deleteButton = other.getByRole("button", { name: /^Delete “/ });
+  await deleteButton.click();
+  await expect(other.getByText(/This document is open in another tab/)).toBeVisible();
+  await expect(other.getByRole("button", { name: "Delete anyway" })).toBeFocused();
+
+  // cancelling keeps the document and returns focus to Delete
+  await other.getByRole("button", { name: "Cancel" }).click();
+  await expect(other.getByText(/This document is open in another tab/)).toHaveCount(0);
+  await expect(deleteButton).toBeFocused();
+  await expect(other.getByRole("link", { name: "level", exact: true })).toBeVisible();
+
+  await deleteButton.click();
+  await other.getByRole("button", { name: "Delete anyway" }).click();
+  await expect(other.getByRole("heading", { name: "Recently deleted" })).toBeVisible();
+
+  // the live tab keeps its editor; its next save meets the trashed record and
+  // forks into a fresh copy
+  await replaceAll(page, "noon");
+  await expect(page.getByText(/changed in another tab/)).toBeVisible();
+  expect(page.url()).not.toBe(liveUrl);
+  await expect(editor(page)).toContainText("noon");
+  await other.close();
 });

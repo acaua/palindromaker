@@ -25,9 +25,7 @@ export const editorDocumentAdapter = (editor: Editor): DocumentAdapter => ({
 });
 
 const EMPTY_SNAPSHOT: DocumentSessionSnapshot = {
-  conflict: false,
   starred: false,
-  recoveryCopy: null,
   versionRevision: 0,
   savedTitle: "",
 };
@@ -43,6 +41,7 @@ export interface UseDocumentSessionOptions {
   onFailed?: () => void;
   onSaved?: () => void;
   onSaveError?: () => void;
+  onForked?: (newDocId: string) => void;
 }
 
 export interface DocumentSessionBinding {
@@ -65,8 +64,9 @@ export const useDocumentSession = ({
   onFailed,
   onSaved,
   onSaveError,
+  onForked,
 }: UseDocumentSessionOptions): DocumentSessionBinding => {
-  const { storage, backend, documents, versions } = useAppEnvironment();
+  const { storage, backend, documents, versions, presence } = useAppEnvironment();
   const [initialTitle] = useState(() => documents.meta(seed.docId)?.title ?? "");
   const [title, setTitle] = useState(initialTitle);
   const persistedRef = useRef(false);
@@ -86,6 +86,7 @@ export const useDocumentSession = ({
       initialTitle,
       fallbackText: seed.text,
       starred: seed.starred,
+      presence,
     });
   }, [
     document,
@@ -100,6 +101,7 @@ export const useDocumentSession = ({
     backend,
     documents,
     versions,
+    presence,
   ]);
 
   // callbacks update without recreating the session, so callers may pass
@@ -110,6 +112,7 @@ export const useDocumentSession = ({
     session.setCallbacks({
       onCaptured,
       onFailed,
+      onForked,
       onSaved: () => {
         if (!persistedRef.current) {
           persistedRef.current = true;
@@ -119,7 +122,7 @@ export const useDocumentSession = ({
       },
       onSaveError,
     });
-  }, [session, onCaptured, onFailed, onSaved, onSaveError]);
+  }, [session, onCaptured, onFailed, onSaved, onSaveError, onForked]);
 
   useEffect(() => {
     if (!session) return;

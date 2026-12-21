@@ -5,7 +5,7 @@ import { redoDepth, undoDepth } from "@tiptap/pm/history";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import ChallengeBanner from "@/components/challenge-banner";
-import ConflictRecovery from "@/components/conflict-recovery";
+import ForkNotice from "@/components/fork-notice";
 import HistoryDrawer from "@/components/history-drawer";
 import PalindromeRestoreStrip from "@/components/palindrome-restore-strip";
 import { useI18n } from "@/hooks/use-i18n";
@@ -17,6 +17,7 @@ import type { ReplaceOutcome } from "@/lib/document-session";
 import { EMPTY_FACTS, editorFacts } from "@/lib/editor-facts";
 import { captureError } from "@/lib/error-reporting";
 import { extensions, schema } from "@/lib/editor-schema";
+import { clearForkNotice, hasForkNotice } from "@/lib/fork-notice";
 import { countEvent } from "@/lib/goatcounter";
 import type { SessionSeed } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
@@ -24,7 +25,6 @@ import { mirrorEnabled } from "@/lib/mirror-extension";
 import type { Version, VersionKind } from "@/lib/versions";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { editorDocumentAdapter, useDocumentSession } from "@/hooks/use-document-session";
-import ConflictNotice from "@/components/conflict-notice";
 import { EditorLegend } from "@/components/legend";
 import { raisedCardClass, taglineClass } from "@/components/ui";
 import StatusBar from "@/components/status-bar";
@@ -45,11 +45,15 @@ export default function Editor({
   session,
   finder,
   challenge = null,
+  onForked,
 }: {
   session: SessionSeed;
   finder: FinderHandle;
   // null when the document was not opened from the daily challenge
   challenge?: AttachedChallenge | null;
+  // a save lost the revision race and this tab's text is a new copy; the page
+  // moves this tab there
+  onForked?: (newDocId: string) => void;
 }) {
   const { prefs, storage, versions, windowSession } = useAppEnvironment();
   const { t } = useI18n();
@@ -219,6 +223,7 @@ export default function Editor({
     onFailed: onVersionProblem,
     onSaved: onPersisted,
     onSaveError: onSaveProblem,
+    onForked,
   });
 
   // When the text flips from a palindrome to not, offer the newest stored
@@ -388,34 +393,9 @@ export default function Editor({
     editor?.chain().focus().redo().run();
   }, [editor]);
 
-  // Recovering replaces the editor with the text this tab lost. The session
-  // keeps the reading on screen as a version first and refuses when that copy
-  // cannot be made, so neither side disappears.
-  const [recoveryProblem, setRecoveryProblem] = useState(false);
-  // the in-tab conflict notice owns an active conflict; a recovery copy that
-  // matches the text on screen has nothing to offer and would otherwise flash
-  // right after "keep mine"
-  const recoveryCopy =
-    snapshot.conflict || snapshot.recoveryCopy?.text === currentFacts.raw
-      ? null
-      : snapshot.recoveryCopy;
-  const recoverConflict = useCallback(() => {
-    if (!doc) return;
-    setRecoveryProblem(false);
-    void (async () => {
-      const outcome = await doc.recoverRecoveryCopy();
-      if (outcome === "replaced") {
-        editor?.commands.focus("end");
-      } else {
-        setRecoveryProblem(true);
-      }
-    })();
-  }, [doc, editor]);
-
-  const discardConflict = useCallback(() => {
-    doc?.discardRecoveryCopy();
-    setRecoveryProblem(false);
-  }, [doc]);
+  // the one-time strip a fork left behind; cleared on dismiss or unmount
+  const [forkNotice, setForkNotice] = useState(() => hasForkNotice(session.docId));
+  useEffect(() => () => clearForkNotice(session.docId), [session.docId]);
 
   if (!editor || !doc) return null;
   const showTagline = snapshot.savedTitle.trim() === "";
@@ -451,17 +431,17 @@ export default function Editor({
           streak={challengeProgress?.current ?? 0}
         />
       )}
-      {recoveryCopy ? (
-        <ConflictRecovery
-          at={recoveryCopy.at}
-          failed={recoveryProblem}
-          onRecover={recoverConflict}
-          onDiscard={discardConflict}
-        />
-      ) : storage === null ? (
+      {storage === null ? (
         <WorkAtRisk raw={currentFacts.raw} kind="blocked" />
       ) : risk !== null ? (
         <WorkAtRisk raw={currentFacts.raw} kind={risk === "version" ? "version" : "failed"} />
+      ) : forkNotice ? (
+        <ForkNotice
+          onDismiss={() => {
+            clearForkNotice(session.docId);
+            setForkNotice(false);
+          }}
+        />
       ) : palindromeRestore && isPalindrome === false && hasLetters === true ? (
         <PalindromeRestoreStrip
           at={palindromeRestore.at}
@@ -479,9 +459,6 @@ export default function Editor({
           challenge ? "mt-3 md:mt-4" : "mt-5 md:mt-8"
         }`}
       >
-        {snapshot.conflict && (
-          <ConflictNotice onResolve={(choice) => doc.resolveConflict(choice)} />
-        )}
         <EditorContent editor={editor} />
         <StatusBar
           facts={currentFacts}

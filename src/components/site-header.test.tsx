@@ -115,20 +115,20 @@ describe("SiteHeader", () => {
     }
   });
 
-  test("goes home on a missing document instead of linking to the same dead route", async () => {
+  test("off a live document the brand opens the Library and Write starts a new palindrome", async () => {
     await renderHeader("/d/missing");
 
     expect(screen.getByRole("link", { name: "Write" }).getAttribute("href")).toBe("/");
     for (const brand of screen.getAllByRole("link", { name: "Palindromaker" })) {
-      expect(brand.getAttribute("href")).toBe("/");
+      expect(brand.getAttribute("href")).toBe("/saved");
     }
   });
 
-  test("the brand goes home outside a document", async () => {
+  test("the brand opens the Library outside a document", async () => {
     await renderHeader("/about");
 
     for (const brand of screen.getAllByRole("link", { name: "Palindromaker" })) {
-      expect(brand.getAttribute("href")).toBe("/");
+      expect(brand.getAttribute("href")).toBe("/saved");
     }
   });
 

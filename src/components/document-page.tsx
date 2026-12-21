@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import DeletedDocument from "@/components/deleted-document";
 import type { FinderHandle } from "@/components/editor";
+import OpenElsewhere from "@/components/open-elsewhere";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
 import { buttonClass, taglineClass } from "@/components/ui";
@@ -12,13 +13,16 @@ import { useI18n } from "@/hooks/use-i18n";
 import { useToday } from "@/hooks/use-today";
 import { challengeById, isTodayChallenge } from "@/lib/challenge";
 import type { AttachedChallenge } from "@/lib/challenge";
+import { recordChallengeAttempt } from "@/lib/challenge-attempt";
 import { readChallengeProgress } from "@/lib/challenge-progress";
-import { recoverySinkFor } from "@/lib/documents";
+import { previewOf, recoverySinkFor } from "@/lib/documents";
 import { openDocumentSession } from "@/lib/editor-session";
 import type { SessionSeed } from "@/lib/editor-session";
 import { downloadBlob } from "@/lib/download";
+import { markForkNotice } from "@/lib/fork-notice";
 import { setLiveDocumentId } from "@/lib/live-document";
 import { dateForKey, dayKey } from "@/lib/local-day";
+import { createCopyOfDocument } from "@/lib/open-document";
 import { sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
 import { readRawDocument } from "@/lib/stored-document";
@@ -27,7 +31,7 @@ import { trashFor } from "@/lib/trash";
 
 // The route is only a param reader; the view is keyed by id so a same-route
 // change (history, the address bar) remounts the session instead of showing
-// the previous document.
+// the previous one.
 export default function DocumentPage() {
   const params = useParams({ strict: false }) as { id?: string };
   const id = params.id;
@@ -111,11 +115,21 @@ const DocumentLoading = ({ showTagline }: { showTagline: boolean }) => {
   );
 };
 
+type DocumentViewState =
+  | { status: "loading" }
+  | { status: "editing"; seed: SessionSeed; claimed: boolean }
+  | { status: "elsewhere"; seed: SessionSeed; free: boolean }
+  | { status: "not-found"; raw: string | null };
+
 // The document body is loaded from IndexedDB, so the page resolves the
 // session first; the title/finder state mounts only once there is a session.
 function DocumentView({ id }: { id: string }) {
-  const { storage, prefs, backend, documents } = useAppEnvironment();
+  const environment = useAppEnvironment();
+  const { storage, prefs, backend, documents, presence } = environment;
   const { lang } = useI18n();
+  const navigate = useNavigate();
+  const { challenge: challengeId } = useSearch({ from: "/d/$id" });
+  const today = dayKey(useToday());
   // The fallback sample is only built when storage is blocked; read the
   // current UI language at that moment without reloading the session when
   // the reader switches language later.
@@ -123,8 +137,23 @@ function DocumentView({ id }: { id: string }) {
   useEffect(() => {
     langRef.current = lang;
   }, [lang]);
-  const [session, setSession] = useState<SessionSeed | null | undefined>(undefined);
-  const [rawDocument, setRawDocument] = useState<string | null>(null);
+  const [state, setState] = useState<DocumentViewState>({ status: "loading" });
+  const [copyBusy, setCopyBusy] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const releaseRef = useRef<(() => void) | null>(null);
+  // true between pagehide and pageshow: the page has let its claim go (for
+  // bfcache or unload) and must not take a claim while it is gone
+  const leftRef = useRef(false);
+  // One live claim at a time: a late duplicate (a concurrent pageshow and
+  // focus retry) releases its extra handle instead of overwriting the first.
+  const takeClaim = useCallback((release: () => void): boolean => {
+    if (releaseRef.current) {
+      release();
+      return false;
+    }
+    releaseRef.current = release;
+    return true;
+  }, []);
   const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
   const [trashed, setTrashed] = useState(() => trash.has(id) && documents.meta(id) === null);
 
@@ -134,23 +163,57 @@ function DocumentView({ id }: { id: string }) {
   }, [trash]);
 
   useEffect(() => {
-    if (trashed) {
-      setLiveDocumentId(null);
-      return;
-    }
+    if (trashed) return;
     let cancelled = false;
+    let release: (() => void) | null = null;
     void (async () => {
       // start both heavy pieces while the local document resolves: the
       // editor chunk and the schema both pull TipTap, and neither should
       // delay the tagline/shell paint
       prefetchEditor();
       const schemaPromise = import("@/lib/editor-schema").then((module) => module.schema);
+      const finishNotFound = async () => {
+        const raw = await readRawDocument(backend, id).catch(() => null);
+        if (cancelled) return;
+        // a dead or unreadable URL must not stay claimed while it is shown
+        release?.();
+        release = null;
+        releaseRef.current?.();
+        releaseRef.current = null;
+        setState({ status: "not-found", raw });
+      };
       try {
+        // Presence first: a live claim means this tab owns the document, so
+        // its own journal may be recovered and other live tabs' journals are
+        // left alone. Without a claim another tab is editing it: read the
+        // stored copy and offer a choice instead of opening the editor.
+        const claim = await presence.claim(id);
+        if (cancelled) {
+          claim?.();
+          return;
+        }
+        if (claim === null) {
+          const schema = await schemaPromise;
+          if (cancelled) return;
+          const resolved = await openDocumentSession({ id, storage, schema, prefs, backend });
+          if (cancelled) return;
+          if (resolved) {
+            setState({ status: "elsewhere", seed: resolved, free: false });
+            return;
+          }
+          await finishNotFound();
+          return;
+        }
+        release = claim;
+        releaseRef.current = claim;
         // a journal left by a save that could not finish belongs to the
         // newest reading; recover it (and its index) before reading the doc
         await recoverStoredDocuments(
           { storage, backend },
-          { onRecovered: recoverySinkFor(documents) },
+          {
+            onRecovered: recoverySinkFor(documents),
+            isLiveElsewhere: (docId) => presence.isLiveElsewhere(docId),
+          },
         );
         if (cancelled) return;
         const schema = await schemaPromise;
@@ -158,48 +221,214 @@ function DocumentView({ id }: { id: string }) {
         const resolved = await openDocumentSession({ id, storage, schema, prefs, backend });
         if (cancelled) return;
         if (resolved) {
-          setSession(resolved);
-          setLiveDocumentId(id);
+          setState({ status: "editing", seed: resolved, claimed: true });
           return;
         }
         if (storage === null) {
           // storage is blocked: the editor still works, in memory, from the sample
           const preferences = prefs.read();
           const sample = sampleContent(langRef.current);
-          setSession({
-            docId: id,
-            content: textToDoc(sample),
-            text: sample,
-            revision: "",
-            mirrorEnabled: preferences.mirrorEnabled,
-            finderOpen: preferences.finderOpen,
-            starred: false,
-            indexed: false,
+          setState({
+            status: "editing",
+            claimed: true,
+            seed: {
+              docId: id,
+              content: textToDoc(sample),
+              text: sample,
+              revision: "",
+              mirrorEnabled: preferences.mirrorEnabled,
+              finderOpen: preferences.finderOpen,
+              starred: false,
+              indexed: false,
+            },
           });
-          setLiveDocumentId(id);
           return;
         }
         // the record may still be in the backend even when it cannot be read
         // as an editable document; keep it downloadable, never writable here
-        const raw = await readRawDocument(backend, id).catch(() => null);
-        if (cancelled) return;
-        setRawDocument(raw);
-        setLiveDocumentId(null);
-        setSession(null);
+        await finishNotFound();
       } catch {
         // an unexpected read failure still leaves raw bytes to download
-        const raw = await readRawDocument(backend, id).catch(() => null);
-        if (cancelled) return;
-        setRawDocument(raw);
-        setLiveDocumentId(null);
-        setSession(null);
+        await finishNotFound();
       }
     })();
     return () => {
       cancelled = true;
-      setLiveDocumentId(null);
+      release?.();
+      // a claim taken later (a pageshow re-claim, Edit here anyway, or Open in
+      // this tab) is released here too when the view goes away
+      releaseRef.current?.();
+      releaseRef.current = null;
     };
-  }, [id, storage, backend, prefs, documents, trashed]);
+  }, [id, storage, backend, prefs, documents, presence, trashed]);
+
+  const editing = state.status === "editing" && !trashed;
+
+  // Leaving the page (including a trip into the back/forward cache) releases
+  // the claim so a frozen page cannot keep another tab blocked; coming back
+  // from bfcache claims it again when it is free, otherwise editing goes on
+  // without a claim and the fork is the safety net.
+  useEffect(() => {
+    if (!editing) return undefined;
+    if (typeof window === "undefined") return undefined;
+    let active = true;
+    const onPageHide = () => {
+      leftRef.current = true;
+      releaseRef.current?.();
+      releaseRef.current = null;
+      // the tab no longer holds the claim; if it comes back from bfcache
+      // while another tab owns the document, the focus retry can claim it
+      setState((current) =>
+        current.status === "editing" && current.claimed ? { ...current, claimed: false } : current,
+      );
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      leftRef.current = false;
+      if (!event.persisted) return;
+      void presence.claim(id).then((release) => {
+        if (!release) return;
+        if (!active || leftRef.current) {
+          release();
+          return;
+        }
+        if (!takeClaim(release)) return;
+        setState((current) =>
+          current.status === "editing" && !current.claimed
+            ? { ...current, claimed: true }
+            : current,
+        );
+      });
+    };
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      active = false;
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [editing, id, presence, takeClaim]);
+
+  useEffect(() => {
+    if (!editing) {
+      setLiveDocumentId(null);
+      return undefined;
+    }
+    setLiveDocumentId(id);
+    return () => setLiveDocumentId(null);
+  }, [editing, id]);
+
+  // While the card is up, the other tab may close: re-check on focus and offer
+  // to open the document here once it is free.
+  const elsewhere = state.status === "elsewhere";
+  const elsewhereFree = state.status === "elsewhere" ? state.free : false;
+
+  useEffect(() => {
+    if (!elsewhere || elsewhereFree) return undefined;
+    if (typeof window === "undefined") return undefined;
+    const check = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void presence.isLiveElsewhere(id).then((live) => {
+        if (live) return;
+        setState((current) =>
+          current.status === "elsewhere" && !current.free ? { ...current, free: true } : current,
+        );
+      });
+    };
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [elsewhere, elsewhereFree, id, presence]);
+
+  // "Edit here anyway" edits without a claim; if the owning tab lets go, this
+  // tab quietly claims the document on focus so a third tab sees it live.
+  const retryingClaim = state.status === "editing" && !state.claimed && !trashed;
+
+  useEffect(() => {
+    if (!retryingClaim) return undefined;
+    if (typeof window === "undefined") return undefined;
+    let active = true;
+    const tryClaim = () => {
+      if (leftRef.current) return;
+      void presence.claim(id).then((release) => {
+        if (!release) return;
+        if (!active || leftRef.current) {
+          release();
+          return;
+        }
+        if (!takeClaim(release)) return;
+        setState((current) =>
+          current.status === "editing" && !current.claimed
+            ? { ...current, claimed: true }
+            : current,
+        );
+      });
+    };
+    window.addEventListener("focus", tryClaim);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", tryClaim);
+    };
+  }, [retryingClaim, id, presence, takeClaim]);
+
+  const openHere = async () => {
+    if (state.status !== "elsewhere") return;
+    const seed = state.seed;
+    const release = await presence.claim(id);
+    if (release === null) {
+      setState((current) =>
+        current.status === "elsewhere" ? { ...current, free: false } : current,
+      );
+      return;
+    }
+    // a double click can claim twice; keep only the first handle
+    if (!takeClaim(release)) return;
+    setState({ status: "editing", seed, claimed: true });
+  };
+
+  const openCopy = async () => {
+    if (state.status !== "elsewhere" || copyBusy) return;
+    setCopyBusy(true);
+    setCopyFailed(false);
+    try {
+      const schema = await import("@/lib/editor-schema").then((module) => module.schema);
+      // read the latest stored record: the other tab may have saved since
+      const fresh = await openDocumentSession({ id, storage, schema, prefs, backend });
+      if (!fresh) {
+        setCopyFailed(true);
+        setCopyBusy(false);
+        return;
+      }
+      const newId = await createCopyOfDocument(environment, {
+        id,
+        text: fresh.text,
+        content: fresh.content,
+      });
+      if (!newId) {
+        setCopyFailed(true);
+        setCopyBusy(false);
+        return;
+      }
+      if (challengeId && storage) {
+        recordChallengeAttempt(storage, { day: today, challengeId, docId: newId });
+      }
+      void navigate({
+        to: "/d/$id",
+        params: { id: newId },
+        search: (previous) => previous,
+        replace: true,
+      });
+    } catch {
+      setCopyFailed(true);
+      setCopyBusy(false);
+    }
+  };
+
+  const editHere = () => {
+    setState((current) =>
+      current.status === "elsewhere"
+        ? { status: "editing", seed: current.seed, claimed: false }
+        : current,
+    );
+  };
 
   if (trashed) {
     return (
@@ -208,17 +437,38 @@ function DocumentView({ id }: { id: string }) {
       </ReaderMain>
     );
   }
-  if (session === undefined) {
+  if (state.status === "loading") {
     return <DocumentLoading showTagline={(documents.meta(id)?.title ?? "").trim() === ""} />;
   }
-  if (session === null) return <DocumentNotFound id={id} raw={rawDocument} />;
-  return <DocumentEditor key={id} id={id} session={session} />;
+  if (state.status === "not-found") return <DocumentNotFound id={id} raw={state.raw} />;
+  if (state.status === "elsewhere") {
+    const label = documents.meta(id)?.title ?? previewOf(state.seed.text);
+    return (
+      <main className="flex flex-1 flex-col bg-paper px-5 py-5">
+        <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
+          <div className="w-full xl:max-w-3xl">
+            <OpenElsewhere
+              label={label}
+              free={state.free}
+              copyBusy={copyBusy}
+              failed={copyFailed}
+              onOpenHere={() => void openHere()}
+              onOpenCopy={() => void openCopy()}
+              onEditHere={editHere}
+            />
+          </div>
+        </div>
+      </main>
+    );
+  }
+  return <DocumentEditor key={id} id={id} session={state.seed} />;
 }
 
 function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
   const { prefs, storage, windowSession, documents } = useAppEnvironment();
   const { challenge: challengeId } = useSearch({ from: "/d/$id" });
   const today = dayKey(useToday());
+  const navigate = useNavigate();
   const challenge = useMemo<AttachedChallenge | null>(() => {
     const located = challengeById(challengeId);
     if (!located) return null;
@@ -246,6 +496,33 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
       if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
     }
   }, [id, prefs, session.indexed, windowSession]);
+
+  // A save lost the revision race: this tab's text was written as a new draft
+  // copy. Move the tab there, carrying the window pointers, the challenge
+  // attempt and the one-time notice; the route's search stays.
+  const onForked = useCallback(
+    (newId: string) => {
+      if (windowSession.read().pendingDocId === id) windowSession.write({ pendingDocId: "" });
+      windowSession.write({ currentDocId: newId });
+      if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
+      prefs.write({ lastDocId: newId });
+      if (challenge) {
+        recordChallengeAttempt(storage, {
+          day: challenge.today,
+          challengeId: challenge.challenge.id,
+          docId: newId,
+        });
+      }
+      markForkNotice(newId);
+      void navigate({
+        to: "/d/$id",
+        params: { id: newId },
+        search: (previous) => previous,
+        replace: true,
+      });
+    },
+    [challenge, id, navigate, prefs, storage, windowSession],
+  );
 
   const setFinder = useCallback(
     (open: boolean) => {
@@ -289,7 +566,7 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
               <DocumentLoading showTagline={(documents.meta(id)?.title ?? "").trim() === ""} />
             }
           >
-            <Editor session={session} finder={finder} challenge={challenge} />
+            <Editor session={session} finder={finder} challenge={challenge} onForked={onForked} />
           </Suspense>
         </div>
       </div>
