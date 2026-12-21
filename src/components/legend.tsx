@@ -56,7 +56,9 @@ function ColorLegend({ ariaLabel, mirrorLabel }: { ariaLabel: string; mirrorLabe
   return (
     <footer
       aria-label={ariaLabel}
-      className="mt-5 flex flex-wrap items-center justify-start gap-x-4 gap-y-1 text-xs text-gray-500"
+      // phones stack the three rows: wrapping left one row stranded on a line
+      // of its own, at a different place in every language
+      className="mt-5 flex flex-wrap items-center justify-start gap-x-4 gap-y-1 text-xs text-gray-500 max-md:flex-col max-md:items-start"
     >
       <LegendRow samples={[{ center: "both" }]}>{t("legend.center")}</LegendRow>
       <LegendRow samples={[{ gap: true }]}>{t("legend.breaks")}</LegendRow>

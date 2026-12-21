@@ -164,13 +164,12 @@ export default function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/90 shadow-sm backdrop-blur">
       {/* 50.5rem = the 48rem content column + the page's 2x1.25rem gutters.
-          On the editor at xl the shell grows to 77rem so the 25rem finder rail
-          sits beside the 48rem column; the brand keeps the content edge. */}
+          At xl the header matches the editor's 77rem shell (the 48rem column
+          plus the 25rem finder rail) on every page, so the brand and links
+          stay put when switching pages; narrower pages center under it. */}
       <nav
         aria-label={t("nav.aria")}
-        className={`mx-auto hidden h-14 w-full items-center gap-2 px-5 md:flex xl:gap-4 ${
-          pathname.startsWith("/d/") ? "max-w-[50.5rem] xl:max-w-[77rem]" : "max-w-[50.5rem]"
-        }`}
+        className="mx-auto hidden h-14 w-full max-w-[50.5rem] items-center gap-2 px-5 md:flex xl:max-w-[77rem] xl:gap-4"
       >
         <BrandLink docId={docId || undefined} />
         <div className="ml-auto flex items-center gap-2 xl:gap-4">
