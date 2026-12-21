@@ -39,7 +39,7 @@ export interface CardLookPalette {
 
 // Each look owns its full colour story. Paper reuses the app's own highlight
 // colours when a document is available, so the card stays in step with the
-// editor; the experimental looks carry explicit palettes.
+// editor; the other looks carry explicit palettes.
 export const CARD_LOOK_PALETTES: Record<CardLook, CardLookPalette> = {
   paper: {
     background: CARD_PAPER,
