@@ -216,11 +216,25 @@ describe("the library", () => {
     expect(await screen.findByRole("link", { name: previewOf(text) })).not.toBeNull();
   });
 
+  test("a library with only drafts opens on Drafts", async () => {
+    seed([meta("one", "Level")], { one: "Level" });
+    await renderLibrary();
+
+    expect(screen.getByRole("button", { name: "Drafts" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("link", { name: "Level" })).not.toBeNull();
+  });
+
   test("the empty Saved view points at the drafts, where Save writes through", async () => {
     seed([meta("one", "Level")], { one: "Level" });
     await renderLibrary();
 
+    fireEvent.click(screen.getByRole("button", { name: "Saved" }));
     expect(screen.getByText(/Nothing saved yet/)).not.toBeNull();
+    // an empty tab has nothing to search or count
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByText("0 documents")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "View drafts" }));
 
     fireEvent.click(screen.getByRole("button", { name: /^Save “Level”$/ }));

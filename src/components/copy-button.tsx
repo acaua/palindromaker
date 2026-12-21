@@ -25,6 +25,7 @@ export default function CopyButton({
   onCopied,
   icon,
   disabled = false,
+  variant = "ghost",
   className = "",
 }: {
   label: string;
@@ -38,6 +39,8 @@ export default function CopyButton({
   onCopied?: () => void;
   icon: ReactNode;
   disabled?: boolean;
+  // ghost for inline copies; secondary beside other bordered actions
+  variant?: "ghost" | "secondary";
   className?: string;
 }) {
   const { copied, failed, copy } = useCopyFeedback();
@@ -52,7 +55,7 @@ export default function CopyButton({
         onClick={() => {
           void Promise.resolve(getText()).then((text) => copy(text, onCopied));
         }}
-        className={`${buttonClass({ variant: "ghost", size: "sm" })} ${className}`}
+        className={`${buttonClass(variant === "ghost" ? { variant, size: "sm" } : { variant })} ${className}`}
       >
         {icon}
         {message ?? label}

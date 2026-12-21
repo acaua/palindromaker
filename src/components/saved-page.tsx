@@ -70,7 +70,13 @@ export default function SavedPage() {
   const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
   const [trashEntries, setTrashEntries] = useState(() => trash.list());
   const [trashStatus, setTrashStatus] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("saved");
+  // Saved is the default view, but a writer with only drafts would land on an
+  // empty list right after writing; open on Drafts until something is saved.
+  const [filter, setFilter] = useState<Filter>(() =>
+    view.index.documents.length > 0 && !view.index.documents.some((meta) => meta.starred)
+      ? "drafts"
+      : "saved",
+  );
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [searchMatches, setSearchMatches] = useState<{
@@ -159,6 +165,8 @@ export default function SavedPage() {
   const titleOf = (meta: DocumentMeta): string =>
     meta.title ?? (meta.preview || t("editor.untitled"));
   const filtering = needle !== "";
+  // the tab itself is empty (not a search with no matches)
+  const filterEmpty = documentsList.length === 0 && needle === "";
   const count =
     documentsList.length === 1
       ? interpolate(t(filtering ? "saved.matchOne" : "saved.docOne"), {
@@ -460,6 +468,7 @@ export default function SavedPage() {
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
+                title={t("saved.newWindowHint")}
                 className={buttonClass({ variant: "secondary" })}
               >
                 {t("saved.newWindow")}
@@ -557,6 +566,7 @@ export default function SavedPage() {
                     href="/"
                     target="_blank"
                     rel="noopener noreferrer"
+                    title={t("saved.newWindowHint")}
                     className={buttonClass({ variant: "secondary" })}
                   >
                     {t("saved.newWindow")}
@@ -601,24 +611,29 @@ export default function SavedPage() {
                       </button>
                     ))}
                   </div>
-                  <p role="status" className="text-sm text-gray-600">
-                    {count}
-                  </p>
+                  {!filterEmpty && (
+                    <p role="status" className="text-sm text-gray-600">
+                      {count}
+                    </p>
+                  )}
                 </div>
 
-                <label className="mt-3 block">
-                  <span className="sr-only">{t("saved.search")}</span>
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(event) => {
-                      setQuery(event.target.value);
-                      setVisible(PAGE_SIZE);
-                    }}
-                    placeholder={t("saved.search")}
-                    className={`${fieldClass} w-full`}
-                  />
-                </label>
+                {/* an empty tab has nothing to search or count */}
+                {!filterEmpty && (
+                  <label className="mt-3 block">
+                    <span className="sr-only">{t("saved.search")}</span>
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(event) => {
+                        setQuery(event.target.value);
+                        setVisible(PAGE_SIZE);
+                      }}
+                      placeholder={t("saved.search")}
+                      className={`${fieldClass} w-full`}
+                    />
+                  </label>
+                )}
                 {searching && documentsList.length > 0 && (
                   <p role="status" className="mt-1 text-xs text-gray-500">
                     {t("saved.searching")}
@@ -899,13 +914,13 @@ export default function SavedPage() {
                       getText={copyBackup}
                       onCopied={markBackedUp}
                       disabled={copyTooLarge}
+                      variant="secondary"
                       icon={
                         <ClipboardDocumentIcon
                           aria-hidden="true"
                           className="h-4 w-4 text-gray-500"
                         />
                       }
-                      className="max-md:min-h-11"
                     />
                   </div>
                 </div>
