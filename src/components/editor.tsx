@@ -17,6 +17,7 @@ import type { ReplaceOutcome } from "@/lib/document-session";
 import { EMPTY_FACTS, editorFacts } from "@/lib/editor-facts";
 import { captureError } from "@/lib/error-reporting";
 import { extensions, schema } from "@/lib/editor-schema";
+import { countEvent } from "@/lib/goatcounter";
 import type { SessionSeed } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
@@ -154,6 +155,7 @@ export default function Editor({
       today: challenge.today,
       challengeId: challenge.challenge.id,
     });
+    if (result.counted) countEvent("challenge-complete");
     setStoredChallengeProgress({ day: challenge.today, progress: result.progress });
   }, [challenge, challengeStatus, storage]);
 
@@ -308,6 +310,7 @@ export default function Editor({
       // the shortcut can fire while the document is empty; it must not index it
       if (!doc || !currentFacts.hasLetters) return;
       const outcome = await doc.setSaved(next);
+      if (next && outcome.status === "saved" && !outcome.alreadyStarred) countEvent("save");
       const status: SaveStatus =
         outcome.status === "unavailable"
           ? "unavailable"
@@ -366,7 +369,9 @@ export default function Editor({
 
   const insertWord = useCallback(
     (word: string) => {
-      editor?.chain().insertWord(word).focus().run();
+      if (!editor) return;
+      editor.chain().insertWord(word).focus().run();
+      countEvent("finder-insert");
     },
     [editor],
   );

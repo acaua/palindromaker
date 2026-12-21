@@ -24,7 +24,7 @@ export const es: Table = {
   "about.dataLicense":
     "La lista de portugués (Brasil) es CC BY 4.0, del IME-USP; las otras cinco listas son MIT.",
   "about.privacy":
-    "Los informes de errores se envían a Sentry en la UE e incluyen la ruta, la traza, la dirección IP y la ubicación aproximada. Se eliminan el texto del documento, el texto de los enlaces compartidos y los ID locales. GoatCounter cuenta visitas de página.",
+    "Los informes de errores se envían a Sentry en la UE e incluyen la ruta, la traza, la dirección IP y la ubicación aproximada. Se eliminan el texto del documento, el texto de los enlaces compartidos y los ID locales. GoatCounter cuenta visitas de página y acciones anónimas de funciones.",
   "about.licenseCode": "Licencia del código",
   "about.licenseData": "Aviso de datos",
   "about.licenseNotices": "Avisos de terceros",

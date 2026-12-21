@@ -22,7 +22,7 @@ export const en = {
   "about.dataLicense":
     "The Portuguese (Brazil) word list is CC BY 4.0, from IME-USP; the other five lists are MIT.",
   "about.privacy":
-    "Error reports go to Sentry in the EU and include the route, stack trace, IP address and approximate location. Document text, share-link text and local document IDs are removed. GoatCounter counts page views.",
+    "Error reports go to Sentry in the EU and include the route, stack trace, IP address and approximate location. Document text, share-link text and local document IDs are removed. GoatCounter counts page views and anonymous feature actions.",
   "about.licenseCode": "Code license",
   "about.licenseData": "Data notice",
   "about.licenseNotices": "Third-party notices",

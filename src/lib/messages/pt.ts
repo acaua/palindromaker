@@ -23,7 +23,7 @@ export const pt: Table = {
   "about.dataLicense":
     "A lista de português (Brasil) é CC BY 4.0, do IME-USP; as outras cinco listas são MIT.",
   "about.privacy":
-    "Relatórios de erro vão para o Sentry na UE e incluem a rota, a pilha de chamadas, o endereço IP e a localização aproximada. O texto do documento, o texto de links compartilhados e os IDs locais são removidos. O GoatCounter conta visualizações de página.",
+    "Relatórios de erro vão para o Sentry na UE e incluem a rota, a pilha de chamadas, o endereço IP e a localização aproximada. O texto do documento, o texto de links compartilhados e os IDs locais são removidos. O GoatCounter conta visualizações de página e ações anônimas de funcionalidades.",
   "about.licenseCode": "Licença do código",
   "about.licenseData": "Aviso dos dados",
   "about.licenseNotices": "Avisos de terceiros",
