@@ -1,6 +1,6 @@
 # 06 Conflict recovery
 
-Status: ready-for-human
+Status: resolved
 
 - `src/lib/conflict-recovery.ts`: `palindromaker:conflict:<id>:v1` codec (`{ version, at, text, doc }`), never-throw write, 7-day staleness, schema validation.
 - `createPersistence`: write on `raiseConflict` and refresh on hide/unload while conflicted; clear on resolution.

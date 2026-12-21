@@ -1,6 +1,6 @@
 # 01 Version model
 
-Status: ready-for-human
+Status: resolved
 
 `src/lib/versions.ts`
 

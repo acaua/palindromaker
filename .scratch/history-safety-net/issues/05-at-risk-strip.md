@@ -1,6 +1,6 @@
 # 05 At-risk strip
 
-Status: ready-for-human
+Status: resolved
 
 - One conditional strip above the card when storage is blocked or a save failed, with **Copy my text** (`clipboard.ts`, never throws).
 - The autosave hint stops claiming autosave when persistence is unavailable.

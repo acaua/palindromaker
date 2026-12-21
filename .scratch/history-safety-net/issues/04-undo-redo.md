@@ -1,6 +1,6 @@
 # 04 Visible undo/redo
 
-Status: ready-for-human
+Status: resolved
 
 - `StatusBar` props `canUndo`, `canRedo`, `onUndo`, `onRedo`; two 44px icon buttons left of the History clock, `aria-keyshortcuts`, titles that mark the session scope.
 - Editor selectors use `undoDepth`/`redoDepth` from `@tiptap/pm/history`, primitive so keystrokes do not re-render the footer unnecessarily.

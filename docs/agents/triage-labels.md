@@ -12,4 +12,6 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
+Closed implementation issues use `Status: resolved` (matching the wayfinder ticket convention). `resolved` is a closure state, not a triage role, so it is deliberately not one of the five labels above.
+
 Edit the right-hand column to match whatever vocabulary you actually use.

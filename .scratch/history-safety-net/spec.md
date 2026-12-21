@@ -1,5 +1,7 @@
 # History safety net
 
+Status: resolved
+
 ## Problem
 
 The version timeline could lose the reading a writer cares about:
@@ -40,7 +42,18 @@ The version timeline could lose the reading a writer cares about:
 
 ### Follow-ups
 
-- `09` per-row Keep (needs-triage)
-- `10` "that was a palindrome" restore strip (needs-triage)
-- `11` persist storage + backup nudge (needs-triage)
-- `12` raw export for schema-invalid documents (needs-triage)
+- `09` per-row Keep (resolved)
+- `10` "that was a palindrome" restore strip (resolved)
+- `11` persist storage + backup nudge (resolved)
+- `12` raw export for schema-invalid documents (resolved)
+
+## Outcome
+
+Implemented and shipped with the data-safety work and follow-ups `09`–`12`
+(`src/lib/versions.ts`, `document-session.ts`, `conflict-recovery.ts`,
+`trash.ts`, `work-at-risk.tsx`, `history-drawer.tsx`,
+`palindrome-restore-strip.tsx`, `saved-page.tsx`). Pinned by
+`e2e/history-safety.spec.ts`, `e2e/saved.spec.ts` and the colocated unit
+tests (`versions.test.ts`, `document-session.test.ts`, `trash.test.ts`,
+`stored-write.test.ts`, `conflict-recovery.test.ts`, `editor.test.tsx`).
+Closed 2026-12-21; the spec stays as the record of the invariants.
