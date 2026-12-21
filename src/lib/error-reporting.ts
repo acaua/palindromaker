@@ -5,9 +5,11 @@ import { routePath } from "@/lib/route-path";
 // never leave: the share fragment, the local document id and request bodies
 // are removed below. No replays and no tracing are enabled.
 //
-// The SDK is loaded through a dynamic import so it stays out of the entry
-// chunk React, the router and the first route all share; errors raised while
-// the chunk is still loading are queued and sent once it is ready.
+// The SDK is loaded through a dynamic import scheduled at idle, so it stays
+// out of the entry chunk React, the router and the first route all share and
+// does not compete with the first paint. Until it is ready, handled failures
+// are queued and unhandled window errors/rejections are buffered by temporary
+// listeners; they are flushed once the SDK has installed its own handlers.
 const MAX_EVENTS_PER_SESSION = 5;
 const MAX_QUEUED_EVENTS = 20;
 
@@ -27,9 +29,48 @@ let initialized = false;
 let sdk: ErrorSdk | null = null;
 let generation = 0;
 const queued: Array<{ error: unknown; source: string }> = [];
+let listening: Window | null = null;
 let sent = 0;
 let currentRoute = "/";
 const seen = new Set<string>();
+
+const queueError = (error: unknown, source: string): void => {
+  if (queued.length < MAX_QUEUED_EVENTS) queued.push({ error, source });
+};
+
+// Sentry installs its own global handlers; until then, keep unhandled errors
+// and rejections so a failure in the first render is not lost to the idle
+// load. The listeners are removed in the same turn the SDK takes over.
+const onWindowError = (event: ErrorEvent): void => {
+  const error = event.error ?? (event.message ? new Error(event.message) : undefined);
+  if (error !== undefined) queueError(error, "window");
+};
+
+const onUnhandledRejection = (event: PromiseRejectionEvent): void => {
+  queueError(event.reason, "unhandledrejection");
+};
+
+const detachWindowListeners = (): void => {
+  if (!listening) return;
+  listening.removeEventListener("error", onWindowError);
+  listening.removeEventListener("unhandledrejection", onUnhandledRejection);
+  listening = null;
+};
+
+const attachWindowListeners = (): void => {
+  if (typeof window === "undefined") return;
+  listening = window;
+  window.addEventListener("error", onWindowError);
+  window.addEventListener("unhandledrejection", onUnhandledRejection);
+};
+
+const scheduleIdle = (task: () => void): void => {
+  if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(task, { timeout: 2000 });
+    return;
+  }
+  setTimeout(task, 0);
+};
 
 declare const __SENTRY_RELEASE__: string | undefined;
 declare const __SENTRY_ENVIRONMENT__: string | undefined;
@@ -96,30 +137,37 @@ export const initErrorReporting = ({
   if (!enabled || !dsn || initialized) return false;
   initialized = true;
   const run = ++generation;
-  void import("@/lib/sentry-sdk")
-    .then((Sentry) => {
-      // a reset (tests) or a newer init supersedes this load
-      if (generation !== run || !initialized) return;
-      sdk = Sentry;
-      Sentry.init({
-        dsn,
-        release: release || undefined,
-        environment,
-        tracesSampleRate: 0,
-        ignoreErrors: ["AbortError", "TimeoutError", "ResizeObserver loop limit exceeded"],
-        beforeSend(event) {
-          const scrubbed = scrubEvent(event);
-          return allowEvent(scrubbed) ? scrubbed : null;
-        },
+  attachWindowListeners();
+  scheduleIdle(() => {
+    if (generation !== run || !initialized) return;
+    void import("@/lib/sentry-sdk")
+      .then((Sentry) => {
+        // a reset (tests) or a newer init supersedes this load
+        if (generation !== run || !initialized) return;
+        detachWindowListeners();
+        sdk = Sentry;
+        Sentry.init({
+          dsn,
+          release: release || undefined,
+          environment,
+          tracesSampleRate: 0,
+          ignoreErrors: ["AbortError", "TimeoutError", "ResizeObserver loop limit exceeded"],
+          beforeSend(event) {
+            const scrubbed = scrubEvent(event);
+            return allowEvent(scrubbed) ? scrubbed : null;
+          },
+        });
+        Sentry.setTag("route", currentRoute);
+        for (const item of queued.splice(0)) {
+          Sentry.captureException(item.error, { tags: { source: item.source } });
+        }
+      })
+      // error reporting must never break the app; a failed chunk load just
+      // leaves the SDK off
+      .catch(() => {
+        detachWindowListeners();
       });
-      Sentry.setTag("route", currentRoute);
-      for (const item of queued.splice(0)) {
-        Sentry.captureException(item.error, { tags: { source: item.source } });
-      }
-    })
-    // error reporting must never break the app; a failed chunk load just
-    // leaves the SDK off
-    .catch(() => undefined);
+  });
   return true;
 };
 
@@ -129,7 +177,7 @@ export const captureError = (error: unknown, source: string): void => {
     sdk.captureException(error, { tags: { source } });
     return;
   }
-  if (queued.length < MAX_QUEUED_EVENTS) queued.push({ error, source });
+  queueError(error, source);
 };
 
 export const setErrorRoute = (pathname: string): void => {
@@ -141,6 +189,7 @@ export const setErrorRoute = (pathname: string): void => {
 export const resetErrorReportingForTests = (): void => {
   generation += 1;
   initialized = false;
+  detachWindowListeners();
   sdk = null;
   queued.length = 0;
   sent = 0;

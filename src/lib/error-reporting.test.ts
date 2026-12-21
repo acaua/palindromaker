@@ -19,6 +19,21 @@ vi.mock("@sentry/react", () => ({
 
 const dsn = "https://public@example.ingest.de.sentry.io/1";
 
+// the node test project has no window; give the module one for the duration
+// of a test so the temporary unhandled-error listeners can be exercised
+const withWindow = async (run: (fake: EventTarget) => Promise<void>): Promise<void> => {
+  const fake = new EventTarget();
+  const host = globalThis as { window?: unknown };
+  const previous = host.window;
+  host.window = fake;
+  try {
+    await run(fake);
+  } finally {
+    if (previous === undefined) delete host.window;
+    else host.window = previous;
+  }
+};
+
 describe("error reporting", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -41,8 +56,10 @@ describe("error reporting", () => {
     expect(Sentry.init).not.toHaveBeenCalled();
   });
 
-  test("loads the SDK lazily and initializes errors only, without tracing or replays", async () => {
+  test("loads the SDK at idle and initializes errors only, without tracing or replays", async () => {
     expect(initErrorReporting({ dsn, enabled: true, release: "abc123" })).toBe(true);
+    // deferred: the chunk is not requested during startup's synchronous turn
+    expect(Sentry.init).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(Sentry.init).toHaveBeenCalledTimes(1));
     expect(Sentry.init).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -115,6 +132,41 @@ describe("error reporting", () => {
         tags: { source: "launch" },
       }),
     );
+  });
+
+  test("buffers unhandled errors and rejections until the SDK is ready", async () => {
+    await withWindow(async (fake) => {
+      initErrorReporting({ dsn, enabled: true });
+      const early = new Error("early render");
+      fake.dispatchEvent(Object.assign(new Event("error"), { error: early }));
+      const reason = new Error("early rejection");
+      fake.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason }));
+
+      await vi.waitFor(() => expect(Sentry.init).toHaveBeenCalled());
+      expect(Sentry.captureException).toHaveBeenCalledWith(early, {
+        tags: { source: "window" },
+      });
+      expect(Sentry.captureException).toHaveBeenCalledWith(reason, {
+        tags: { source: "unhandledrejection" },
+      });
+
+      // the temporary listeners are gone once Sentry owns the globals
+      const late = new Error("late");
+      fake.dispatchEvent(Object.assign(new Event("error"), { error: late }));
+      expect(Sentry.captureException).not.toHaveBeenCalledWith(late, expect.anything());
+    });
+  });
+
+  test("a reset before the idle load keeps the SDK off and detaches the listeners", async () => {
+    await withWindow(async (fake) => {
+      initErrorReporting({ dsn, enabled: true });
+      resetErrorReportingForTests();
+      fake.dispatchEvent(Object.assign(new Event("error"), { error: new Error("after reset") }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(Sentry.init).not.toHaveBeenCalled();
+      expect(Sentry.captureException).not.toHaveBeenCalled();
+    });
   });
 
   test("keeps the current route tag after initialization", async () => {
