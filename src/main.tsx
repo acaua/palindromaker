@@ -13,7 +13,9 @@ import "@/styles/globals.css";
 // chunk as soon as the shell boots, in parallel with the router startup and
 // the / → /d/:id hand-off, instead of waiting for the second navigation.
 if (window.location.pathname === "/" || window.location.pathname.startsWith("/d/")) {
-  void import("@/components/document-page");
+  // best-effort warm-up: the router's lazy import owns the real load and
+  // error path, so a failed prefetch must not surface as an unhandled rejection
+  void import("@/components/document-page").catch(() => undefined);
 }
 
 initGoatcounter();

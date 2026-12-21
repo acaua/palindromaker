@@ -72,6 +72,11 @@ const DocumentNotFound = ({ id, raw = null }: { id?: string; raw?: string | null
 // shell and tagline can paint while the heavy editor chunk is still arriving.
 const loadEditor = () => import("@/components/editor");
 const Editor = lazy(loadEditor);
+// the React.lazy import keeps the real error path; the early warm-up only
+// ignores its own rejection so a flaky chunk cannot escape as an unhandled one
+const prefetchEditor = (): void => {
+  void loadEditor().catch(() => undefined);
+};
 
 const DocumentLoading = ({ showTagline }: { showTagline: boolean }) => {
   const { t } = useI18n();
@@ -138,7 +143,7 @@ function DocumentView({ id }: { id: string }) {
       // start both heavy pieces while the local document resolves: the
       // editor chunk and the schema both pull TipTap, and neither should
       // delay the tagline/shell paint
-      void loadEditor();
+      prefetchEditor();
       const schemaPromise = import("@/lib/editor-schema").then((module) => module.schema);
       try {
         // a journal left by a save that could not finish belongs to the
