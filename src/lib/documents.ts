@@ -318,7 +318,13 @@ export interface DocumentsStore {
   // the full text of every indexed document, for the library's search; the
   // index's preview is only 120 characters
   search: (query: string) => Promise<Set<string>>;
-  create: (options: { text: string; index: boolean; protectId?: string }) => Promise<string | null>;
+  // the title only applies to an indexed document
+  create: (options: {
+    text: string;
+    index: boolean;
+    title?: string;
+    protectId?: string;
+  }) => Promise<string | null>;
   // A new draft document holding an existing reading and its editor JSON,
   // indexed with the given title: the tab that loses a save race forks here.
   createCopy: (options: CreateCopyOptions) => Promise<{ id: string; revision: string } | null>;
@@ -520,7 +526,7 @@ export const documentsFor = (
       );
       return models.filter((model): model is DocumentModel => model !== null);
     },
-    async create({ text, index: withIndex, protectId }) {
+    async create({ text, index: withIndex, title = null, protectId }) {
       const id = localId();
       if (!storage) return id;
       const stored: StoredDocument = {
@@ -538,10 +544,10 @@ export const documentsFor = (
             prepareIndex(
               {
                 ...current.index,
-                documents: upsertMeta(
-                  current.index.documents,
-                  metaFor({ id, text, at, starred: false, versions: emptyVersions() }),
-                ),
+                documents: upsertMeta(current.index.documents, {
+                  ...metaFor({ id, text, at, starred: false, versions: emptyVersions() }),
+                  title,
+                }),
               },
               protectId,
             ),

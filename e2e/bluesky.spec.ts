@@ -36,6 +36,18 @@ test("a #b= link embeds the post and shows only its palindrome", async ({ page }
   expect(results.violations).toEqual([]);
 });
 
+test("a post's palindrome opens in the editor, credited to its author", async ({ page }) => {
+  await stubBluesky(page);
+  await page.goto(`/p#b=${encodeURIComponent(URI)}`);
+  await page.getByRole("link", { name: "Open in editor" }).click();
+
+  await expect(page).toHaveURL(/\/d\/[^/?#]+$/);
+  await expect(page.getByRole("textbox", { name: "Palindrome editor" })).toContainText(
+    "A man, a plan, a canal: Panama",
+  );
+  await expect(page.locator(`[value="Based on @${post.author.handle}"]`)).toBeVisible();
+});
+
 test("Explore cards wrap long tokens instead of overflowing a phone", async ({ page }) => {
   const longPost = {
     ...post,

@@ -3,7 +3,6 @@
 # Rows without date/closesAt are only allowed for source x-resgate (closed archive).
 # version=1
 # lastUpdated=2026-12-14
-# nextExpected=2026-12-20
 number,date,closesAt,curator,announcement,results,tags,source,verified
 36,,,,https://bsky.app/profile/kalulak.bsky.social/post/3le6a4faiwk2y,,#desafiopalindromo36 #palindromo,x-resgate,true
 44,,,,https://bsky.app/profile/ligaagil.bsky.social/post/3mffzssnozk2s,,#desafiopalindromo44 #palindromo,x-resgate,true

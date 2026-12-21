@@ -62,7 +62,7 @@ describe("ExplorePage", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 
-  test("marks the current Discover section and keeps the open forms behind a disclosure", async () => {
+  test("keeps the open forms behind a disclosure", async () => {
     mockedSearch.mockReturnValue({
       status: "ready",
       items: [post],
@@ -75,14 +75,6 @@ describe("ExplorePage", () => {
     renderExplorePage();
 
     expect(await screen.findByRole("heading", { name: "Palindromes on Bluesky" })).not.toBeNull();
-    const tabs = screen.getByRole("navigation", { name: "Discover sections" });
-    expect(
-      within(tabs).getByRole("link", { name: "Bluesky posts" }).getAttribute("aria-current"),
-    ).toBe("page");
-    expect(within(tabs).getByRole("link", { name: "Community archive" }).getAttribute("href")).toBe(
-      "/community",
-    );
-
     const summary = screen.getByText("Open a post or account");
     const details = summary.closest("details");
     expect(details).not.toBeNull();

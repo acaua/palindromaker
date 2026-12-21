@@ -169,6 +169,16 @@ describe("HomePage", () => {
     expect(window.location.hash).toBe("");
   });
 
+  test("a palindrome opened from a post is titled with its author", async () => {
+    const environment = newEnvironment();
+    setBrowserLocation(`/?by=ana.bsky.social#${textHash("Level")}`);
+
+    renderHome(environment);
+
+    const id = (await screen.findByTestId("doc")).textContent ?? "";
+    expect(environment.documents.meta(id)?.title).toBe("Based on @ana.bsky.social");
+  });
+
   test("StrictMode's double effect creates only one document", async () => {
     const environment = newEnvironment();
     setBrowserLocation(`/#${textHash("Level")}`);

@@ -632,6 +632,7 @@ test.describe("pt-BR browser locale", () => {
     await page.getByRole("button", { name: "Ver um exemplo" }).click();
     await expect(editor(page)).toContainText(SAMPLE_CONTENT_PT);
     await expect(greenStatus(page)).toContainText("Palíndromo");
+    await page.getByRole("button", { name: "Menu" }).click();
     // exact: the finder's "idioma do dicionário" select must not match too
     await expect(
       page.getByRole("combobox", { name: "Idioma da interface", exact: true }),
@@ -647,9 +648,9 @@ test("the header switch changes the language and remembers it", async ({ page })
     exact: true,
   });
   await expect(html).toHaveAttribute("lang", "en");
-  await expect(uiLanguage).toHaveValue("en");
 
   await loadExample(page);
+  await page.getByRole("button", { name: "Menu" }).click();
   await uiLanguage.selectOption("pt");
 
   await expect(html).toHaveAttribute("lang", "pt-BR");
@@ -660,6 +661,7 @@ test("the header switch changes the language and remembers it", async ({ page })
   await expect(html).toHaveAttribute("lang", "pt-BR");
 
   // the accessible name follows the language, so re-locate in pt
+  await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("combobox", { name: "Idioma da interface", exact: true }).selectOption("en");
   await expect(html).toHaveAttribute("lang", "en");
 });

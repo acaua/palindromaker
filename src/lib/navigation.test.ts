@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { NAV_ENTRIES } from "@/lib/navigation";
+import { ABOUT_ENTRY, NAV_ENTRIES } from "@/lib/navigation";
 import { messages, UI_LANGUAGES } from "@/lib/i18n";
 
 describe("navigation table", () => {
@@ -8,7 +8,7 @@ describe("navigation table", () => {
   // would render an empty link there
   test("every entry has a label in every UI language", () => {
     for (const lang of UI_LANGUAGES) {
-      for (const { labelKey } of NAV_ENTRIES) {
+      for (const { labelKey } of [...NAV_ENTRIES, ABOUT_ENTRY]) {
         expect(messages[lang][labelKey].length).toBeGreaterThan(0);
       }
     }
@@ -22,13 +22,8 @@ describe("navigation table", () => {
     }
   });
 
-  test("Discover owns both its sections", () => {
-    const discover = NAV_ENTRIES.find((entry) => entry.path === "/explore");
-    expect(discover?.labelKey).toBe("nav.discover");
-    expect(discover?.activeWhen?.("/explore")).toBe(true);
-    expect(discover?.activeWhen?.("/community")).toBe(true);
-    expect(discover?.activeWhen?.("/saved")).toBe(false);
-    // the community archive is a section inside Discover, not its own entry
-    expect(NAV_ENTRIES.some((entry) => entry.path === "/community")).toBe(false);
+  test("the main links are the four places to go; About is in the menu", () => {
+    expect(NAV_ENTRIES.map(({ path }) => path)).toEqual(["/", "/daily", "/explore", "/saved"]);
+    expect(ABOUT_ENTRY.path).toBe("/about");
   });
 });

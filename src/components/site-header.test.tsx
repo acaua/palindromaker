@@ -6,7 +6,7 @@ import SiteHeader from "@/components/site-header";
 import { messages, setUiLanguage, UI_LANGUAGES } from "@/lib/i18n";
 import { setLiveDocumentId } from "@/lib/live-document";
 import type { UiLanguage } from "@/lib/i18n";
-import { NAV_ENTRIES } from "@/lib/navigation";
+import { ABOUT_ENTRY, NAV_ENTRIES } from "@/lib/navigation";
 import { renderWithRouter } from "@/test/render-with-router";
 
 // the header wrapped in a router, with stub pages standing in for the real
@@ -85,18 +85,37 @@ describe("SiteHeader", () => {
     }
   });
 
+  test("the menu holds About and the interface language", async () => {
+    await renderHeader();
+    expect(screen.queryByRole("link", { name: "About" })).toBeNull();
+
+    fireEvent.click(menuButton());
+
+    const about = within(menuPanel()).getByRole("link", {
+      name: messages.en[ABOUT_ENTRY.labelKey],
+    });
+    expect(about.getAttribute("href")).toBe("/about");
+    expect(
+      within(menuPanel()).getByRole("combobox", { name: "Interface language" }),
+    ).not.toBeNull();
+  });
+
   test("marks the active page and keeps up after navigating", async () => {
     await renderHeader();
 
     const editor = screen.getByRole("link", { name: "Write" });
-    const about = screen.getByRole("link", { name: "About" });
     expect(editor.getAttribute("aria-current")).toBe("page");
+    fireEvent.click(menuButton());
+    const about = within(menuPanel()).getByRole("link", { name: "About" });
     expect(about.getAttribute("aria-current")).toBeNull();
 
     fireEvent.click(about);
     await screen.findByText("about page");
 
-    expect(about.getAttribute("aria-current")).toBe("page");
+    fireEvent.click(menuButton());
+    expect(
+      within(menuPanel()).getByRole("link", { name: "About" }).getAttribute("aria-current"),
+    ).toBe("page");
     expect(editor.getAttribute("aria-current")).toBeNull();
   });
 

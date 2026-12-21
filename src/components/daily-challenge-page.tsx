@@ -6,6 +6,7 @@ import { useAppEnvironment } from "@/components/app-environment-context";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
 import { buttonClass, cardClass, eyebrowClass, selectClass } from "@/components/ui";
+import WeeklyChallenge from "@/components/weekly-challenge";
 import { useI18n } from "@/hooks/use-i18n";
 import { useToday } from "@/hooks/use-today";
 import { challengeById, challengeForDay, isTodayChallenge } from "@/lib/challenge";
@@ -46,6 +47,7 @@ export function DailyChallengeView({
   onStart,
   onLanguageChange,
   backToToday,
+  children,
 }: {
   challenge: Challenge;
   language: Language;
@@ -62,6 +64,8 @@ export function DailyChallengeView({
   onStart: () => void;
   onLanguageChange: (language: Language) => void;
   backToToday?: ReactNode;
+  // what follows today's prompt
+  children?: ReactNode;
 }) {
   const { t, lang } = useI18n();
   const practice = !isToday || streakComplete;
@@ -188,6 +192,7 @@ export function DailyChallengeView({
             </p>
           )}
         </section>
+        {children}
       </div>
     </ReaderMain>
   );
@@ -313,6 +318,8 @@ export default function DailyChallengePage() {
           </Link>
         )
       }
-    />
+    >
+      <WeeklyChallenge />
+    </DailyChallengeView>
   );
 }

@@ -19,17 +19,17 @@ test.describe("docked finder", () => {
 
     const card = await editorCard(page).boundingBox();
     const brand = await page.locator("header nav a").first().boundingBox();
-    const select = await page.locator("header nav select").first().boundingBox();
+    const menu = await page.getByRole("button", { name: "Menu" }).boundingBox();
     const panelBox = await panel(page).boundingBox();
     expect(card).not.toBeNull();
     expect(brand).not.toBeNull();
-    expect(select).not.toBeNull();
+    expect(menu).not.toBeNull();
     expect(panelBox).not.toBeNull();
     expect(card!.width).toBeGreaterThanOrEqual(760);
     expect(Math.abs(brand!.x - card!.x)).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs(select!.x + select!.width - (panelBox!.x + panelBox!.width)),
-    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(menu!.x + menu!.width - (panelBox!.x + panelBox!.width))).toBeLessThanOrEqual(
+      1,
+    );
     expect(await panel(page).evaluate((element) => getComputedStyle(element).position)).toBe(
       "fixed",
     );

@@ -6,7 +6,6 @@ import AccountExplore from "@/components/account-explore";
 import AccountForm from "@/components/account-form";
 import BlueskyPostList from "@/components/bluesky-post-list";
 import DailyPalindrome, { DailyPalindromeSkeleton } from "@/components/daily-palindrome";
-import DiscoverTabs from "@/components/discover-tabs";
 import PageHeading from "@/components/page-heading";
 import PostLinkForm from "@/components/post-link-form";
 import PostSkeletonGrid from "@/components/post-skeleton-grid";
@@ -235,7 +234,6 @@ export default function ExplorePage() {
   return (
     <ReaderMain>
       <div className="mx-auto w-full max-w-3xl">
-        <DiscoverTabs />
         {account !== undefined ? <AccountExplore input={account} /> : <ExploreSearchMode />}
       </div>
     </ReaderMain>
