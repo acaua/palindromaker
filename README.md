@@ -56,7 +56,7 @@ Open http://localhost:5173.
 | `pnpm test`          | Unit tests (Vitest)                                        |
 | `pnpm test:coverage` | Unit tests with a coverage summary                         |
 | `pnpm test:e2e`      | Browser tests (Playwright, Chromium + cross-browser smoke) |
-| `pnpm check`         | Format, lint, type-check, unit tests, license check        |
+| `pnpm check`         | Format, lint, type-check, unit tests, license + dup check  |
 
 ### Browser testing and the alpha gate
 
@@ -258,7 +258,8 @@ stale-while-revalidate for a day) via a `_headers` file shipped from
 pnpm deploy
 ```
 
-Runs `pnpm check` (format, lint, type-check, unit tests, license check),
+Runs `pnpm check` (format, lint, type-check, unit tests, license check,
+single-copy ProseMirror check),
 builds (`build.command` in `wrangler.jsonc`), and uploads `dist/` — a failing
 check or test blocks the deploy. A production build defaults to
 `https://palindromaker.acaua.dev` for the canonical and OG tags; prefix
