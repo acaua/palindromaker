@@ -67,6 +67,12 @@ export const dockedRailClass =
 // the small uppercase label above a group (finder results, daily pick, stats)
 export const eyebrowClass = "text-xs font-semibold tracking-wide uppercase";
 
+// The editor's tagline sits at a fixed spot above the title field; the document
+// loading shell renders the same paragraph so the page's first paint is the
+// reading itself while the editor chunk loads.
+export const taglineClass =
+  "mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6";
+
 export const segmentedTrackClass = "inline-flex rounded-lg bg-white p-0.5 shadow-card";
 
 // No colour transition: a mid-fade white-on-lavender frame drops below the

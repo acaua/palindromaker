@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import DeletedDocument from "@/components/deleted-document";
-import Editor from "@/components/editor";
 import type { FinderHandle } from "@/components/editor";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, taglineClass } from "@/components/ui";
 import { useDockedFinder } from "@/hooks/use-docked-finder";
 import { useI18n } from "@/hooks/use-i18n";
 import { useToday } from "@/hooks/use-today";
@@ -18,7 +17,6 @@ import { recoverySinkFor } from "@/lib/documents";
 import { openDocumentSession } from "@/lib/editor-session";
 import type { SessionSeed } from "@/lib/editor-session";
 import { downloadBlob } from "@/lib/download";
-import { schema } from "@/lib/editor-schema";
 import { setLiveDocumentId } from "@/lib/live-document";
 import { dateForKey, dayKey } from "@/lib/local-day";
 import { sampleContent } from "@/lib/sample";
@@ -70,13 +68,40 @@ const DocumentNotFound = ({ id, raw = null }: { id?: string; raw?: string | null
   );
 };
 
-const DocumentLoading = () => {
+// Editor (and with it TipTap/ProseMirror) loads as its own chunk; the page
+// shell and tagline can paint while the heavy editor chunk is still arriving.
+const loadEditor = () => import("@/components/editor");
+const Editor = lazy(loadEditor);
+
+const DocumentLoading = ({ showTagline }: { showTagline: boolean }) => {
   const { t } = useI18n();
   return (
-    <main className="flex flex-1 items-center justify-center bg-paper p-6">
-      <p role="status" className="text-sm text-gray-500">
-        {t("home.opening")}
-      </p>
+    <main className="flex flex-1 flex-col bg-paper px-5 py-5">
+      <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
+        <div className="w-full xl:max-w-3xl">
+          <h1 tabIndex={-1} className="sr-only outline-none">
+            Palindromaker
+          </h1>
+          {showTagline && <p className={taglineClass}>{t("app.tagline")}</p>}
+          <div className={showTagline ? "mt-3" : "mt-1"}>
+            <div
+              aria-hidden="true"
+              className="h-11 w-40 rounded bg-gray-200/50 motion-safe:animate-pulse md:h-9"
+            />
+          </div>
+          <div
+            aria-hidden="true"
+            className="mt-5 overflow-hidden rounded-xl bg-white shadow-raised md:mt-8"
+          >
+            <div className="min-h-32 p-6 md:min-h-40 md:p-10">
+              <div className="h-5 w-2/3 rounded bg-gray-200/60 motion-safe:animate-pulse" />
+            </div>
+          </div>
+          <p role="status" className="sr-only">
+            {t("home.opening")}
+          </p>
+        </div>
+      </div>
     </main>
   );
 };
@@ -110,6 +135,11 @@ function DocumentView({ id }: { id: string }) {
     }
     let cancelled = false;
     void (async () => {
+      // start both heavy pieces while the local document resolves: the
+      // editor chunk and the schema both pull TipTap, and neither should
+      // delay the tagline/shell paint
+      void loadEditor();
+      const schemaPromise = import("@/lib/editor-schema").then((module) => module.schema);
       try {
         // a journal left by a save that could not finish belongs to the
         // newest reading; recover it (and its index) before reading the doc
@@ -117,6 +147,8 @@ function DocumentView({ id }: { id: string }) {
           { storage, backend },
           { onRecovered: recoverySinkFor(documents) },
         );
+        if (cancelled) return;
+        const schema = await schemaPromise;
         if (cancelled) return;
         const resolved = await openDocumentSession({ id, storage, schema, prefs, backend });
         if (cancelled) return;
@@ -171,13 +203,15 @@ function DocumentView({ id }: { id: string }) {
       </ReaderMain>
     );
   }
-  if (session === undefined) return <DocumentLoading />;
+  if (session === undefined) {
+    return <DocumentLoading showTagline={(documents.meta(id)?.title ?? "").trim() === ""} />;
+  }
   if (session === null) return <DocumentNotFound id={id} raw={rawDocument} />;
   return <DocumentEditor key={id} id={id} session={session} />;
 }
 
 function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
-  const { prefs, storage, windowSession } = useAppEnvironment();
+  const { prefs, storage, windowSession, documents } = useAppEnvironment();
   const { challenge: challengeId } = useSearch({ from: "/d/$id" });
   const today = dayKey(useToday());
   const challenge = useMemo<AttachedChallenge | null>(() => {
@@ -245,7 +279,13 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
           <h1 tabIndex={-1} className="sr-only outline-none">
             Palindromaker
           </h1>
-          <Editor session={session} finder={finder} challenge={challenge} />
+          <Suspense
+            fallback={
+              <DocumentLoading showTagline={(documents.meta(id)?.title ?? "").trim() === ""} />
+            }
+          >
+            <Editor session={session} finder={finder} challenge={challenge} />
+          </Suspense>
         </div>
       </div>
     </main>

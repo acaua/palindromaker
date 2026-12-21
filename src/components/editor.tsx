@@ -26,7 +26,7 @@ import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { editorDocumentAdapter, useDocumentSession } from "@/hooks/use-document-session";
 import ConflictNotice from "@/components/conflict-notice";
 import { EditorLegend } from "@/components/legend";
-import { raisedCardClass } from "@/components/ui";
+import { raisedCardClass, taglineClass } from "@/components/ui";
 import StatusBar from "@/components/status-bar";
 import type { SaveStatus } from "@/components/status-bar";
 import WordFinder from "@/components/word-finder";
@@ -422,11 +422,7 @@ export default function Editor({
 
   return (
     <>
-      {showTagline && (
-        <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
-          {t("app.tagline")}
-        </p>
-      )}
+      {showTagline && <p className={taglineClass}>{t("app.tagline")}</p>}
       <div className={showTagline ? "mt-3" : "mt-1"}>
         <label htmlFor="document-title" className="sr-only">
           {t("editor.titleAria")}
