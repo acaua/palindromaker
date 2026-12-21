@@ -621,7 +621,9 @@ test.describe("pt-BR browser locale", () => {
     await expect(editor(page)).toContainText(SAMPLE_CONTENT_PT);
     await expect(greenStatus(page)).toContainText("Palíndromo");
     // exact: the finder's "idioma do dicionário" select must not match too
-    await expect(page.getByRole("combobox", { name: "Idioma", exact: true })).toHaveValue("pt");
+    await expect(
+      page.getByRole("combobox", { name: "Idioma da interface", exact: true }),
+    ).toHaveValue("pt");
   });
 });
 
@@ -629,7 +631,7 @@ test("the header switch changes the language and remembers it", async ({ page })
   const html = page.locator("html");
   // exact: the finder's "dictionary language" select must not match too
   const uiLanguage = page.getByRole("combobox", {
-    name: "Language",
+    name: "Interface language",
     exact: true,
   });
   await expect(html).toHaveAttribute("lang", "en");
@@ -645,6 +647,6 @@ test("the header switch changes the language and remembers it", async ({ page })
   await expect(html).toHaveAttribute("lang", "pt-BR");
 
   // the accessible name follows the language, so re-locate in pt
-  await page.getByRole("combobox", { name: "Idioma", exact: true }).selectOption("en");
+  await page.getByRole("combobox", { name: "Idioma da interface", exact: true }).selectOption("en");
   await expect(html).toHaveAttribute("lang", "en");
 });

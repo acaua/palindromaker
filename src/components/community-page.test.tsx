@@ -35,8 +35,14 @@ const renderView = async ({
     validateSearch: validateCommunitySearch,
     component: () => <CommunityView pack={pack} now={now} requested={requested} />,
   });
+  // DiscoverTabs links back to the Bluesky section
+  const exploreRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/explore",
+    component: () => null,
+  });
   const result = renderWithRouter({
-    routeTree: rootRoute.addChildren([communityRoute]),
+    routeTree: rootRoute.addChildren([communityRoute, exploreRoute]),
     initialEntry: "/community",
   });
   await screen.findByRole("heading", { name: "Community challenges" });

@@ -297,8 +297,16 @@ describe("StatusBar share menu", () => {
     await screen.findByRole("status");
 
     expect(shareTrigger().getAttribute("disabled")).toBe("");
-    expect(shareTrigger().getAttribute("title")).toContain("isn’t a palindrome yet");
+    expect(shareTrigger().getAttribute("title")).toBe("Write something to share");
     const reasonId = shareTrigger().getAttribute("aria-describedby");
-    expect(document.getElementById(reasonId!)?.textContent).toBe("The text isn’t a palindrome yet");
+    expect(document.getElementById(reasonId!)?.textContent).toBe("Write something to share");
+  });
+
+  test("the disabled reason stays out of the visible toolbar", async () => {
+    render(<Harness value={facts({ isPalindrome: false, shareable: false })} />);
+    await screen.findByRole("status");
+
+    const reasonId = shareTrigger().getAttribute("aria-describedby");
+    expect(document.getElementById(reasonId!)?.className).toContain("sr-only");
   });
 });

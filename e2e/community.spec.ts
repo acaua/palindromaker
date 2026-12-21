@@ -10,7 +10,11 @@ test("the archive lists the verified seed rows with computed statuses", async ({
 
   await expect(page).toHaveTitle("Community challenges · Palindromaker");
   await expect(page.getByRole("heading", { name: "Community challenges" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Community", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Discover", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("link", { name: "Community archive" })).toHaveAttribute(
     "aria-current",
     "page",
   );

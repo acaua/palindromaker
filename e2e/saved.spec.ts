@@ -13,7 +13,7 @@ const PALINDROME = "A man, a plan, a canal: Panama";
 
 const openSaved = async (page: Page) => {
   await page.goto("/saved");
-  await expect(page.getByRole("heading", { name: "My palindromes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
 };
 
 const titleInput = (page: Page) => page.getByLabel("Document title");
@@ -346,7 +346,7 @@ test.describe("on a phone", () => {
     );
 
     await page.goto("/saved");
-    await expect(page.getByRole("heading", { name: "My palindromes" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
     await expect(page.getByText(PALINDROME)).toBeVisible();
     await expectNoHorizontalOverflow(page);
 

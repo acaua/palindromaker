@@ -83,7 +83,7 @@ async function renderLibrary() {
     routeTree: rootRoute.addChildren([savedRoute, homeRoute, docRoute, readerRoute]),
     initialEntry: "/saved",
   });
-  await screen.findByRole("heading", { name: "My palindromes" });
+  await screen.findByRole("heading", { name: "Library" });
   return view;
 }
 
@@ -414,7 +414,7 @@ describe("the library", () => {
     );
 
     expect(await screen.findByText(/No documents yet/)).not.toBeNull();
-    expect(screen.getByRole("heading", { name: "My palindromes" })).toBe(document.activeElement);
+    expect(screen.getByRole("heading", { name: "Library" })).toBe(document.activeElement);
     await waitFor(() => expect(localStorage.getItem(docKey("orphan"))).toBeNull());
   });
 

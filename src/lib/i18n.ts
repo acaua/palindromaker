@@ -13,12 +13,12 @@ export const DEFAULT_UI_LANGUAGE: UiLanguage = "pt";
 
 // native names, the same convention as the dictionary's LANGUAGES
 export const UI_LANGUAGE_LABELS: Record<UiLanguage, string> = {
-  pt: "português",
-  en: "english",
-  es: "español",
-  de: "deutsch",
-  fr: "français",
-  it: "italiano",
+  pt: "Português",
+  en: "English",
+  es: "Español",
+  de: "Deutsch",
+  fr: "Français",
+  it: "Italiano",
 };
 
 // number formatting (result counts) follows the UI language, not the

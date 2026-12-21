@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link, useSearch } from "@tanstack/react-router";
 
 import CommunityPostEmbed from "@/components/community-post-embed";
+import DiscoverTabs from "@/components/discover-tabs";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
 import { buttonClass, cardClass } from "@/components/ui";
@@ -175,6 +176,7 @@ export function CommunityView({
   return (
     <ReaderMain>
       <div className="mx-auto w-full max-w-3xl">
+        <DiscoverTabs />
         <PageHeading>{t("community.title")}</PageHeading>
         <p className="mt-2 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
           {t("community.hint")}

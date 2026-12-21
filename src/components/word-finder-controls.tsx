@@ -52,7 +52,7 @@ export default function WordFinderControls({
         />
       </label>
       <label className="flex items-center gap-2 text-xs font-medium text-gray-500">
-        {t("language")}
+        {t("language.dictionary")}
         <select
           aria-label={t("finder.languageAria")}
           value={language}

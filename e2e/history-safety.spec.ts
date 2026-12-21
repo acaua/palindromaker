@@ -121,7 +121,7 @@ test("an old backup shows a suggestion that clears after a fresh backup", async 
   }, old);
 
   await page.goto("/saved");
-  await expect(page.getByRole("heading", { name: "My palindromes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await expect(page.getByText(/It has been a while since your last backup/)).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");

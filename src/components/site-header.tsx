@@ -139,7 +139,7 @@ const MobileMenu = ({ pathname, docId }: { pathname: string; docId?: string }) =
           ))}
         </div>
         <div className="mt-3 border-t border-gray-100 pt-3">
-          <LanguageSwitcher />
+          <LanguageSwitcher showLabel />
         </div>
       </div>
     </nav>

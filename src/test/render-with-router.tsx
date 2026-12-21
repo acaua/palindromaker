@@ -51,9 +51,15 @@ export const renderAtExplore = (ui: ReactElement, initialEntry = "/explore"): Re
     path: "/p",
     component: () => null,
   });
+  // DiscoverTabs links across the two Discover sections
+  const communityRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/community",
+    component: () => null,
+  });
 
   return renderWithRouter({
-    routeTree: rootRoute.addChildren([exploreRoute, pRoute]),
+    routeTree: rootRoute.addChildren([exploreRoute, pRoute, communityRoute]),
     initialEntry,
   });
 };

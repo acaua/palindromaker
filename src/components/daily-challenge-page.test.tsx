@@ -110,7 +110,7 @@ describe("DailyChallengeView", () => {
     });
 
     expect(screen.getByText("Practice challenge")).not.toBeNull();
-    expect(screen.getByText("Challenge language: english")).not.toBeNull();
+    expect(screen.getByText("Challenge language: English")).not.toBeNull();
     expect(screen.getByText("Practice doesn’t count toward today’s streak.")).not.toBeNull();
     expect(screen.getByRole("link", { name: "Back to today’s challenge" })).not.toBeNull();
     expect(screen.queryByText(/Streak:/)).toBeNull();
