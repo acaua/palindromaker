@@ -80,7 +80,7 @@ test("share as image opens a card and downloads it", async ({ page }) => {
 
   await expect(canvas).toHaveAttribute("width", "1080");
   await expect(canvas).toHaveAttribute("height", "1350");
-  // the card was actually painted (text and, for the sample, a QR)
+  // the card was actually painted
   const painted = await canvas.evaluate((element) => {
     const node = element as HTMLCanvasElement;
     const context = node.getContext("2d");
@@ -93,6 +93,25 @@ test("share as image opens a card and downloads it", async ({ page }) => {
     return dark > 500;
   });
   expect(painted).toBe(true);
+
+  // QR codes are opt-in: the bottom-right QR area stays clean until asked
+  const qrInk = () =>
+    canvas.evaluate((element) => {
+      const node = element as HTMLCanvasElement;
+      const context = node.getContext("2d");
+      if (!context) return -1;
+      const { data } = context.getImageData(752, 1022, 240, 240);
+      let dark = 0;
+      for (let index = 0; index < data.length; index += 4) {
+        if (data[index] < 40 && data[index + 1] < 40 && data[index + 2] < 40) dark += 1;
+      }
+      return dark;
+    });
+  const qrToggle = dialog.getByRole("checkbox", { name: /Add QR code/ });
+  await expect(qrToggle).not.toBeChecked();
+  expect(await qrInk()).toBe(0);
+  await qrToggle.check();
+  await expect.poll(qrInk).toBeGreaterThan(1000);
 
   await dialog.getByLabel("Landscape (16:9)").check();
   await expect(canvas).toHaveAttribute("width", "1200");

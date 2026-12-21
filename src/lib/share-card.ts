@@ -7,6 +7,53 @@ import { analyzeReaderText } from "@/lib/reader-analysis";
 // painter in share-card-canvas.ts only draws what this returns.
 export type CardFormat = "portrait" | "landscape";
 
+export type CardLook = "paper" | "violet" | "editorial" | "ink";
+export const CARD_LOOKS: readonly CardLook[] = ["paper", "violet", "editorial", "ink"];
+
+export type CardFontFamily = "mono" | "sans" | "serif";
+export type CardAlign = "center" | "left";
+export type CardHighlightStyle = "block" | "marker" | "outline";
+
+export interface CardLookStyle {
+  font: CardFontFamily;
+  wordmarkFont: CardFontFamily;
+  highlight: CardHighlightStyle;
+  align: CardAlign;
+  // optional per-format layout tweaks on top of CARD_FORMATS
+  formats?: Partial<Record<CardFormat, Partial<CardFormatSpec>>>;
+}
+
+export const CARD_LOOK_STYLES: Record<CardLook, CardLookStyle> = {
+  paper: {
+    font: "mono",
+    wordmarkFont: "sans",
+    highlight: "block",
+    align: "center",
+  },
+  violet: {
+    font: "mono",
+    wordmarkFont: "sans",
+    highlight: "marker",
+    align: "center",
+  },
+  editorial: {
+    font: "serif",
+    wordmarkFont: "sans",
+    highlight: "marker",
+    align: "left",
+    formats: {
+      portrait: { padX: 96, maxFont: 72, minFont: 22 },
+      landscape: { padX: 80, maxFont: 60, minFont: 18 },
+    },
+  },
+  ink: {
+    font: "mono",
+    wordmarkFont: "sans",
+    highlight: "outline",
+    align: "center",
+  },
+};
+
 // the highlights the card carries: the center and the two halves of the
 // outermost mirror pair (the two purples the reader uses for an active pair)
 export type CardFill = "center" | "pivot" | "mirror";
@@ -56,9 +103,22 @@ export const CARD_FORMATS: Record<CardFormat, CardFormatSpec> = {
 
 export type MeasureText = (text: string, font: string) => number;
 
-// the one monospace stack the model measures with and the painter draws with
-export const cardFont = (size: number): string =>
-  `${size}px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace`;
+const FONT_STACKS: Record<CardFontFamily, string> = {
+  mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+  sans: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+  serif: 'ui-serif, Georgia, Cambria, "Times New Roman", serif',
+};
+
+// the one font stack the model measures with and the painter draws with
+export const cardFont = (size: number, family: CardFontFamily = "mono"): string =>
+  `${size}px ${FONT_STACKS[family]}`;
+
+// the format spec for one look: the base format plus any look-specific tweaks
+export const cardSpecFor = (format: CardFormat, look: CardLook): CardFormatSpec => {
+  const base = CARD_FORMATS[format];
+  const overrides = CARD_LOOK_STYLES[look].formats?.[format];
+  return overrides ? { ...base, ...overrides } : base;
+};
 
 export interface CardRun {
   text: string;
@@ -96,6 +156,7 @@ export interface CardQr {
 
 export interface ShareCardModel {
   format: CardFormat;
+  look: CardLook;
   width: number;
   height: number;
   fontSize: number;
@@ -108,6 +169,7 @@ export interface ShareCardModel {
 export interface BuildShareCardOptions {
   text: string;
   format: CardFormat;
+  look?: CardLook;
   // pre-encoded by share-card-qr.ts; null when it was too long or too dense
   qr?: CardQrInput | null;
   // the canvas passes its own measureText; tests pass a deterministic one
@@ -303,11 +365,13 @@ const layoutAt = (
   paragraphs: Glyph[][],
   fontSize: number,
   format: CardFormat,
+  look: CardLook,
   spec: CardFormatSpec,
+  style: CardLookStyle,
   qr: CardQrInput | null,
   measure: MeasureText,
 ): ShareCardModel | null => {
-  const font = cardFont(fontSize);
+  const font = cardFont(fontSize, style.font);
   const lineHeight = Math.round(fontSize * spec.lineHeight);
   const paragraphGap = Math.round(lineHeight * 0.55);
   const textWidth = spec.width - spec.padX * 2;
@@ -334,7 +398,7 @@ const layoutAt = (
   const lines: CardLine[] = [];
   for (const [index, paragraph] of laid.entries()) {
     for (const line of paragraph) {
-      const lineX = spec.padX + (textWidth - line.width) / 2;
+      const lineX = style.align === "left" ? spec.padX : spec.padX + (textWidth - line.width) / 2;
       lines.push({
         y,
         baseline: y + Math.round(fontSize * 0.92),
@@ -348,6 +412,7 @@ const layoutAt = (
 
   return {
     format,
+    look,
     width: spec.width,
     height: spec.height,
     fontSize,
@@ -376,15 +441,26 @@ const layoutAt = (
 export const buildShareCard = ({
   text,
   format,
+  look = "paper",
   qr = null,
   measure = estimateMeasure,
 }: BuildShareCardOptions): ShareCardModel => {
-  const spec = CARD_FORMATS[format];
+  const spec = cardSpecFor(format, look);
+  const style = CARD_LOOK_STYLES[look];
   const paragraphs = prepareParagraphs(text);
 
   const scan = (withQr: boolean, from: number, to: number): ShareCardModel | null => {
     for (let size = from; size >= to; size -= 2) {
-      const model = layoutAt(paragraphs, size, format, spec, withQr ? qr : null, measure);
+      const model = layoutAt(
+        paragraphs,
+        size,
+        format,
+        look,
+        spec,
+        style,
+        withQr ? qr : null,
+        measure,
+      );
       if (model) return model;
     }
     return null;
@@ -399,11 +475,12 @@ export const buildShareCard = ({
 
   // last resort for input beyond the share limit: the smallest size, even if
   // the text then overflows the reserved area
-  const fallback = layoutAt(paragraphs, 8, format, spec, null, measure);
+  const fallback = layoutAt(paragraphs, 8, format, look, spec, style, null, measure);
   if (fallback) return fallback;
 
   return {
     format,
+    look,
     width: spec.width,
     height: spec.height,
     fontSize: 8,

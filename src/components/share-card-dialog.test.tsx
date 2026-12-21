@@ -7,10 +7,11 @@ vi.mock("@/lib/share-card-canvas", () => ({
   resolveCardColors: () => ({ center: "#c", pivot: "#p", mirror: "#m" }),
   downloadBlob: vi.fn(),
 }));
-vi.mock("@/lib/share-card-qr", () => ({ buildCardQr: () => null }));
+vi.mock("@/lib/share-card-qr", () => ({ buildCardQr: vi.fn(() => null) }));
 
 import ShareCardDialog from "@/components/share-card-dialog";
-import { downloadBlob } from "@/lib/share-card-canvas";
+import { downloadBlob, paintShareCard } from "@/lib/share-card-canvas";
+import { buildCardQr } from "@/lib/share-card-qr";
 
 const measureContext = {
   font: "",
@@ -44,6 +45,9 @@ const canvasOf = () => document.querySelector("dialog canvas") as HTMLCanvasElem
 
 describe("ShareCardDialog", () => {
   beforeEach(() => {
+    vi.mocked(buildCardQr).mockReset();
+    vi.mocked(buildCardQr).mockReturnValue(null);
+    vi.mocked(paintShareCard).mockClear();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
       () => measureContext as unknown as CanvasRenderingContext2D,
     );
@@ -66,6 +70,53 @@ describe("ShareCardDialog", () => {
     const canvas = canvasOf();
     expect(canvas?.getAttribute("width")).toBe("1080");
     expect(canvas?.getAttribute("aria-label")).toContain("A grama é amarga");
+  });
+
+  test("starts without a QR code and encodes one only after opting in", () => {
+    renderDialog();
+
+    expect(buildCardQr).not.toHaveBeenCalled();
+    const checkbox = screen.getByRole("checkbox", { name: /Add QR code/ }) as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].qr).toBeNull();
+
+    vi.mocked(buildCardQr).mockReturnValue({
+      matrix: [
+        [true, false],
+        [false, true],
+      ],
+    });
+    fireEvent.click(checkbox);
+
+    expect(buildCardQr).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].qr?.matrix).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+
+  test("explains when the link is too long for a QR code", () => {
+    renderDialog();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Add QR code/ }));
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "This link is too long for a QR code in this format.",
+    );
+    expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].qr).toBeNull();
+  });
+
+  test("offers all four looks and repaints when one is chosen", () => {
+    renderDialog();
+
+    for (const label of ["Paper", "Violet", "Editorial", "Ink"]) {
+      expect(screen.getByLabelText(label)).not.toBeNull();
+    }
+    expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].look).toBe("paper");
+
+    fireEvent.click(screen.getByLabelText("Violet"));
+
+    expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].look).toBe("violet");
   });
 
   test("switching the ratio repaints at the other social size", () => {
