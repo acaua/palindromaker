@@ -10,6 +10,13 @@ import { sentryVitePlugin } from "@sentry/vite-plugin";
 // time, so the absolute canonical link and og:url / og:image tags are
 // injected when the site URL is configured and removed entirely otherwise (a
 // literal %VITE_SITE_URL% in a deployed head would be worse than no tag).
+// Entry chunk review (2026-12-21): index-*.js is ~515 kB minified / ~156 kB
+// gzip and Vite warns at 500 kB. Its raw size is React DOM (~51%), TanStack
+// Router/Query and the six synchronous i18n tables — all needed for first
+// paint; TipTap, Sentry and the virtualizer already live in their own lazy
+// chunks. Splitting vendors would not shrink the initial download, so the
+// warning is accepted. Measure again before adding manualChunks or raising
+// chunkSizeWarningLimit.
 type Preconnect = { href: string; crossOrigin?: boolean };
 
 const siteMetadata = (siteUrl: string | undefined, preconnects: Preconnect[]) => ({

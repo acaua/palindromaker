@@ -69,7 +69,8 @@ The iPhone entries are Playwright WebKit emulation, not a physical device. The
 iOS software keyboard, downloading/importing a backup file, and copying the
 share image still need one real-device pass before inviting testers; everything
 else in the gate is automated. Keep that gap explicit rather than treating the
-emulated run as iOS coverage.
+emulated run as iOS coverage. The manual checklist lives in
+[`.scratch/ios-device-pass/spec.md`](.scratch/ios-device-pass/spec.md).
 
 ## Word finder
 
