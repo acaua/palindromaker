@@ -156,6 +156,7 @@ export const fr: Table = {
   "explore.contents": "Publications avec un palindrome : {palindromes} sur {total}",
   "explore.noPalindromes": "Aucune publication avec un palindrome parmi celles chargées.",
   "explore.showAll": "Afficher toutes les publications",
+  "explore.showMore": "Afficher plus de publications",
   "explore.loading": "Chargement des publications…",
   "explore.empty":
     "Aucune publication trouvée pour l’instant. Essayez une autre langue ou revenez plus tard.",

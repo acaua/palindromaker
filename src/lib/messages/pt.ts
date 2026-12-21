@@ -151,6 +151,7 @@ export const pt: Table = {
   "explore.contents": "Publicações com palíndromo: {palindromes} de {total}",
   "explore.noPalindromes": "Nenhuma publicação com palíndromo entre as carregadas.",
   "explore.showAll": "Mostrar todas as publicações",
+  "explore.showMore": "Mostrar mais publicações",
   "explore.loading": "Carregando publicações…",
   "explore.empty": "Nenhuma publicação encontrada agora. Tente outro idioma ou volte mais tarde.",
   "explore.hiddenOne": "{count} publicação oculta pela moderação",

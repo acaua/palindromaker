@@ -9,6 +9,13 @@ import "@/styles/globals.css";
 // GoatCounter only when configured (see .env.local.example); the router
 // counts one pageview per route. Sentry is off without a DSN and in local dev
 // unless VITE_SENTRY_ENABLE=1 is set.
+// The root and document routes both end up in the editor; request its route
+// chunk as soon as the shell boots, in parallel with the router startup and
+// the / → /d/:id hand-off, instead of waiting for the second navigation.
+if (window.location.pathname === "/" || window.location.pathname.startsWith("/d/")) {
+  void import("@/components/document-page");
+}
+
 initGoatcounter();
 initErrorReporting();
 

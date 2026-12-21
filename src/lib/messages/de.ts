@@ -155,6 +155,7 @@ export const de: Table = {
   "explore.contents": "Beiträge mit Palindrom: {palindromes} von {total}",
   "explore.noPalindromes": "Keine Beiträge mit einem Palindrom unter den geladenen.",
   "explore.showAll": "Alle Beiträge anzeigen",
+  "explore.showMore": "Mehr Beiträge anzeigen",
   "explore.loading": "Beiträge werden geladen…",
   "explore.empty":
     "Gerade keine Beiträge gefunden. Versuch eine andere Sprache oder schau später wieder vorbei.",
