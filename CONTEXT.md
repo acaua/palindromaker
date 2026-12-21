@@ -54,7 +54,10 @@ Putting a whole word into the document the way mirror editing puts in one letter
 ### The editor
 
 **Session**:
-What the editor opens with: its initial content and the remembered mirror-editing and finder states.
+A document while it is open in the editor, with the lifecycle that keeps it durable: debounced body and title saves, the star's pinned version, version capture, keeping a version before replacing the reading, and the conflict recovery copy.
+
+**Session seed**:
+What a session opens with: its initial content, the record revision, the remembered mirror-editing and finder states, and the star.
 
 **Preferences**:
 The choices remembered across visits — dictionary language, UI language, mirror editing, finder open — kept apart from the document itself.

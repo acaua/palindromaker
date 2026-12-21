@@ -5,6 +5,7 @@ import { AppEnvironmentProvider } from "@/components/app-environment-context";
 import HistoryDrawer from "@/components/history-drawer";
 import { openAppEnvironment } from "@/lib/app-environment";
 import type { AppEnvironment } from "@/lib/app-environment";
+import type { ReplaceOutcome } from "@/lib/document-session";
 import { versionsKey } from "@/lib/versions";
 import type { AppendOutcome } from "@/lib/versions";
 import { MemoryStorage } from "@/test/storages";
@@ -18,13 +19,13 @@ const renderDrawer = (
     docId = "doc",
     environment: injectedEnvironment,
     onSaveVersion = async () => "saved" as AppendOutcome,
-    onRestore = () => {},
+    onRestore = async () => "replaced" as ReplaceOutcome,
   }: {
     open?: boolean;
     docId?: string;
     environment?: AppEnvironment;
     onSaveVersion?: () => Promise<AppendOutcome>;
-    onRestore?: (text: string) => void;
+    onRestore?: (text: string) => Promise<ReplaceOutcome> | ReplaceOutcome;
   } = {},
 ) => {
   const environment =
@@ -73,32 +74,29 @@ describe("HistoryDrawer", () => {
     await waitFor(() => expect(onRestore).toHaveBeenCalledWith("guitar solo"));
   });
 
-  test("a restored version is not applied when the current text cannot be kept", async () => {
+  test("a refused restore keeps the current text and explains why", async () => {
     const storage = new MemoryStorage();
     seed(storage, [{ id: "a", text: "guitar", at: AT, kind: "auto" }]);
-    const onRestore = vi.fn();
-    const onSaveVersion = vi.fn(async () => "failed" as AppendOutcome);
-    renderDrawer(storage, { onRestore, onSaveVersion });
+    const onRestore = vi.fn(async () => "failed" as ReplaceOutcome);
+    renderDrawer(storage, { onRestore });
 
     fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
 
     expect(await screen.findByText(/Couldn’t restore: a copy of the current text/)).not.toBeNull();
-    expect(onSaveVersion).toHaveBeenCalledTimes(1);
-    expect(onRestore).not.toHaveBeenCalled();
+    expect(onRestore).toHaveBeenCalledWith("guitar");
+    expect(screen.getByRole("button", { name: "Restore" })).not.toBeNull();
   });
 
-  test("a duplicate snapshot still allows the restore", async () => {
+  test("an accepted restore applies the version", async () => {
     const storage = new MemoryStorage();
     seed(storage, [{ id: "a", text: "guitar", at: AT, kind: "auto" }]);
-    const onRestore = vi.fn();
-    renderDrawer(storage, {
-      onRestore,
-      onSaveVersion: async () => "present" as AppendOutcome,
-    });
+    const onRestore = vi.fn(async () => "replaced" as ReplaceOutcome);
+    renderDrawer(storage, { onRestore });
 
     fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
 
     await waitFor(() => expect(onRestore).toHaveBeenCalledWith("guitar"));
+    expect(screen.queryByText(/Couldn’t restore/)).toBeNull();
   });
 
   test("Save version asks the editor to record the current text", async () => {

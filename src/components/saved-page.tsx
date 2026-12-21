@@ -47,7 +47,7 @@ import { formatBytes } from "@/lib/format-bytes";
 import { formatCount, interpolate, UI_LANGUAGE_LOCALES } from "@/lib/i18n";
 import { createLocalDocument } from "@/lib/open-document";
 import { formatRelativeTime } from "@/lib/relative-time";
-import { saveDocument } from "@/lib/save-document";
+import { saveDocument } from "@/lib/document-session";
 import { trashFor } from "@/lib/trash";
 
 // The library has two collections: drafts (autosaved, cleaned up at the cap)

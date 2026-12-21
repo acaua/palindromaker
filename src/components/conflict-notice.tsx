@@ -1,7 +1,7 @@
 import { ExclamationTriangleIcon } from "@heroicons/react/24/solid";
 
 import { useI18n } from "@/hooks/use-i18n";
-import type { ConflictChoice } from "@/lib/persistence";
+import type { ConflictChoice } from "@/lib/document-session";
 
 // Shown when another tab saved a different palindrome while this tab had
 // edits of its own. Until the question is answered this tab stops saving,

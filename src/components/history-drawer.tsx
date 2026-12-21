@@ -4,6 +4,7 @@ import { XMarkIcon } from "@heroicons/react/24/outline";
 import { useAppEnvironment } from "@/components/app-environment-context";
 import { buttonClass, cardClass, iconButtonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
+import type { ReplaceOutcome } from "@/lib/document-session";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { textChange, truncateChange } from "@/lib/version-diff";
 import { versionsBytes } from "@/lib/versions";
@@ -30,7 +31,7 @@ export default function HistoryDrawer({
   onClose: () => void;
   currentText: string;
   onSaveVersion: () => Promise<AppendOutcome>;
-  onRestore: (text: string) => void;
+  onRestore: (text: string) => Promise<ReplaceOutcome> | ReplaceOutcome;
   revision?: number;
 }) {
   const { versions, documents } = useAppEnvironment();
@@ -112,17 +113,14 @@ export default function HistoryDrawer({
 
   const restore = (text: string) => {
     void (async () => {
-      if (currentText !== text) {
-        const outcome = await onSaveVersion();
-        // a failed write or a text too long to snapshot means the current
-        // reading has no copy; do not overwrite it
-        if (outcome === "failed" || outcome === "too_long") {
-          setProblem("restore");
-          return;
-        }
+      // the session keeps the current reading as a version first and refuses
+      // when that copy cannot be kept
+      const outcome = await onRestore(text);
+      if (outcome === "failed" || outcome === "too_long") {
+        setProblem("restore");
+        return;
       }
       setProblem(null);
-      onRestore(text);
       setReloadKey((value) => value + 1);
     })();
   };

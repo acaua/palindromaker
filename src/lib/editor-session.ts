@@ -1,14 +1,16 @@
 import type { JSONContent } from "@tiptap/core";
 
+import type { Schema } from "@tiptap/pm/model";
+
 import type { ContentBackend } from "@/lib/content-backend";
 import { documentsFor } from "@/lib/documents";
-import type { StoreContext } from "@/lib/persistence";
 import type { PrefsStore } from "@/lib/prefs";
+import type { StorageLike } from "@/lib/storage";
 
 // What one document opens with, resolved once at mount: its TipTap content,
 // the remembered toggles, and the star (the library's "saved" state). Pure
 // over the injected stores, so the rules are testable without a browser.
-export interface DocumentSession {
+export interface SessionSeed {
   docId: string;
   content: JSONContent;
   // the reading at mount: a pending document's title can index an accurate
@@ -34,7 +36,9 @@ export const openDocumentSession = async ({
   id: string;
   prefs: PrefsStore;
   backend: ContentBackend;
-} & StoreContext): Promise<DocumentSession | null> => {
+  storage: StorageLike | null;
+  schema: Schema;
+}): Promise<SessionSeed | null> => {
   const documents = documentsFor(storage, backend);
   const stored = await documents.read(id, schema);
   if (!stored) return null;

@@ -11,7 +11,7 @@ import { conflictKey } from "@/lib/conflict-recovery";
 import { localBackend } from "@/lib/content-backend";
 import { DOCS_INDEX_KEY, docKey } from "@/lib/documents";
 import { versionsKey } from "@/lib/versions";
-import type { DocumentSession } from "@/lib/editor-session";
+import type { SessionSeed } from "@/lib/editor-session";
 import { readPrefs } from "@/lib/prefs";
 import { textToDoc } from "@/lib/share-link";
 import {
@@ -34,7 +34,7 @@ beforeEach(() => {
 
 // the editor is seeded from one resolved session and one finder handle — the
 // two props the page hands it; writes go through the shared prefs store
-const makeSession = (overrides: Partial<DocumentSession> = {}): DocumentSession => ({
+const makeSession = (overrides: Partial<SessionSeed> = {}): SessionSeed => ({
   docId: "test-doc",
   content: textToDoc("A b, b a"),
   text: "A b, b a",
@@ -54,7 +54,7 @@ const makeFinder = (open = false): FinderHandle => ({
 });
 
 const renderEditor = (
-  session: DocumentSession,
+  session: SessionSeed,
   challenge: AttachedChallenge | null = null,
   finder = makeFinder(),
 ) => {
@@ -387,6 +387,40 @@ describe("Editor", () => {
     ).not.toBeNull();
     expect(textbox.textContent).toContain("x");
     expect(screen.queryByText(/That was a palindrome/)).toBeNull();
+  });
+
+  test("recovering a conflict refuses to replace the text when the current reading cannot be kept", async () => {
+    localStorage.setItem(
+      conflictKey("test-doc"),
+      JSON.stringify({
+        version: 1,
+        at: new Date().toISOString(),
+        text: "Old text",
+        doc: textToDoc("Old text"),
+      }),
+    );
+    const environment = openAppEnvironment({
+      backend: { ...localBackend(localStorage), writeVersions: async () => false },
+    });
+    render(
+      <AppEnvironmentProvider environment={environment}>
+        <TestQueryClientProvider client={createTestQueryClient()}>
+          <Editor session={makeSession({ content: textToDoc("A b, b a") })} finder={makeFinder()} />
+        </TestQueryClientProvider>
+      </AppEnvironmentProvider>,
+    );
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    expect(await screen.findByText(/text from another tab/)).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Recover it" }));
+
+    expect(
+      await screen.findByText(
+        /Couldn’t restore: a copy of the current text needs to be kept first/,
+      ),
+    ).not.toBeNull();
+    expect(textbox.textContent).toContain("A b, b a");
+    expect(localStorage.getItem(conflictKey("test-doc"))).not.toBeNull();
   });
 
   test("the restore strip waits below conflict recovery in the strip slot", async () => {

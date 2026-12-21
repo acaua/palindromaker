@@ -16,7 +16,7 @@ import type { AttachedChallenge } from "@/lib/challenge";
 import { readChallengeProgress } from "@/lib/challenge-progress";
 import { recoverySinkFor } from "@/lib/documents";
 import { openDocumentSession } from "@/lib/editor-session";
-import type { DocumentSession } from "@/lib/editor-session";
+import type { SessionSeed } from "@/lib/editor-session";
 import { downloadBlob } from "@/lib/download";
 import { schema } from "@/lib/editor-schema";
 import { setLiveDocumentId } from "@/lib/live-document";
@@ -93,7 +93,7 @@ function DocumentView({ id }: { id: string }) {
   useEffect(() => {
     langRef.current = lang;
   }, [lang]);
-  const [session, setSession] = useState<DocumentSession | null | undefined>(undefined);
+  const [session, setSession] = useState<SessionSeed | null | undefined>(undefined);
   const [rawDocument, setRawDocument] = useState<string | null>(null);
   const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
   const [trashed, setTrashed] = useState(() => trash.has(id) && documents.meta(id) === null);
@@ -176,11 +176,8 @@ function DocumentView({ id }: { id: string }) {
   return <DocumentEditor key={id} id={id} session={session} />;
 }
 
-const TITLE_SAVE_DELAY = 400;
-
-function DocumentEditor({ id, session }: { id: string; session: DocumentSession }) {
-  const { prefs, documents, storage } = useAppEnvironment();
-  const { t } = useI18n();
+function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
+  const { prefs, storage } = useAppEnvironment();
   const { challenge: challengeId } = useSearch({ from: "/d/$id" });
   const today = dayKey(useToday());
   const challenge = useMemo<AttachedChallenge | null>(() => {
@@ -197,15 +194,6 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
     };
   }, [challengeId, storage, today]);
 
-  const [meta, setMeta] = useState(() => documents.meta(id));
-  const [title, setTitle] = useState(meta?.title ?? "");
-  // The title autosaves like the body: the refs make the latest typed value
-  // available to the debounce timer and to the pagehide/unmount flush, where
-  // waiting for a React render would be too late.
-  const titleRef = useRef(meta?.title ?? "");
-  const savedTitleRef = useRef(meta?.title ?? "");
-  const titleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const showTagline = !meta?.title?.trim();
   const [finderOpen, setFinderOpen] = useState(session.finderOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const docked = useDockedFinder();
@@ -244,66 +232,6 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
     triggerRef,
   };
 
-  const clearTitleTimer = useCallback(() => {
-    if (titleTimerRef.current) clearTimeout(titleTimerRef.current);
-    titleTimerRef.current = null;
-  }, []);
-
-  // Persist whatever is currently typed. `normalize` trims the input on a
-  // successful blur/Enter commit; the background save leaves the caret alone.
-  // `updateUi` is false for the final unmount flush, where setting React
-  // state serves no purpose.
-  const flushTitle = useCallback(
-    (normalize: boolean, updateUi = true): boolean => {
-      clearTitleTimer();
-      const value = titleRef.current;
-      const trimmed = value.trim();
-      if (trimmed === savedTitleRef.current) {
-        if (updateUi && normalize) setTitle(savedTitleRef.current);
-        return true;
-      }
-      const next = documents.rename(id, value, session.text);
-      // a blocked or failed write must not clear what the user typed
-      if (!next) return false;
-      savedTitleRef.current = next.title ?? "";
-      if (updateUi) {
-        setMeta(next);
-        if (normalize) setTitle(next.title ?? "");
-      }
-      return true;
-    },
-    [clearTitleTimer, documents, id, session.text],
-  );
-
-  // Flush an unsaved title when the tab hides or closes; a synchronous
-  // localStorage write is reliable here, unlike waiting for a debounce.
-  useEffect(() => {
-    const onPageHide = () => {
-      void flushTitle(false, false);
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") void flushTitle(false);
-    };
-    window.addEventListener("pagehide", onPageHide);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.removeEventListener("pagehide", onPageHide);
-      document.removeEventListener("visibilitychange", onVisibility);
-      void flushTitle(false, false);
-    };
-  }, [flushTitle]);
-
-  const changeTitle = (value: string) => {
-    titleRef.current = value;
-    setTitle(value);
-    clearTitleTimer();
-    if (value.trim() === savedTitleRef.current) return;
-    titleTimerRef.current = setTimeout(() => {
-      titleTimerRef.current = null;
-      void flushTitle(false);
-    }, TITLE_SAVE_DELAY);
-  };
-
   return (
     <main className="flex flex-1 flex-col bg-paper px-5 py-5">
       <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
@@ -311,31 +239,6 @@ function DocumentEditor({ id, session }: { id: string; session: DocumentSession 
           <h1 tabIndex={-1} className="sr-only outline-none">
             Palindromaker
           </h1>
-          {showTagline && (
-            <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
-              {t("app.tagline")}
-            </p>
-          )}
-          <div className={showTagline ? "mt-3" : "mt-1"}>
-            <label htmlFor="document-title" className="sr-only">
-              {t("editor.titleAria")}
-            </label>
-            <input
-              id="document-title"
-              type="text"
-              value={title}
-              onChange={(event) => changeTitle(event.target.value)}
-              onBlur={() => void flushTitle(true)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  event.currentTarget.blur();
-                }
-              }}
-              placeholder={t("editor.titlePlaceholder")}
-              className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-500 hover:border-gray-200 focus:border-violet-400 focus:bg-white focus:ring-2 focus:ring-violet-500 md:text-xl max-md:min-h-11"
-            />
-          </div>
           <Editor session={session} finder={finder} challenge={challenge} />
         </div>
       </div>
