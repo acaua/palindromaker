@@ -10,6 +10,11 @@ import { useI18n } from "@/hooks/use-i18n";
 import { useToday } from "@/hooks/use-today";
 import { challengeById, challengeForDay, isTodayChallenge } from "@/lib/challenge";
 import type { Challenge } from "@/lib/challenge";
+import {
+  clearChallengeAttempt,
+  readChallengeAttempt,
+  recordChallengeAttempt,
+} from "@/lib/challenge-attempt";
 import { readChallengeProgress } from "@/lib/challenge-progress";
 import type { ChallengeProgress } from "@/lib/challenge-progress";
 import { LANGUAGES } from "@/lib/dictionary";
@@ -36,6 +41,7 @@ export function DailyChallengeView({
   showLanguagePicker,
   completedThisPrompt,
   streakComplete,
+  canContinue = false,
   onStart,
   onLanguageChange,
   backToToday,
@@ -51,6 +57,7 @@ export function DailyChallengeView({
   showLanguagePicker: boolean;
   completedThisPrompt: boolean;
   streakComplete: boolean;
+  canContinue?: boolean;
   onStart: () => void;
   onLanguageChange: (language: Language) => void;
   backToToday?: ReactNode;
@@ -62,7 +69,9 @@ export function DailyChallengeView({
     ? t("challenge.starting")
     : completedThisPrompt
       ? t("challenge.startAgain")
-      : t("challenge.start");
+      : canContinue
+        ? t("challenge.continue")
+        : t("challenge.start");
 
   return (
     <ReaderMain>
@@ -195,9 +204,10 @@ export default function DailyChallengePage() {
     return stored.langChosen ? stored.lang : dictionaryLanguageForUi(uiLang);
   });
   const now = useToday();
+  const today = dayKey(now);
   // the progress is a cheap localStorage read; a new day re-renders through
   // `now`, and a language change re-renders through `setLanguage`
-  const progress = readChallengeProgress(storage, dayKey(now));
+  const progress = readChallengeProgress(storage, today);
   const [starting, setStarting] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -209,7 +219,33 @@ export default function DailyChallengePage() {
     isToday && progress.completedToday && progress.completedChallengeId === located.challenge.id;
   const streakComplete = isToday && progress.completedToday && !completedThisPrompt;
 
+  // A document still counts while indexed, or while it is this window's (or
+  // the browser's last) unindexed pending draft.
+  const attemptAlive = (id: string): boolean => {
+    const { documents, windowSession } = environment;
+    return (
+      documents.meta(id) !== null ||
+      windowSession.read().pendingDocId === id ||
+      prefs.read().pendingDocId === id
+    );
+  };
+  const storedAttempt = readChallengeAttempt(storage, today, located.challenge.id);
+  const canContinue = !completedThisPrompt && storedAttempt !== null && attemptAlive(storedAttempt);
+
   const start = async () => {
+    const liveAttempt =
+      !completedThisPrompt && storedAttempt !== null && attemptAlive(storedAttempt)
+        ? storedAttempt
+        : null;
+    if (liveAttempt !== null) {
+      void navigate({
+        to: "/d/$id",
+        params: { id: liveAttempt },
+        search: { challenge: located.challenge.id },
+      });
+      return;
+    }
+    if (storedAttempt !== null) clearChallengeAttempt(storage, today, located.challenge.id);
     setStarting(true);
     setFailed(false);
     prefs.write({ lang: located.language, langChosen: true });
@@ -221,6 +257,11 @@ export default function DailyChallengePage() {
         setFailed(true);
         return;
       }
+      recordChallengeAttempt(storage, {
+        day: today,
+        challengeId: located.challenge.id,
+        docId: id,
+      });
       void navigate({
         to: "/d/$id",
         params: { id },
@@ -256,6 +297,7 @@ export default function DailyChallengePage() {
       showLanguagePicker={linked === null}
       completedThisPrompt={completedThisPrompt}
       streakComplete={streakComplete}
+      canContinue={canContinue}
       onStart={() => void start()}
       onLanguageChange={changeLanguage}
       backToToday={

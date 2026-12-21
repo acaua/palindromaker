@@ -403,6 +403,7 @@ export const pt: Table = {
   "challenge.today": "Desafio de hoje",
   "challenge.practice": "Desafio de prática",
   "challenge.start": "Começar a escrever",
+  "challenge.continue": "Continuar escrevendo",
   "challenge.startAgain": "Escrever de novo",
   "challenge.starting": "Abrindo…",
   "challenge.failed": "Não foi possível iniciar um documento neste navegador.",

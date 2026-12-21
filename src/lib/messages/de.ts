@@ -413,6 +413,7 @@ export const de: Table = {
   "challenge.today": "Heutige Aufgabe",
   "challenge.practice": "Übungsaufgabe",
   "challenge.start": "Los schreiben",
+  "challenge.continue": "Weiterschreiben",
   "challenge.startAgain": "Noch einmal schreiben",
   "challenge.starting": "Wird geöffnet…",
   "challenge.failed": "In diesem Browser konnte kein Dokument geöffnet werden.",

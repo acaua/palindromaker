@@ -75,13 +75,30 @@ describe("DailyChallengeView", () => {
     expect(onStart).toHaveBeenCalledTimes(1);
   });
 
+  test("offers to continue when a draft attempt exists", () => {
+    const { onStart } = renderView({ canContinue: true });
+
+    expect(screen.queryByRole("button", { name: "Start writing" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Continue writing" }));
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
+  test("the opening label wins while continuing", () => {
+    renderView({ canContinue: true, starting: true });
+
+    const button = screen.getByRole("button", { name: "Opening…" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+  });
+
   test("the completed prompt offers another go without hiding the streak", () => {
     renderView({
       progress: progress({ completedToday: true, completedChallengeId: challenge.id }),
       completedThisPrompt: true,
+      canContinue: true,
     });
 
     expect(screen.getByRole("button", { name: "Write it again" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Continue writing" })).toBeNull();
     expect(screen.getByText("Completed today")).not.toBeNull();
     expect(screen.getByText(/Writing again won’t extend the streak/)).not.toBeNull();
   });

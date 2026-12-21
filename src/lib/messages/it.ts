@@ -408,6 +408,7 @@ export const it: Table = {
   "challenge.today": "Sfida di oggi",
   "challenge.practice": "Sfida di pratica",
   "challenge.start": "Inizia a scrivere",
+  "challenge.continue": "Continua a scrivere",
   "challenge.startAgain": "Scrivi di nuovo",
   "challenge.starting": "Apertura…",
   "challenge.failed": "Impossibile avviare un documento in questo browser.",

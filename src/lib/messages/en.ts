@@ -393,6 +393,7 @@ export const en = {
   "challenge.today": "Today’s challenge",
   "challenge.practice": "Practice challenge",
   "challenge.start": "Start writing",
+  "challenge.continue": "Continue writing",
   "challenge.startAgain": "Write it again",
   "challenge.starting": "Opening…",
   "challenge.failed": "Couldn’t start a document in this browser.",

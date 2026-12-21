@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { challengeForDay } from "@/lib/challenge";
 import { CHALLENGES } from "@/lib/challenges";
 import { dayKey } from "@/lib/local-day";
-import { editor, expectNoHorizontalOverflow, typeText } from "./helpers";
+import { editor, expectNoHorizontalOverflow, saved, typeText } from "./helpers";
 
 // Pin the calendar so "today's challenge" is the same in the test and in the
 // app; setFixedTime fixes Date without freezing timers (autosave, debounce).
@@ -140,6 +140,41 @@ test("today's challenge completes, records the streak and returns as completed",
   await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page).toHaveURL(/\/d\/.+\?challenge=/);
   await expect(page.getByText("Practice challenge")).toBeVisible();
+});
+
+test("a started challenge can be continued from the daily page", async ({ page }) => {
+  const chosen = practice();
+  await page.goto(`/daily?c=${chosen.id}`);
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(page).toHaveURL(new RegExp(`/d/.+\\?challenge=${chosen.id}`));
+  const documentPath = new URL(page.url()).pathname;
+
+  await page.goto(`/daily?c=${chosen.id}`);
+  const continueButton = page.getByRole("button", { name: "Continue writing" });
+  await expect(continueButton).toBeVisible();
+  await continueButton.click();
+
+  await expect(page).toHaveURL(new RegExp(`${documentPath}\\?challenge=${chosen.id}$`));
+  await expect(editor(page)).toBeVisible();
+});
+
+test("a deleted challenge draft falls back to Start writing", async ({ page }) => {
+  const chosen = practice();
+  await page.goto(`/daily?c=${chosen.id}`);
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(editor(page)).toBeVisible();
+  await editor(page).click();
+  await typeText(page, containsText[chosen.id]);
+  await saved(page, containsText[chosen.id]);
+
+  await page.goto("/saved");
+  await page.getByRole("button", { name: "Drafts", exact: true }).click();
+  await page.getByRole("button", { name: /^Delete “/ }).click();
+  await expect(page.getByText("Deleted.")).toBeVisible();
+
+  await page.goto(`/daily?c=${chosen.id}`);
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue writing" })).toHaveCount(0);
 });
 
 test("the daily page and the challenge banner pass the accessibility audit", async ({ page }) => {

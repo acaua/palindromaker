@@ -312,7 +312,9 @@ export default function SavedPage() {
     clearConflictCopy(storage, id);
     if (prefs.read().lastDocId === id) prefs.write({ lastDocId: "" });
     if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
-    if (windowSession.read().currentDocId === id) windowSession.write({ currentDocId: "" });
+    const session = windowSession.read();
+    if (session.currentDocId === id) windowSession.write({ currentDocId: "" });
+    if (session.pendingDocId === id) windowSession.write({ pendingDocId: "" });
     setRemoved((previous) => [...previous, snapshot]);
     setTrashEntries(trash.list());
     // drain any pointer the ten-entry cap pushed out; the just-deleted one is
