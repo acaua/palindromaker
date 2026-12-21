@@ -117,6 +117,22 @@ describe("DocumentPage", () => {
     expect(input.value).toBe("A kept title");
   });
 
+  test("opening an indexed document clears a stale pending pointer", async () => {
+    const environment = openAppEnvironment({
+      storage: new MemoryStorage(),
+      detectedLanguages: ["en"],
+    });
+    const id = await environment.documents.create({ text: "Level", index: true });
+    environment.windowSession.write({ pendingDocId: id!, currentDocId: id! });
+    environment.prefs.write({ pendingDocId: id!, lastDocId: id! });
+
+    renderDocument(environment, id!);
+    await screen.findByRole("textbox", { name: "Palindrome editor" });
+
+    await waitFor(() => expect(environment.windowSession.read().pendingDocId).toBeUndefined());
+    expect(environment.prefs.read().pendingDocId).toBeUndefined();
+  });
+
   test("pagehide flushes a title that is still inside the debounce", async () => {
     const environment = openAppEnvironment({
       storage: new MemoryStorage(),

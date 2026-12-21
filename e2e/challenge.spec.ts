@@ -177,6 +177,31 @@ test("a deleted challenge draft falls back to Start writing", async ({ page }) =
   await expect(page.getByRole("button", { name: "Continue writing" })).toHaveCount(0);
 });
 
+test("a stored editable challenge draft deleted in another window stops offering Continue", async ({
+  page,
+  context,
+}) => {
+  const chosen = practice();
+  await page.goto(`/daily?c=${chosen.id}`);
+  await page.getByRole("button", { name: "Start writing" }).click();
+  await expect(editor(page)).toBeVisible();
+  await editor(page).click();
+  await typeText(page, containsText[chosen.id]);
+  await saved(page, containsText[chosen.id]);
+
+  // a second window deletes the now-indexed document
+  const other = await context.newPage();
+  await other.goto("/saved");
+  await other.getByRole("button", { name: "Drafts", exact: true }).click();
+  await other.getByRole("button", { name: /^Delete “/ }).click();
+  await expect(other.getByText("Deleted.")).toBeVisible();
+  await other.close();
+
+  await page.goto(`/daily?c=${chosen.id}`);
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue writing" })).toHaveCount(0);
+});
+
 test("the daily page and the challenge banner pass the accessibility audit", async ({ page }) => {
   await page.goto("/daily");
   await expect(page.getByRole("heading", { name: "Daily challenge" })).toBeVisible();

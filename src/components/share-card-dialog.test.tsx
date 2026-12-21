@@ -76,8 +76,11 @@ describe("ShareCardDialog", () => {
     renderDialog();
 
     expect(buildCardQr).not.toHaveBeenCalled();
-    const checkbox = screen.getByRole("checkbox", { name: /Add QR code/ }) as HTMLInputElement;
+    const checkbox = screen.getByRole("checkbox", { name: "Add QR code" }) as HTMLInputElement;
     expect(checkbox.checked).toBe(false);
+    const hintId = checkbox.getAttribute("aria-describedby");
+    expect(hintId).not.toBeNull();
+    expect(document.getElementById(hintId!)?.textContent).toBe("Links to this palindrome");
     expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].qr).toBeNull();
 
     vi.mocked(buildCardQr).mockReturnValue({
@@ -98,7 +101,7 @@ describe("ShareCardDialog", () => {
   test("explains when the link is too long for a QR code", () => {
     renderDialog();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /Add QR code/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Add QR code" }));
 
     expect(screen.getByRole("status").textContent).toBe(
       "This link is too long for a QR code in this format.",

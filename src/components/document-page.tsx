@@ -201,7 +201,12 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
   useEffect(() => {
     windowSession.write({ currentDocId: id });
     prefs.write({ lastDocId: id });
-  }, [id, prefs, windowSession]);
+    // a document already in the library is not pending anymore
+    if (session.indexed) {
+      if (windowSession.read().pendingDocId === id) windowSession.write({ pendingDocId: "" });
+      if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
+    }
+  }, [id, prefs, session.indexed, windowSession]);
 
   const setFinder = useCallback(
     (open: boolean) => {

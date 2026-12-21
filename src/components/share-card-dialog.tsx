@@ -67,6 +67,7 @@ export default function ShareCardDialog({
 }) {
   const { t } = useI18n();
   const titleId = useId();
+  const qrHintId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -273,26 +274,29 @@ export default function ShareCardDialog({
             </div>
           </fieldset>
 
-          <label className="mt-4 flex cursor-pointer items-start gap-2 text-sm font-medium text-gray-700 max-md:min-h-11 max-md:items-center">
-            <input
-              type="checkbox"
-              checked={qrEnabled}
-              onChange={(event) => {
-                resetCopy();
-                setQrEnabled(event.target.checked);
-              }}
-              className="mt-0.5 h-4 w-4 accent-violet-600"
-            />
-            <span>
+          <div className="mt-4">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700 max-md:min-h-11">
+              <input
+                type="checkbox"
+                aria-describedby={qrHintId}
+                checked={qrEnabled}
+                onChange={(event) => {
+                  resetCopy();
+                  setQrEnabled(event.target.checked);
+                }}
+                className="h-4 w-4 accent-violet-600"
+              />
               {t("share.qr")}
-              <span className="block text-xs font-normal text-gray-500">{t("share.qrHint")}</span>
-            </span>
-          </label>
-          {qrUnavailable && (
-            <p role="status" className="mt-1 text-xs text-amber-700">
-              {t("share.qrUnavailable")}
+            </label>
+            <p id={qrHintId} className="mt-0.5 pl-6 text-xs text-gray-500">
+              {t("share.qrHint")}
             </p>
-          )}
+            {qrUnavailable && (
+              <p role="status" className="mt-1 pl-6 text-xs text-amber-700">
+                {t("share.qrUnavailable")}
+              </p>
+            )}
+          </div>
 
           {failed && (
             <p role="alert" className="mt-3 text-sm font-medium text-red-700">

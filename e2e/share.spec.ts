@@ -1,7 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { clearEditor, editor, reader, replaceAll, saved, shareUrl, typeText } from "./helpers";
+import {
+  clearEditor,
+  editor,
+  expectNoHorizontalOverflow,
+  reader,
+  replaceAll,
+  saved,
+  shareUrl,
+  typeText,
+} from "./helpers";
 import { SAMPLE_CONTENT } from "@/lib/sample";
 
 // clipboard access has to be granted for the suite to observe what the
@@ -73,6 +82,25 @@ test("share is disabled for the empty editor despite its vacuous palindrome", as
   await expect(shareButton(page)).toBeDisabled();
 });
 
+test("the image dialog stays usable on a short phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 320 });
+  await page.goto("/");
+  const dialog = await openImageDialog(page);
+
+  // footer actions stay visible and tappable without scrolling
+  const download = dialog.getByRole("button", { name: "Download PNG" });
+  await expect(download).toBeVisible();
+  const box = await download.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+  // the taller controls live inside the dialog's scrollable body
+  const look = dialog.getByLabel("Violet");
+  await look.scrollIntoViewIfNeeded();
+  await look.check();
+  await expect(look).toBeChecked();
+  await expectNoHorizontalOverflow(page);
+});
+
 test("share as image opens a card and downloads it", async ({ page }) => {
   await page.goto("/");
   const dialog = await openImageDialog(page);
@@ -107,7 +135,7 @@ test("share as image opens a card and downloads it", async ({ page }) => {
       }
       return dark;
     });
-  const qrToggle = dialog.getByRole("checkbox", { name: /Add QR code/ });
+  const qrToggle = dialog.getByRole("checkbox", { name: "Add QR code" });
   await expect(qrToggle).not.toBeChecked();
   expect(await qrInk()).toBe(0);
   await qrToggle.check();
