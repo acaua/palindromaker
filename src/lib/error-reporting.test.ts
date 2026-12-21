@@ -157,6 +157,47 @@ describe("error reporting", () => {
     });
   });
 
+  test("schedules the SDK load through requestIdleCallback when the browser provides it", async () => {
+    await withWindow(async (fake) => {
+      const idleTasks: Array<() => void> = [];
+      const timeouts: Array<number | undefined> = [];
+      Object.assign(fake, {
+        requestIdleCallback: (task: () => void, options?: { timeout?: number }) => {
+          idleTasks.push(task);
+          timeouts.push(options?.timeout);
+          return 1;
+        },
+      });
+
+      initErrorReporting({ dsn, enabled: true });
+
+      expect(idleTasks).toHaveLength(1);
+      expect(timeouts).toEqual([2000]);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(Sentry.init).not.toHaveBeenCalled();
+
+      idleTasks[0]!();
+      await vi.waitFor(() => expect(Sentry.init).toHaveBeenCalledTimes(1));
+    });
+  });
+
+  test("a failed chunk load turns reporting off so a later init can retry", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/sentry-sdk", () => {
+      throw new Error("chunk unavailable");
+    });
+    try {
+      const fresh = await import("./error-reporting");
+      expect(fresh.initErrorReporting({ dsn, enabled: true })).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fresh.initErrorReporting({ dsn, enabled: true })).toBe(true);
+      fresh.resetErrorReportingForTests();
+    } finally {
+      vi.doUnmock("@/lib/sentry-sdk");
+      vi.resetModules();
+    }
+  });
+
   test("a reset before the idle load keeps the SDK off and detaches the listeners", async () => {
     await withWindow(async (fake) => {
       initErrorReporting({ dsn, enabled: true });

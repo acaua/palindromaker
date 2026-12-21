@@ -162,10 +162,15 @@ export const initErrorReporting = ({
           Sentry.captureException(item.error, { tags: { source: item.source } });
         }
       })
-      // error reporting must never break the app; a failed chunk load just
-      // leaves the SDK off
+      // error reporting must never break the app; a failed chunk load turns
+      // reporting off and drops buffered work instead of leaving a queue
+      // that can never drain
       .catch(() => {
         detachWindowListeners();
+        if (generation !== run) return;
+        initialized = false;
+        sdk = null;
+        queued.length = 0;
       });
   });
   return true;
