@@ -70,7 +70,7 @@ test("status and staleness update at their boundaries without a reload", async (
   await expect(page.getByText("Closed challenges are still open for practice")).toBeVisible();
   await expect(page.getByText("#desafiopalindromo293")).toHaveCount(0);
 
-  await page.clock.fastForward(7 * 24 * 60 * 60_000 + 60_000);
+  await page.clock.fastForward(14 * 24 * 60 * 60_000 + 60_000);
 
   await expect(page.getByRole("status")).toContainText("The expected date has passed.");
   await expect(page.getByRole("link", { name: "See Liga Ágil on Bluesky" })).toHaveAttribute(

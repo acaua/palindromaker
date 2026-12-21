@@ -40,7 +40,7 @@ describe("useCommunityClock", () => {
 
   test("turns stale at the nextExpected boundary", () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-20T23:59:00-03:00"));
+    vi.setSystemTime(new Date("2026-12-27T23:59:00-03:00"));
     render(<Clock />);
 
     expect(screen.getByText("closed/false")).not.toBeNull();

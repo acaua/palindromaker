@@ -4,8 +4,8 @@ import type { CommunityPack } from "@/lib/community/types";
 
 export const COMMUNITY_PACK: CommunityPack = {
   version: 1,
-  lastUpdated: "2026-12-14",
-  nextExpected: "2026-12-20",
+  lastUpdated: "2026-12-21",
+  nextExpected: "2026-12-27",
   challenges: [
     {
       number: 36,
@@ -62,6 +62,16 @@ export const COMMUNITY_PACK: CommunityPack = {
       curator: "liamg11t.bsky.social",
       announcement: "https://bsky.app/profile/liamg11t.bsky.social/post/3n4b2pxrbu224",
       tags: ["#desafiopalindromo293", "#palindromo"],
+      source: "bluesky",
+      verified: true,
+    },
+    {
+      number: 294,
+      date: "2026-12-20",
+      closesAt: "2026-12-20T23:59:00-03:00",
+      curator: "edsonk77.bsky.social",
+      announcement: "https://bsky.app/profile/edsonk77.bsky.social/post/3n4xtod2yac2g",
+      tags: ["#desafiopalindromo294", "#palindromo"],
       source: "bluesky",
       verified: true,
     },

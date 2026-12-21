@@ -50,11 +50,11 @@ describe("seed pack", () => {
   test("is valid and carries unique, ordered numbers", () => {
     expect(validateCommunityPack(COMMUNITY_PACK)).toEqual([]);
     expect(COMMUNITY_PACK.version).toBe(1);
-    expect(COMMUNITY_PACK.lastUpdated).toBe("2026-12-14");
-    expect(COMMUNITY_PACK.nextExpected).toBe("2026-12-20");
+    expect(COMMUNITY_PACK.lastUpdated).toBe("2026-12-21");
+    expect(COMMUNITY_PACK.nextExpected).toBe("2026-12-27");
     const numbers = COMMUNITY_PACK.challenges.map((challenge) => challenge.number);
     expect(new Set(numbers).size).toBe(numbers.length);
-    expect(numbers).toEqual([36, 44, 87, 123, 137, 165, 293]);
+    expect(numbers).toEqual([36, 44, 87, 123, 137, 165, 293, 294]);
   });
 
   test("#293 carries the verified Bluesky announcement and schedule", () => {
@@ -65,6 +65,19 @@ describe("seed pack", () => {
       curator: "liamg11t.bsky.social",
       announcement: "https://bsky.app/profile/liamg11t.bsky.social/post/3n4b2pxrbu224",
       tags: ["#desafiopalindromo293", "#palindromo"],
+      source: "bluesky",
+      verified: true,
+    });
+  });
+
+  test("#294 carries the verified Bluesky announcement and schedule", () => {
+    expect(byNumber(294)).toStrictEqual({
+      number: 294,
+      date: "2026-12-20",
+      closesAt: "2026-12-20T23:59:00-03:00",
+      curator: "edsonk77.bsky.social",
+      announcement: "https://bsky.app/profile/edsonk77.bsky.social/post/3n4xtod2yac2g",
+      tags: ["#desafiopalindromo294", "#palindromo"],
       source: "bluesky",
       verified: true,
     });
@@ -113,13 +126,13 @@ describe("seed pack", () => {
   });
 
   test("lookups and summary derive from the pack", () => {
-    expect(latestCommunityChallenge(COMMUNITY_PACK)?.number).toBe(293);
+    expect(latestCommunityChallenge(COMMUNITY_PACK)?.number).toBe(294);
     expect(latestCommunityChallenge(EMPTY_PACK)).toBeUndefined();
     expect(communityChallengeByNumber(COMMUNITY_PACK, 999)).toBeUndefined();
     expect(communityPackSummary(COMMUNITY_PACK)).toEqual({
-      total: 7,
-      verified: 7,
-      lastNumber: 293,
+      total: 8,
+      verified: 8,
+      lastNumber: 294,
     });
     expect(communityPackSummary(EMPTY_PACK)).toEqual({
       total: 0,

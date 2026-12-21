@@ -101,14 +101,14 @@ describe("nextCommunityBoundary", () => {
       COMMUNITY_PACK.nextExpected,
       at("2026-12-14T00:01:00-03:00"),
     );
-    expect(boundary?.toISOString()).toBe("2026-12-21T03:00:00.000Z");
+    expect(boundary?.toISOString()).toBe("2026-12-28T03:00:00.000Z");
     expect(
       nextCommunityBoundary(
         challenge293,
         COMMUNITY_PACK.nextExpected,
         at("2026-12-13T23:59:00-03:00"),
       )?.toISOString(),
-    ).toBe("2026-12-21T03:00:00.000Z");
+    ).toBe("2026-12-28T03:00:00.000Z");
   });
 
   test("a resgate with only nextExpected waits for the stale boundary", () => {
@@ -117,7 +117,7 @@ describe("nextCommunityBoundary", () => {
       COMMUNITY_PACK.nextExpected,
       at("2026-12-14T00:01:00-03:00"),
     );
-    expect(boundary?.toISOString()).toBe("2026-12-21T03:00:00.000Z");
+    expect(boundary?.toISOString()).toBe("2026-12-28T03:00:00.000Z");
   });
 
   test("a manual status skips the date boundaries and waits only for nextExpected", () => {
@@ -128,7 +128,7 @@ describe("nextCommunityBoundary", () => {
         COMMUNITY_PACK.nextExpected,
         at("2026-12-12T12:00:00-03:00"),
       )?.toISOString(),
-    ).toBe("2026-12-21T03:00:00.000Z");
+    ).toBe("2026-12-28T03:00:00.000Z");
     expect(nextCommunityBoundary(manual, undefined, at("2026-12-12T12:00:00-03:00"))).toBeNull();
   });
 
@@ -142,8 +142,8 @@ describe("nextCommunityBoundary", () => {
 
 describe("pack staleness and boundaries", () => {
   test("turns stale after the nextExpected day has fully passed in São Paulo", () => {
-    expect(isCommunityPackStale(COMMUNITY_PACK, at("2026-12-20T23:59:59-03:00"))).toBe(false);
-    expect(isCommunityPackStale(COMMUNITY_PACK, at("2026-12-21T00:00:00-03:00"))).toBe(true);
+    expect(isCommunityPackStale(COMMUNITY_PACK, at("2026-12-27T23:59:59-03:00"))).toBe(false);
+    expect(isCommunityPackStale(COMMUNITY_PACK, at("2026-12-28T00:00:00-03:00"))).toBe(true);
     expect(
       isCommunityPackStale(
         { ...COMMUNITY_PACK, nextExpected: undefined },
@@ -161,13 +161,16 @@ describe("pack staleness and boundaries", () => {
     ).toBe("2026-12-14T02:59:00.000Z");
     expect(
       nextCommunityPackBoundary(COMMUNITY_PACK, at("2026-12-14T00:01:00-03:00"))?.toISOString(),
-    ).toBe("2026-12-21T03:00:00.000Z");
+    ).toBe("2026-12-20T03:00:00.000Z");
+    expect(
+      nextCommunityPackBoundary(COMMUNITY_PACK, at("2026-12-21T00:01:00-03:00"))?.toISOString(),
+    ).toBe("2026-12-28T03:00:00.000Z");
   });
 
   test("a pack without challenges still schedules its staleness boundary", () => {
     const empty = { ...COMMUNITY_PACK, challenges: [] };
     expect(nextCommunityPackBoundary(empty, at("2026-12-14T00:01:00-03:00"))?.toISOString()).toBe(
-      "2026-12-21T03:00:00.000Z",
+      "2026-12-28T03:00:00.000Z",
     );
     expect(
       nextCommunityPackBoundary(

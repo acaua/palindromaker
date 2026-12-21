@@ -56,7 +56,7 @@ describe("CommunityView", () => {
     const headings = screen
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
-    expect(headings[0]).toBe("Challenge #293");
+    expect(headings[0]).toBe("Challenge #294");
     expect(headings.at(-1)).toBe("Challenge #36");
 
     const openCard = cardFor("Challenge #293");
@@ -70,7 +70,7 @@ describe("CommunityView", () => {
     expect(screen.queryByRole("button", { name: "Show Bluesky post" })).toBeNull();
     expect(
       screen.getAllByRole("link", { name: /^Announcement on Bluesky — Challenge #\d+$/ }),
-    ).toHaveLength(7);
+    ).toHaveLength(8);
   });
 
   test("states that closed challenges are practice only", async () => {
@@ -89,14 +89,14 @@ describe("CommunityView", () => {
   });
 
   test("shows the stale notice and Bluesky link only after nextExpected", async () => {
-    const { unmount } = await renderView({ now: at("2026-12-20T23:59:59-03:00") });
+    const { unmount } = await renderView({ now: at("2026-12-27T23:59:59-03:00") });
     expect(screen.queryByText(/expected date has passed/)).toBeNull();
-    expect(screen.getByText(/Next challenge expected: December 20, 2026/)).not.toBeNull();
+    expect(screen.getByText(/Next challenge expected: December 27, 2026/)).not.toBeNull();
     unmount();
 
-    await renderView({ now: at("2026-12-21T00:00:00-03:00") });
+    await renderView({ now: at("2026-12-28T00:00:00-03:00") });
     expect(screen.getByRole("status").textContent).toContain("The expected date has passed.");
-    expect(screen.getByText(/Was expected: December 20, 2026/)).not.toBeNull();
+    expect(screen.getByText(/Was expected: December 27, 2026/)).not.toBeNull();
     expect(screen.queryByText(/Next challenge expected/)).toBeNull();
     const link = screen.getByRole("link", { name: "See Liga Ágil on Bluesky" });
     expect(link.getAttribute("href")).toBe("https://bsky.app/profile/ligaagil.bsky.social");
