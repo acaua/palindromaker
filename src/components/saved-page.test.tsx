@@ -247,7 +247,12 @@ describe("the library", () => {
     });
     // the row moved out of Drafts into Saved
     await waitFor(() => expect(screen.queryByText("Level")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Saved" }));
+    // and the page says so, with focus on the way there
+    expect(screen.getByText("Moved to Saved.")).not.toBeNull();
+    const viewSaved = screen.getByRole("button", { name: "View saved" });
+    expect(document.activeElement).toBe(viewSaved);
+    fireEvent.click(viewSaved);
+    expect(screen.queryByText("Moved to Saved.")).toBeNull();
     expect(
       await screen.findByRole("button", { name: /^Remove “Level” from saved$/ }),
     ).not.toBeNull();

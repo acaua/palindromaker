@@ -139,6 +139,19 @@ describe("WordFinder", () => {
     );
   });
 
+  test("picking an example searches it and moves focus to the search", async () => {
+    await openLoaded();
+    const example = screen.getByRole("button", { name: "ovo" });
+    example.focus();
+    fireEvent.click(example);
+
+    const search = screen.getByLabelText<HTMLInputElement>("search words");
+    expect(search.value).toBe("ovo");
+    expect(document.activeElement).toBe(search);
+    // the examples leave once the search has run
+    await waitFor(() => expect(screen.queryByRole("button", { name: "amor" })).toBeNull());
+  });
+
   test("the ✕ in the header asks the editor to close the panel", () => {
     renderPanel();
 
