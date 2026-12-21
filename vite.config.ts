@@ -10,22 +10,30 @@ import { sentryVitePlugin } from "@sentry/vite-plugin";
 // time, so the absolute canonical link and og:url / og:image tags are
 // injected when the site URL is configured and removed entirely otherwise (a
 // literal %VITE_SITE_URL% in a deployed head would be worse than no tag).
-const siteMetadata = (siteUrl: string | undefined) => ({
+type Preconnect = { href: string; crossOrigin?: boolean };
+
+const siteMetadata = (siteUrl: string | undefined, preconnects: Preconnect[]) => ({
   name: "site-metadata",
   transformIndexHtml(html: string) {
-    if (!siteUrl) return html.replace(/\s*<!-- site-metadata -->/, "");
-    const safe = siteUrl.replace(/["<>]/g, "");
-    const tags = [
-      // the shell's canonical is the root; /explore, /about and /p share the
-      // same document and are not separate server-rendered pages
-      `<link rel="canonical" href="${safe}/" />`,
-      `<meta property="og:url" content="${safe}/" />`,
-      `<meta property="og:image" content="${safe}/og.png" />`,
-      `<meta property="og:image:width" content="1200" />`,
-      `<meta property="og:image:height" content="630" />`,
-      `<meta name="twitter:image" content="${safe}/og.png" />`,
-    ].join("\n    ");
-    return html.replace("<!-- site-metadata -->", tags);
+    const tags: string[] = [];
+    if (siteUrl) {
+      const safe = siteUrl.replace(/["<>]/g, "");
+      tags.push(
+        // the shell's canonical is the root; /explore, /about and /p share the
+        // same document and are not separate server-rendered pages
+        `<link rel="canonical" href="${safe}/" />`,
+        `<meta property="og:url" content="${safe}/" />`,
+        `<meta property="og:image" content="${safe}/og.png" />`,
+        `<meta property="og:image:width" content="1200" />`,
+        `<meta property="og:image:height" content="630" />`,
+        `<meta name="twitter:image" content="${safe}/og.png" />`,
+      );
+    }
+    for (const { href, crossOrigin } of preconnects) {
+      tags.push(`<link rel="preconnect" href="${href}"${crossOrigin ? " crossorigin" : ""} />`);
+    }
+    if (tags.length === 0) return html.replace(/\s*<!-- site-metadata -->/, "");
+    return html.replace("<!-- site-metadata -->", tags.join("\n    "));
   },
 });
 
@@ -35,10 +43,37 @@ const siteMetadata = (siteUrl: string | undefined) => ({
 const PRODUCTION_SITE_URL = "https://palindromaker.acaua.dev";
 
 export default defineConfig(({ mode }) => {
-  const configuredSiteUrl = loadEnv(mode, process.cwd(), "")
-    .VITE_SITE_URL?.trim()
-    .replace(/\/+$/, "");
+  const configuredEnv = loadEnv(mode, process.cwd(), "");
+  const envValue = (key: string): string | undefined =>
+    process.env[key]?.trim() || configuredEnv[key]?.trim();
+  const configuredSiteUrl = envValue("VITE_SITE_URL")?.replace(/\/+$/, "");
   const siteUrl = configuredSiteUrl || (mode === "production" ? PRODUCTION_SITE_URL : undefined);
+  // warm the origins the app talks to on first load (the asynchronous
+  // GoatCounter script and, when enabled, the EU Sentry ingest host)
+  const preconnects: Preconnect[] = [];
+  const addPreconnect = (href: string, crossOrigin = false) => {
+    if (!preconnects.some((entry) => entry.href === href)) {
+      preconnects.push({ href, crossOrigin });
+    }
+  };
+  const goatcounterUrl = envValue("VITE_GOATCOUNTER_URL");
+  if (goatcounterUrl) {
+    addPreconnect("https://gc.zgo.at");
+    try {
+      addPreconnect(new URL(goatcounterUrl).origin);
+    } catch {
+      // an invalid endpoint is ignored by the app too
+    }
+  }
+  const sentryDsn = envValue("VITE_SENTRY_DSN");
+  const sentryActive = mode === "production" || envValue("VITE_SENTRY_ENABLE") === "1";
+  if (sentryActive && sentryDsn) {
+    try {
+      addPreconnect(new URL(sentryDsn).origin, true);
+    } catch {
+      // an invalid DSN leaves error reporting inert
+    }
+  }
   // Workers Builds injects the commit SHA; the app tags errors with the same
   // release and the Vite plugin creates that release when it uploads maps.
   const sentryRelease =
@@ -280,7 +315,7 @@ export default defineConfig(({ mode }) => {
     plugins: lazyPlugins(() => [
       tailwindcss(),
       react(),
-      siteMetadata(siteUrl),
+      siteMetadata(siteUrl, preconnects),
       // Hidden source maps are generated, uploaded and removed from dist. The
       // plugin reads SENTRY_AUTH_TOKEN or .env.sentry-build-plugin by itself
       // and skips the upload when neither is present.
