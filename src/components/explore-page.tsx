@@ -53,7 +53,7 @@ const ExploreSearchMode = () => {
           stays one compact disclosure above the list instead of pushing the
           first post below the fold on a phone. */}
       <details className="group mt-3">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-violet-700 hover:text-violet-900 max-md:min-h-11 max-md:items-center [&::-webkit-details-marker]:hidden">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-violet-700 hover:text-violet-900 max-md:min-h-11 [&::-webkit-details-marker]:hidden">
           {t("explore.openPanel")}
           <ChevronDownIcon
             aria-hidden="true"

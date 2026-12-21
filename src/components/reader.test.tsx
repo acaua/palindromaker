@@ -49,7 +49,10 @@ describe("Reader", () => {
   test("states the palindrome verdict", async () => {
     await renderRouted(<Reader text="A b, b a" />);
     await screen.findByText("Copy text");
-    expect(screen.getByRole("status").textContent).toBe("Palindrome");
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("Palindrome");
+    // the verdict shares the card footer with the actions, as in the editor
+    expect(status.closest("footer")).not.toBeNull();
     cleanup();
 
     await renderRouted(<Reader text="hello world" />);

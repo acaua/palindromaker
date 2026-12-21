@@ -106,6 +106,24 @@ describe("the library", () => {
     expect(screen.getByRole("button", { name: "Import" })).not.toBeNull();
   });
 
+  test("keeps Import beside New document and puts the backup card after the documents", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+    await renderLibrary();
+
+    const document = screen.getByRole("link", { name: "Level" });
+    const backUp = screen.getByRole("button", { name: "Back up" });
+    expect(
+      document.compareDocumentPosition(backUp) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // in a non-empty library Import lives beside New document and opens the
+    // same dialog as the empty-library button
+    const imports = screen.getAllByRole("button", { name: "Import" });
+    expect(imports).toHaveLength(1);
+    fireEvent.click(imports[0]!);
+    expect(screen.getByRole("dialog")).not.toBeNull();
+  });
+
   test("lists the saved collection by default, with drafts one tab away", async () => {
     seed(
       [

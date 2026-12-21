@@ -403,6 +403,15 @@ test("the footer stays tappable on a phone", async ({ page }) => {
   expect(undo).not.toBeNull();
   expect(Math.abs((undo?.y ?? 0) - (redo?.y ?? 0))).toBeLessThan(1);
   expect(Math.abs((undo?.y ?? 0) - (history?.y ?? 0))).toBeLessThan(1);
+
+  // the remaining controls pair up in two tidy rows: mirror+save, share+find
+  const box = async (name: string) => page.getByRole("button", { name, exact: true }).boundingBox();
+  const mirror = await box("Mirror editing");
+  const save = await box("Save");
+  const share = await box("Share");
+  const find = await box("Find words");
+  expect(Math.abs((mirror?.y ?? 0) - (save?.y ?? 0))).toBeLessThan(1);
+  expect(Math.abs((share?.y ?? 0) - (find?.y ?? 0))).toBeLessThan(1);
 });
 
 test("keeps working when the browser blocks site storage", async ({ page }) => {

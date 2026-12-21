@@ -62,6 +62,35 @@ describe("ExplorePage", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 
+  test("marks the current Discover section and keeps the open forms behind a disclosure", async () => {
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: [post],
+      partial: null,
+      restricted: 0,
+      allRestricted: false,
+      failure: null,
+      retry: () => {},
+    });
+    renderExplorePage();
+
+    expect(await screen.findByRole("heading", { name: "Palindromes on Bluesky" })).not.toBeNull();
+    const tabs = screen.getByRole("navigation", { name: "Discover sections" });
+    expect(
+      within(tabs).getByRole("link", { name: "Bluesky posts" }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(within(tabs).getByRole("link", { name: "Community archive" }).getAttribute("href")).toBe(
+      "/community",
+    );
+
+    const summary = screen.getByText("Open a post or account");
+    const details = summary.closest("details");
+    expect(details).not.toBeNull();
+    expect(details?.hasAttribute("open")).toBe(false);
+    // the forms exist but only appear after the disclosure opens
+    expect(within(details!).getByPlaceholderText(/alice\.bsky\.social/)).not.toBeNull();
+  });
+
   test("lists only posts with a palindrome by default", async () => {
     const plain = makeItem({
       uri: `at://${BSKY_DID}/app.bsky.feed.post/plain`,
