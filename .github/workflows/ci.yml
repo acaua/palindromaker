@@ -40,6 +40,9 @@ jobs:
       # a GPL/AGPL/SSPL production dependency would change the MIT
       # distribution terms; fail before it reaches a build
       - run: pnpm check:licenses
+      # two copies of prosemirror-transform break `ReplaceStep instanceof`
+      # in mirror-extension.ts; fail when a bump resolves a second one
+      - run: pnpm check:single-copies
 
   e2e:
     name: Playwright e2e
