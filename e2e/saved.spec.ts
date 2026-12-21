@@ -141,7 +141,7 @@ test("a deleted document waits in the trash across a reload", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Recently deleted" })).toBeVisible();
   await page.getByRole("button", { name: "Restore" }).click();
 
-  await expect(page.getByRole("link", { name: "noon" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "noon", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Recently deleted" })).toHaveCount(0);
 });
 
@@ -283,7 +283,7 @@ test("a backup downloads, survives cleared storage and imports with its stars", 
   await expect(page.getByText(/Imported/)).toBeVisible();
   // the import dialog may still be closing, and its textarea holds the same
   // text; the library row's link is the unambiguous assertion
-  await expect(page.getByRole("link", { name: PALINDROME })).toBeVisible();
+  await expect(page.getByRole("link", { name: PALINDROME, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Remove “.*” from saved$/ })).toBeVisible();
 });
 
