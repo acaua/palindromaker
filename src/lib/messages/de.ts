@@ -8,6 +8,7 @@ export const de: Table = {
   "nav.aria": "Hauptnavigation",
   "nav.menu": "Menü",
   "nav.skipToContent": "Zum Hauptinhalt springen",
+  "nav.feedback": "Feedback senden",
   "about.title": "Über Palindromaker",
   "about.body1":
     "Palindromaker ist ein Palindrom-Editor: Sätze, die vorwärts wie rückwärts gleich lauten. Leerzeichen, Satzzeichen, Akzente und Großbuchstaben zählen nicht — nur die Buchstaben.",
@@ -19,6 +20,10 @@ export const de: Table = {
     "Wenn du fertig bist, kannst du mit Teilen einen Link kopieren oder ein Bild daraus machen. Füge den Link eines Bluesky-Beitrags ein: Du siehst den Originalbeitrag und darin nur das Palindrom. Die Seite Entdecken listet öffentliche Beiträge mit Palindrom-Hashtags, und du kannst dein fertiges Palindrom zu Bluesky mitnehmen und dort posten. Nichts davon kontaktiert Bluesky, außer du nutzt diese Funktionen.",
   "about.sample": "Zum Beispiel — in der Leseansicht öffnen:",
   "about.source": "Der Code auf GitHub",
+  "about.feedbackTitle": "Feedback",
+  "about.feedbackBody":
+    "Einen Fehler gefunden oder eine Idee? Schreib eine E-Mail, in jeder Sprache. Screenshots helfen.",
+  "about.feedbackSubject": "Feedback zu Palindromaker",
   "about.licensesTitle": "Lizenzen und Datenschutz",
   "about.codeLicense": "Der Anwendungscode steht unter der MIT-Lizenz.",
   "about.dataLicense":

@@ -5,6 +5,7 @@ import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
 import { buttonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
+import { feedbackHref } from "@/lib/feedback";
 import { letterClasses } from "@/lib/letter-palette";
 import { analyzeReaderText } from "@/lib/reader-analysis";
 import { sampleContent } from "@/lib/sample";
@@ -69,6 +70,20 @@ export default function AboutPage() {
               {t("about.source")}
             </a>
           </div>
+          <section aria-labelledby="about-feedback" className="mt-8 border-t border-gray-200 pt-5">
+            <h2 id="about-feedback" className="text-base font-semibold text-gray-900 md:text-lg">
+              {t("about.feedbackTitle")}
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+              {t("about.feedbackBody")}
+            </p>
+            <a
+              href={feedbackHref(t("about.feedbackSubject"))}
+              className={`mt-3 ${buttonClass({ variant: "secondary" })}`}
+            >
+              {t("nav.feedback")}
+            </a>
+          </section>
           <section className="mt-8 border-t border-gray-200 pt-5">
             <h2 className="text-base font-semibold text-gray-900 md:text-lg">
               {t("about.licensesTitle")}

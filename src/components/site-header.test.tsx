@@ -149,6 +149,16 @@ describe("SiteHeader", () => {
     expect(menuPanel().hasAttribute("hidden")).toBe(true);
   });
 
+  test("the menu panel carries the feedback link", async () => {
+    await renderHeader();
+    fireEvent.click(menuButton());
+
+    const link = within(menuPanel()).getByRole("link", { name: "Send feedback" });
+    expect(link.getAttribute("href")).toBe(
+      "mailto:palindromaker@acaua.dev?subject=Palindromaker%20feedback",
+    );
+  });
+
   test("Escape closes the menu and refocuses the ☰ button", async () => {
     await renderHeader();
     fireEvent.click(menuButton());

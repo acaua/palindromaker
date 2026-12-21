@@ -6,6 +6,7 @@ export const en = {
   "nav.aria": "Main navigation",
   "nav.menu": "Menu",
   "nav.skipToContent": "Skip to main content",
+  "nav.feedback": "Send feedback",
   "about.title": "About Palindromaker",
   "about.body1":
     "Palindromaker is a palindrome editor: phrases that read the same forward and backward. Spaces, punctuation, accents and capitals don’t count; only letters do.",
@@ -17,6 +18,10 @@ export const en = {
     "When you’re done, use Share to copy a link or make an image of it. Paste a Bluesky post link and you’ll see the original post and, inside it, just the palindrome. Explore lists public posts tagged with palindrome hashtags, and you can take your finished palindrome over to Bluesky to post. None of that talks to Bluesky unless you use those features.",
   "about.sample": "For example, open this one in the reader:",
   "about.source": "The code on GitHub",
+  "about.feedbackTitle": "Feedback",
+  "about.feedbackBody":
+    "Found a bug, or have an idea? Email it, in any language. Screenshots help.",
+  "about.feedbackSubject": "Palindromaker feedback",
   "about.licensesTitle": "Licenses and privacy",
   "about.codeLicense": "The application code is MIT licensed.",
   "about.dataLicense":
