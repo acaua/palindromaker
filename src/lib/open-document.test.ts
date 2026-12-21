@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { openAppEnvironment } from "@/lib/app-environment";
+import { DOCS_INDEX_KEY } from "@/lib/documents";
 import { writeJournal } from "@/lib/journal";
-import { createLocalDocument } from "@/lib/open-document";
+import { createLocalDocument, lastEditedDocument } from "@/lib/open-document";
 import { textToDoc } from "@/lib/share-link";
 import { revisionOfRaw } from "@/lib/stored-document";
 import { MemoryStorage } from "@/test/storages";
@@ -14,6 +15,62 @@ const setup = () => {
     environment: openAppEnvironment({ storage, windowStorage: new MemoryStorage() }),
   };
 };
+
+describe("lastEditedDocument", () => {
+  const index = (
+    environment: ReturnType<typeof setup>["environment"],
+    storage: MemoryStorage,
+    edits: Record<string, string>,
+  ) => {
+    const current = environment.documents.index().index;
+    storage.setItem(
+      DOCS_INDEX_KEY,
+      JSON.stringify({
+        ...current,
+        documents: current.documents.map((entry) => ({
+          ...entry,
+          updatedAt: edits[entry.id] ?? entry.updatedAt,
+        })),
+      }),
+    );
+  };
+
+  test("offers the newest edit, skipping this document and empty ones", async () => {
+    const { storage, environment } = setup();
+    const older = (await environment.documents.create({ text: "older", index: true }))!;
+    const newer = (await environment.documents.create({ text: "newer", index: true }))!;
+    const blank = (await environment.documents.create({ text: "123", index: true }))!;
+    index(environment, storage, {
+      [older]: "2026-12-01T10:00:00.000Z",
+      [newer]: "2026-12-02T10:00:00.000Z",
+      [blank]: "2026-12-03T10:00:00.000Z",
+    });
+
+    expect((await lastEditedDocument(environment, "current"))?.id).toBe(newer);
+    expect((await lastEditedDocument(environment, newer))?.id).toBe(older);
+  });
+
+  test("skips a document that is open in another tab", async () => {
+    const { storage, environment } = setup();
+    const older = (await environment.documents.create({ text: "older", index: true }))!;
+    const live = (await environment.documents.create({ text: "live", index: true }))!;
+    index(environment, storage, {
+      [older]: "2026-12-01T10:00:00.000Z",
+      [live]: "2026-12-02T10:00:00.000Z",
+    });
+    const presence = {
+      ...environment.presence,
+      isLiveElsewhere: async (id: string) => id === live,
+    };
+
+    expect((await lastEditedDocument({ ...environment, presence }, "current"))?.id).toBe(older);
+  });
+
+  test("has nothing to offer in an empty library", async () => {
+    const { environment } = setup();
+    expect(await lastEditedDocument(environment, "current")).toBeNull();
+  });
+});
 
 describe("createLocalDocument", () => {
   test("indexes a previous pending document with readable text", async () => {

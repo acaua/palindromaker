@@ -272,6 +272,7 @@ export const de: Table = {
   "editor.titleAria": "Dokumenttitel",
   "editor.titlePlaceholder": "Titel hinzufügen",
   "editor.untitled": "Unbenanntes Palindrom",
+  "continue.last": "„{title}“ weiterschreiben",
   "deleted.title": "Dieses Dokument wurde gelöscht",
   "deleted.hint": "Stelle es wieder her, um weiterzuarbeiten, oder lösche es endgültig.",
   "deleted.restore": "Wiederherstellen",

@@ -59,6 +59,18 @@ describe("ChallengeBanner", () => {
     expect(screen.getByRole("status").textContent).toBe("Practice complete — nice work.");
   });
 
+  test("offers the share control only once the prompt is met", () => {
+    const share = <button type="button">share it</button>;
+    const props = { challenge: contains, counts: true, streak: 1, share };
+    const { rerender } = render(<ChallengeBanner {...props} status="notPalindrome" />);
+    expect(screen.queryByRole("button", { name: "share it" })).toBeNull();
+
+    rerender(<ChallengeBanner {...props} status="met" />);
+    expect(screen.getByRole("button", { name: "share it" })).not.toBeNull();
+    // the live region announces the result, not the control
+    expect(screen.getByRole("status").textContent).toBe("Challenge complete — streak 1");
+  });
+
   test("the status names the exact rule still missing", () => {
     renderBanner(contains, "missingWord");
     expect(screen.getByRole("status").textContent).toBe("Include “moon”.");

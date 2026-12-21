@@ -524,6 +524,15 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
     [challenge, id, navigate, prefs, storage, windowSession],
   );
 
+  // the blank document stays pending and unindexed; the next new one cleans it
+  // up, so Back must not lead to it
+  const onContinue = useCallback(
+    (lastId: string) => {
+      void navigate({ to: "/d/$id", params: { id: lastId }, search: {}, replace: true });
+    },
+    [navigate],
+  );
+
   const setFinder = useCallback(
     (open: boolean) => {
       setFinderOpen(open);
@@ -566,7 +575,13 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
               <DocumentLoading showTagline={(documents.meta(id)?.title ?? "").trim() === ""} />
             }
           >
-            <Editor session={session} finder={finder} challenge={challenge} onForked={onForked} />
+            <Editor
+              session={session}
+              finder={finder}
+              challenge={challenge}
+              onForked={onForked}
+              onContinue={onContinue}
+            />
           </Suspense>
         </div>
       </div>

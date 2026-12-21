@@ -272,6 +272,7 @@ export const fr: Table = {
   "editor.titleAria": "Titre du document",
   "editor.titlePlaceholder": "Ajouter un titre",
   "editor.untitled": "Palindrome sans titre",
+  "continue.last": "Continuer « {title} »",
   "deleted.title": "Ce document a été supprimé",
   "deleted.hint": "Restaurez-le pour continuer, ou supprimez-le définitivement.",
   "deleted.restore": "Restaurer",

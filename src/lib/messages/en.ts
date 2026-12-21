@@ -262,6 +262,7 @@ export const en = {
   "editor.titleAria": "Document title",
   "editor.titlePlaceholder": "Add a title",
   "editor.untitled": "Untitled palindrome",
+  "continue.last": "Continue “{title}”",
   "deleted.title": "This document was deleted",
   "deleted.hint": "Restore it to keep working, or delete it permanently.",
   "deleted.restore": "Restore",

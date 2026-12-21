@@ -5,6 +5,7 @@ import { redoDepth, undoDepth } from "@tiptap/pm/history";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import ChallengeBanner from "@/components/challenge-banner";
+import ContinueLast from "@/components/continue-last";
 import ForkNotice from "@/components/fork-notice";
 import HistoryDrawer from "@/components/history-drawer";
 import PalindromeRestoreStrip from "@/components/palindrome-restore-strip";
@@ -27,6 +28,7 @@ import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { editorDocumentAdapter, useDocumentSession } from "@/hooks/use-document-session";
 import { EditorLegend } from "@/components/legend";
 import { raisedCardClass, taglineClass } from "@/components/ui";
+import ShareMenu from "@/components/share-menu";
 import StatusBar from "@/components/status-bar";
 import type { SaveStatus } from "@/components/status-bar";
 import WordFinder from "@/components/word-finder";
@@ -46,6 +48,7 @@ export default function Editor({
   finder,
   challenge = null,
   onForked,
+  onContinue,
 }: {
   session: SessionSeed;
   finder: FinderHandle;
@@ -54,6 +57,9 @@ export default function Editor({
   // a save lost the revision race and this tab's text is a new copy; the page
   // moves this tab there
   onForked?: (newDocId: string) => void;
+  // a blank new document offers the last edited one; the page moves this tab
+  // there
+  onContinue?: (docId: string) => void;
 }) {
   const { prefs, storage, versions, windowSession } = useAppEnvironment();
   const { t } = useI18n();
@@ -398,6 +404,11 @@ export default function Editor({
   useEffect(() => () => clearForkNotice(session.docId), [session.docId]);
 
   if (!editor || !doc) return null;
+  const onShared = () => void doc.captureNow("share");
+  // only a document that opened blank and has never been in the library: one
+  // the user just emptied is not a new start
+  const offerContinue =
+    onContinue !== undefined && challenge === null && !session.indexed && !currentFacts.hasLetters;
   const showTagline = snapshot.savedTitle.trim() === "";
 
   return (
@@ -432,6 +443,17 @@ export default function Editor({
           status={challengeStatus}
           counts={challenge.counts}
           streak={challengeProgress?.current ?? 0}
+          share={
+            currentFacts.shareable ? (
+              <ShareMenu
+                facts={currentFacts}
+                origin={window.location.origin}
+                onShared={onShared}
+                label={t("share.title")}
+                variant="primary"
+              />
+            ) : null
+          }
         />
       )}
       {storage === null ? (
@@ -477,13 +499,15 @@ export default function Editor({
           historyOpen={historyOpen}
           onToggleHistory={toggleHistory}
           historyTriggerRef={historyRef}
-          onShared={() => void doc.captureNow("share")}
+          onShared={onShared}
           canUndo={canUndo ?? false}
           canRedo={canRedo ?? false}
           onUndo={onUndo}
           onRedo={onRedo}
         />
       </div>
+
+      {offerContinue && <ContinueLast docId={session.docId} onContinue={onContinue} />}
 
       {hintVisible && (
         <p

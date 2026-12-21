@@ -2,7 +2,7 @@ import { isLetter, normalizeText } from "@/lib/check-palindrome";
 import { CHALLENGES } from "@/lib/challenges";
 import type { Language } from "@/lib/dictionary";
 import { buildLetterSpace } from "@/lib/letter-space";
-import { dayKey } from "@/lib/local-day";
+import { dayNumber } from "@/lib/local-day";
 
 export type ChallengeKind = "contains" | "starts" | "ends" | "center" | "length" | "complete";
 
@@ -93,7 +93,7 @@ export const evaluateChallenge = (challenge: Challenge, raw: string): ChallengeS
   }
 };
 
-// FNV-1a: the same day and language always land on the same prompt.
+// FNV-1a: a stable scramble, so the rotation below needs no stored state.
 const hash = (value: string): number => {
   let result = 0x811c9dc5;
   for (let index = 0; index < value.length; index += 1) {
@@ -103,10 +103,27 @@ const hash = (value: string): number => {
   return result >>> 0;
 };
 
+// Each pool in a fixed scrambled order. The days walk through it one prompt at
+// a time, so a prompt only returns after every other one has had its day;
+// hashing the date instead repeated prompts on consecutive days. The scramble
+// keeps the prompts of one kind, which sit together in the pool, apart.
+const rotationOf = (pool: readonly Challenge[]): readonly Challenge[] =>
+  [...pool].sort((a, b) => hash(a.id) - hash(b.id));
+
+const ROTATIONS: Record<Language, readonly Challenge[]> = {
+  "pt-br": rotationOf(CHALLENGES["pt-br"]),
+  en: rotationOf(CHALLENGES.en),
+  es: rotationOf(CHALLENGES.es),
+  de: rotationOf(CHALLENGES.de),
+  fr: rotationOf(CHALLENGES.fr),
+  it: rotationOf(CHALLENGES.it),
+};
+
 export const challengeForDay = (language: Language, date: Date = new Date()): Challenge => {
-  const pool = CHALLENGES[language];
-  const index = hash(`${dayKey(date)}|${language}`) % pool.length;
-  return pool[index];
+  const rotation = ROTATIONS[language];
+  // the double modulo keeps a clock set before 1970 inside the pool
+  const index = ((dayNumber(date) % rotation.length) + rotation.length) % rotation.length;
+  return rotation[index];
 };
 
 export interface LocatedChallenge {

@@ -116,10 +116,10 @@ the fallback if a rights holder ever objects.
 `/daily` offers one prompt a day from a hand-curated pool in each of the six
 dictionary languages: write a palindrome that contains a word, starts or ends
 a certain way, has a given center or length, or completes a known half. The
-day's pick is deterministic from the local date and language, and the page
-shows the current streak and longest run. Start writing creates a document
+day's pick is deterministic from the local date and language, a prompt only
+returns after the rest of its pool has had a day, and the page shows the current streak and longest run. Start writing creates a document
 with the prompt attached as a slim banner above the editor; the checker tells
-you when the prompt is met.
+you when the prompt is met, and the banner then offers the Share menu.
 
 The first prompt you complete sets the day; every other language's prompt is
 practice. A shared link to another prompt (`/daily?c=…`) is practice too: it
@@ -137,15 +137,18 @@ there is no account and no server.
 
 `/saved` is the **Library**: Saved, Drafts and Palindromes views, search,
 Open/Read, the Save star, delete with undo/Recently deleted, Import, and a
-backup card below the documents. Autosaved drafts stay until you delete them;
-saved documents stay in the library and keep a pinned version, and the backup
-card is the copy that survives clearing browser data.
+backup card below the documents. Autosaved drafts stay until you delete them or
+the library passes 500 documents; from then on, each new document permanently
+removes the draft edited longest ago, without going through Recently deleted.
+Saved documents are never removed that way and keep a pinned version, and the
+backup is the copy that survives clearing browser data.
 
 **New window** creates a fresh document in another browser window, and each
 Library row has **Open in new window**. `/` always starts a new palindrome, so
 each browser tab keeps its own document in its own URL (the first new one in
-an empty library starts from the localized sample instead of blank), while UI,
-dictionary and editing preferences stay shared. Opening a document that is
+an empty library starts from the localized sample instead of blank). A blank
+one offers **Continue “…”**, which goes back to the document edited last. UI,
+dictionary and editing preferences are shared between tabs. Opening a document that is
 already open in another tab shows a card offering **Open a copy** or **Edit
 here anyway**; if two tabs do edit the same document, the save that loses the
 revision race forks into a "(copy)" draft with a notice instead of pausing or
