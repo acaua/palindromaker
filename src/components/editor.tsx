@@ -13,19 +13,16 @@ import { evaluateChallenge } from "@/lib/challenge";
 import type { AttachedChallenge } from "@/lib/challenge";
 import { challengeProgressFor } from "@/lib/challenge-progress";
 import type { ChallengeProgress } from "@/lib/challenge-progress";
-import { clearConflictCopy, readConflictCopy } from "@/lib/conflict-recovery";
+import type { ReplaceOutcome } from "@/lib/document-session";
 import { EMPTY_FACTS, editorFacts } from "@/lib/editor-facts";
 import { captureError } from "@/lib/error-reporting";
 import { extensions, schema } from "@/lib/editor-schema";
-import type { DocumentSession } from "@/lib/editor-session";
+import type { SessionSeed } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
-import { textToDoc } from "@/lib/share-link";
 import type { Version, VersionKind } from "@/lib/versions";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
-import { useEditorPersistence } from "@/hooks/use-editor-persistence";
-import { useVersionCapture } from "@/hooks/use-version-capture";
-import type { CaptureOutcome } from "@/hooks/use-version-capture";
+import { editorDocumentAdapter, useDocumentSession } from "@/hooks/use-document-session";
 import ConflictNotice from "@/components/conflict-notice";
 import { EditorLegend } from "@/components/legend";
 import { raisedCardClass } from "@/components/ui";
@@ -48,12 +45,12 @@ export default function Editor({
   finder,
   challenge = null,
 }: {
-  session: DocumentSession;
+  session: SessionSeed;
   finder: FinderHandle;
   // null when the document was not opened from the daily challenge
   challenge?: AttachedChallenge | null;
 }) {
-  const { prefs, storage, backend, documents, versions } = useAppEnvironment();
+  const { prefs, storage, versions } = useAppEnvironment();
   const { t } = useI18n();
 
   const editorExtensions = useMemo(
@@ -160,16 +157,6 @@ export default function Editor({
     setStoredChallengeProgress({ day: challenge.today, progress: result.progress });
   }, [challenge, challengeStatus, storage]);
 
-  const getText = useCallback(() => (editor ? editorFacts(editor.state).raw : ""), [editor]);
-  const onSaved = useCallback(() => {
-    if (!editor) return;
-    const value = editorFacts(editor.state);
-    documents.updateFromEditor(session.docId, {
-      text: value.raw,
-      isPalindrome: value.isPalindrome,
-    });
-  }, [documents, editor, session.docId]);
-
   // a first automatic version is worth telling the user about once. The pref
   // is written when the hint is actually rendered, not when it is captured:
   // leaving the editor flushes a version on unmount, and that must not consume
@@ -196,16 +183,31 @@ export default function Editor({
     captureError(new Error("Version capture failed"), "version");
     setRisk("version");
   }, []);
-  const [conflictCopy, setConflictCopy] = useState(() => readConflictCopy(storage, session.docId));
+  const onPersisted = useCallback(() => {
+    setRisk(null);
+  }, []);
   useEffect(() => {
     if (storage === null) captureError(new Error("Site storage is unavailable"), "storage");
   }, [storage]);
-  const { captureNow, saveVersion, pinCurrent, revision } = useVersionCapture({
-    docId: session.docId,
-    facts: currentFacts,
-    baseline: session.indexed,
+
+  // the TipTap adapter is the session's only editor dependency; the session
+  // core itself is editor-free
+  const documentAdapter = useMemo(() => (editor ? editorDocumentAdapter(editor) : null), [editor]);
+  const {
+    session: doc,
+    snapshot,
+    title,
+    changeTitle,
+    commitTitle,
+  } = useDocumentSession({
+    document: documentAdapter,
+    seed: session,
+    raw: currentFacts.raw,
+    schema,
     onCaptured,
     onFailed: onVersionProblem,
+    onSaved: onPersisted,
+    onSaveError: onSaveProblem,
   });
 
   // When the text flips from a palindrome to not, offer the newest stored
@@ -258,32 +260,33 @@ export default function Editor({
     };
   }, [isPalindrome, hasLetters, session.docId, versions]);
 
-  const restoreText = useCallback(
-    (text: string) => {
-      editor?.commands.setContent(textToDoc(text));
-      editor?.commands.focus("end");
+  const restoreReading = useCallback(
+    async (text: string): Promise<ReplaceOutcome> => {
+      if (!doc) return "failed";
+      const outcome = await doc.replaceReading({ text });
+      if (outcome === "replaced") editor?.commands.focus("end");
+      return outcome;
     },
-    [editor],
+    [doc, editor],
   );
 
   const restoreFromStrip = () => {
-    if (!palindromeRestore) return;
+    if (!palindromeRestore || !doc) return;
     const text = palindromeRestore.text;
     setRestoreProblem(false);
     void (async () => {
-      const outcome = await saveVersion();
+      const outcome = await doc.replaceReading({ text });
       if (outcome === "failed" || outcome === "too_long") {
         setRestoreProblem(true);
         return;
       }
       setPalindromeRestore(null);
-      restoreText(text);
+      editor?.commands.focus("end");
     })();
   };
 
   // the star is the document's "saved" state; the confirmation is tied to the
   // text it was about, so editing hides it without an effect
-  const [saved, setSaved] = useState(session.starred);
   const [saveFeedback, setSaveFeedback] = useState<{
     raw: string;
     status: SaveStatus;
@@ -294,45 +297,29 @@ export default function Editor({
   const setStarred = useCallback(
     async (next: boolean) => {
       // the shortcut can fire while the document is empty; it must not index it
-      if (!currentFacts.hasLetters) return;
-      const already = saved;
-      // The star lands first: it is the user's action and the cheap write. The
-      // pinned snapshot follows, so a navigation right after the click cannot
-      // leave the document unsaved; a pin that cannot land still saves the
-      // document and raises the storage warning.
-      const ok = await documents.setStarred(session.docId, next);
-      if (ok) setSaved(next);
-      let kept: CaptureOutcome = "skipped";
-      if (next && ok) kept = await pinCurrent();
-      if (next && (kept === "failed" || kept === "too_long")) onVersionProblem();
-      const status: SaveStatus = !ok
-        ? "unavailable"
-        : !next
-          ? "removed"
-          : kept === "saved"
-            ? "saved"
-            : kept === "present" || already
-              ? "already"
-              : "savedNoVersion";
+      if (!doc || !currentFacts.hasLetters) return;
+      const outcome = await doc.setSaved(next);
+      const status: SaveStatus =
+        outcome.status === "unavailable"
+          ? "unavailable"
+          : outcome.status === "removed"
+            ? "removed"
+            : outcome.kept === "saved"
+              ? "saved"
+              : outcome.kept === "present" || outcome.alreadyStarred
+                ? "already"
+                : "savedNoVersion";
       setSaveFeedback({ raw: currentFacts.raw, status });
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => setSaveFeedback(null), FEEDBACK_MS);
     },
-    [
-      documents,
-      session.docId,
-      saved,
-      currentFacts.raw,
-      currentFacts.hasLetters,
-      pinCurrent,
-      onVersionProblem,
-    ],
+    [doc, currentFacts.raw, currentFacts.hasLetters],
   );
   // The button is the collection toggle; the shortcut only ever saves, so a
   // stray ⌘/Ctrl+S can never remove a document from the library.
   const toggleSaved = useCallback(() => {
-    void setStarred(!saved);
-  }, [setStarred, saved]);
+    void setStarred(!snapshot.starred);
+  }, [setStarred, snapshot.starred]);
   const saveShortcut = useCallback(() => {
     void setStarred(true);
   }, [setStarred]);
@@ -387,43 +374,65 @@ export default function Editor({
     editor?.chain().focus().redo().run();
   }, [editor]);
 
-  // Recovering replaces the editor with the text this tab lost. The reading
-  // that is on screen now is recorded first, so neither side disappears.
+  // Recovering replaces the editor with the text this tab lost. The session
+  // keeps the reading on screen as a version first and refuses when that copy
+  // cannot be made, so neither side disappears.
+  const [recoveryProblem, setRecoveryProblem] = useState(false);
+  // the in-tab conflict notice owns an active conflict; a recovery copy that
+  // matches the text on screen has nothing to offer and would otherwise flash
+  // right after "keep mine"
+  const recoveryCopy =
+    snapshot.conflict || snapshot.recoveryCopy?.text === currentFacts.raw
+      ? null
+      : snapshot.recoveryCopy;
   const recoverConflict = useCallback(() => {
-    if (!conflictCopy) return;
+    if (!doc) return;
+    setRecoveryProblem(false);
     void (async () => {
-      await captureNow("manual");
-      editor?.commands.setContent(conflictCopy.doc);
-      editor?.commands.focus("end");
-      clearConflictCopy(storage, session.docId);
-      setConflictCopy(null);
+      const outcome = await doc.recoverRecoveryCopy();
+      if (outcome === "replaced") {
+        editor?.commands.focus("end");
+      } else {
+        setRecoveryProblem(true);
+      }
     })();
-  }, [conflictCopy, captureNow, editor, storage, session.docId]);
+  }, [doc, editor]);
 
   const discardConflict = useCallback(() => {
-    clearConflictCopy(storage, session.docId);
-    setConflictCopy(null);
-  }, [storage, session.docId]);
+    doc?.discardRecoveryCopy();
+    setRecoveryProblem(false);
+  }, [doc]);
 
-  const onPersisted = useCallback(() => {
-    setRisk(null);
-    onSaved();
-  }, [onSaved]);
-  const { conflict, resolveConflict } = useEditorPersistence(editor, {
-    backend,
-    storage,
-    schema,
-    docId: session.docId,
-    revision: session.revision,
-    getText,
-    onSaved: onPersisted,
-    onSaveError: onSaveProblem,
-  });
-
-  if (!editor) return null;
+  if (!editor || !doc) return null;
+  const showTagline = snapshot.savedTitle.trim() === "";
 
   return (
     <>
+      {showTagline && (
+        <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
+          {t("app.tagline")}
+        </p>
+      )}
+      <div className={showTagline ? "mt-3" : "mt-1"}>
+        <label htmlFor="document-title" className="sr-only">
+          {t("editor.titleAria")}
+        </label>
+        <input
+          id="document-title"
+          type="text"
+          value={title}
+          onChange={(event) => changeTitle(event.target.value)}
+          onBlur={() => commitTitle()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
+          placeholder={t("editor.titlePlaceholder")}
+          className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-500 hover:border-gray-200 focus:border-violet-400 focus:bg-white focus:ring-2 focus:ring-violet-500 md:text-xl max-md:min-h-11"
+        />
+      </div>
       {challenge && challengeStatus && (
         <ChallengeBanner
           challenge={challenge.challenge}
@@ -432,9 +441,10 @@ export default function Editor({
           streak={challengeProgress?.current ?? 0}
         />
       )}
-      {conflictCopy ? (
+      {recoveryCopy ? (
         <ConflictRecovery
-          at={conflictCopy.at}
+          at={recoveryCopy.at}
+          failed={recoveryProblem}
           onRecover={recoverConflict}
           onDiscard={discardConflict}
         />
@@ -459,7 +469,9 @@ export default function Editor({
           challenge ? "mt-3 md:mt-4" : "mt-5 md:mt-8"
         }`}
       >
-        {conflict && <ConflictNotice onResolve={resolveConflict} />}
+        {snapshot.conflict && (
+          <ConflictNotice onResolve={(choice) => doc.resolveConflict(choice)} />
+        )}
         <EditorContent editor={editor} />
         <StatusBar
           facts={currentFacts}
@@ -469,13 +481,13 @@ export default function Editor({
           onToggleFinder={finder.toggle}
           triggerRef={finder.triggerRef}
           onSave={toggleSaved}
-          saved={saved}
+          saved={snapshot.starred}
           saveStatus={saveStatus}
           saveDisabled={storage === null || !currentFacts.hasLetters}
           historyOpen={historyOpen}
           onToggleHistory={toggleHistory}
           historyTriggerRef={historyRef}
-          onShared={() => void captureNow("share")}
+          onShared={() => void doc.captureNow("share")}
           canUndo={canUndo ?? false}
           canRedo={canRedo ?? false}
           onUndo={onUndo}
@@ -515,9 +527,9 @@ export default function Editor({
           historyRef.current?.focus();
         }}
         currentText={currentFacts.raw}
-        onSaveVersion={saveVersion}
-        revision={revision}
-        onRestore={restoreText}
+        onSaveVersion={doc.saveVersion}
+        revision={snapshot.versionRevision}
+        onRestore={restoreReading}
       />
 
       <EditorLegend />

@@ -21,4 +21,19 @@ describe("ConflictRecovery", () => {
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(onDiscard).toHaveBeenCalledTimes(1);
   });
+
+  test("explains a refused recovery when the current text cannot be kept", () => {
+    render(
+      <ConflictRecovery
+        at={new Date().toISOString()}
+        failed
+        onRecover={() => {}}
+        onDiscard={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Couldn’t restore: a copy of the current text needs to be kept first.",
+    );
+  });
 });
