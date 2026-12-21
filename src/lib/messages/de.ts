@@ -269,6 +269,8 @@ export const de: Table = {
   "saved.hint":
     "Gespeicherte Dokumente bleiben erhalten und werden nie aufgeräumt; sichere alles, damit das Löschen der Websitedaten nichts mitnimmt.",
   "saved.new": "Neues Dokument",
+  "saved.newWindow": "Neues Fenster",
+  "saved.openWindowDoc": "„{title}“ in einem neuen Fenster öffnen",
   "saved.search": "Deine Dokumente durchsuchen",
   "saved.searching": "Volltext wird durchsucht…",
   "saved.filterSaved": "Gespeichert",

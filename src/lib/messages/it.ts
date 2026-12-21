@@ -265,6 +265,8 @@ export const it: Table = {
   "saved.hint":
     "I documenti salvati restano e non vengono mai ripuliti; fai un backup di tutto così cancellare i dati del sito non li elimina.",
   "saved.new": "Nuovo documento",
+  "saved.newWindow": "Nuova finestra",
+  "saved.openWindowDoc": "Apri “{title}” in una nuova finestra",
   "saved.search": "Cerca nei tuoi documenti",
   "saved.searching": "Ricerca in tutto il testo…",
   "saved.filterSaved": "Salvati",

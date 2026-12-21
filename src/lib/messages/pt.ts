@@ -262,6 +262,8 @@ export const pt: Table = {
   "saved.hint":
     "Os documentos salvos ficam guardados e nunca são limpos; faça backup de tudo para que limpar os dados do site não apague nada.",
   "saved.new": "Novo documento",
+  "saved.newWindow": "Nova janela",
+  "saved.openWindowDoc": "Abrir “{title}” em uma nova janela",
   "saved.search": "Buscar nos seus documentos",
   "saved.searching": "Buscando em todo o texto…",
   "saved.filterSaved": "Salvos",

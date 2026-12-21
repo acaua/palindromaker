@@ -51,7 +51,10 @@ export default function HomePage() {
     const run = ++runRef.current;
     const current = (): boolean => runRef.current === run;
     void (async () => {
-      const { storage, prefs, documents, backend } = environment;
+      const { storage, prefs, documents, backend, windowSession } = environment;
+      // A window opened with ?new=1 gets its own blank document instead of
+      // resuming the document the other window is editing.
+      const freshWindow = new URLSearchParams(window.location.search).get("new") === "1";
       const fail = (error: unknown): void => {
         if (!current()) return;
         captureError(error, "launch");
@@ -68,6 +71,22 @@ export default function HomePage() {
         // expired trash is purged on the same load, before a document is chosen
         void trashFor(storage, documents).sweep();
 
+        if (freshWindow) {
+          const id = await createLocalDocument(environment, "");
+          if (!current()) {
+            if (id) {
+              void documents.remove(id).catch((error: unknown) => captureError(error, "launch"));
+            }
+            return;
+          }
+          if (!id) {
+            fail(new Error("Could not create a document"));
+            return;
+          }
+          void navigate({ to: "/d/$id", params: { id }, replace: true, search: {} });
+          return;
+        }
+
         const shared = readShareText(window.location.hash);
         if (shared) {
           const from = readFromParam(window.location.search);
@@ -76,6 +95,7 @@ export default function HomePage() {
             if (!current()) return;
             if (text !== null) {
               prefs.write({ lastDocId: from });
+              windowSession.write({ currentDocId: from, pendingDocId: "" });
               clearShareFragment();
               void navigate({ to: "/d/$id", params: { id: from }, replace: true, search: {} });
               return;
@@ -94,9 +114,23 @@ export default function HomePage() {
             return;
           }
           prefs.write({ lastDocId: id, pendingDocId: "" });
+          windowSession.write({ currentDocId: id, pendingDocId: "" });
           clearShareFragment();
           void navigate({ to: "/d/$id", params: { id }, replace: true, search: {} });
           return;
+        }
+
+        // this window remembers its own document first, so opening the app
+        // in a second window does not necessarily jump to the other one
+        const own = windowSession.read().currentDocId;
+        if (own) {
+          const text = await documents.readText(own);
+          if (!current()) return;
+          if (text !== null) {
+            void navigate({ to: "/d/$id", params: { id: own }, replace: true, search: {} });
+            return;
+          }
+          windowSession.write({ currentDocId: "" });
         }
 
         const last = prefs.read().lastDocId;
@@ -104,6 +138,7 @@ export default function HomePage() {
           const text = await documents.readText(last);
           if (!current()) return;
           if (text !== null) {
+            windowSession.write({ currentDocId: last });
             void navigate({ to: "/d/$id", params: { id: last }, replace: true, search: {} });
             return;
           }
@@ -120,6 +155,7 @@ export default function HomePage() {
           if (!current()) return;
           if (text === null) continue;
           prefs.write({ lastDocId: entry.id });
+          windowSession.write({ currentDocId: entry.id });
           void navigate({ to: "/d/$id", params: { id: entry.id }, replace: true, search: {} });
           return;
         }

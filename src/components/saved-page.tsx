@@ -63,7 +63,7 @@ const ACTION = buttonClass({ variant: "link", size: "sm" });
 // this is the one page that lists data which exists nowhere else.
 export default function SavedPage() {
   const environment = useAppEnvironment();
-  const { storage, documents, prefs } = environment;
+  const { storage, documents, prefs, windowSession } = environment;
   const { lang, t } = useI18n();
   const navigate = useNavigate();
   const view = useDocuments();
@@ -312,6 +312,7 @@ export default function SavedPage() {
     clearConflictCopy(storage, id);
     if (prefs.read().lastDocId === id) prefs.write({ lastDocId: "" });
     if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
+    if (windowSession.read().currentDocId === id) windowSession.write({ currentDocId: "" });
     setRemoved((previous) => [...previous, snapshot]);
     setTrashEntries(trash.list());
     // drain any pointer the ten-entry cap pushed out; the just-deleted one is
@@ -422,6 +423,14 @@ export default function SavedPage() {
                 <PlusIcon aria-hidden="true" className="h-4 w-4" />
                 {t("saved.new")}
               </button>
+              <a
+                href="/?new=1"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonClass({ variant: "secondary" })}
+              >
+                {t("saved.newWindow")}
+              </a>
               <button
                 ref={importRef}
                 type="button"
@@ -509,6 +518,14 @@ export default function SavedPage() {
                     <PlusIcon aria-hidden="true" className="h-4 w-4" />
                     {t("saved.new")}
                   </button>
+                  <a
+                    href="/?new=1"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonClass({ variant: "secondary" })}
+                  >
+                    {t("saved.newWindow")}
+                  </a>
                   <button
                     ref={importRef}
                     type="button"
@@ -678,6 +695,18 @@ export default function SavedPage() {
                               {t("saved.read")}
                             </button>
                           )}
+                          <a
+                            href={`/d/${meta.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={interpolate(t("saved.openWindowDoc"), {
+                              title: titleOf(meta),
+                            })}
+                            title={interpolate(t("saved.openWindowDoc"), { title: titleOf(meta) })}
+                            className={ACTION}
+                          >
+                            {t("saved.newWindow")}
+                          </a>
                           <button
                             type="button"
                             aria-label={interpolate(t("saved.deleteDoc"), {

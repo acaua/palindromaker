@@ -258,6 +258,8 @@ export const en = {
   "saved.hint":
     "Saved documents are kept and never cleaned up; back everything up so clearing site data can’t erase it.",
   "saved.new": "New document",
+  "saved.newWindow": "New window",
+  "saved.openWindowDoc": "Open “{title}” in a new window",
   "saved.search": "Search your documents",
   "saved.searching": "Searching all text…",
   "saved.filterSaved": "Saved",

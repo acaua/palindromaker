@@ -268,6 +268,8 @@ export const fr: Table = {
   "saved.hint":
     "Les documents enregistrés sont conservés et jamais nettoyés ; sauvegardez tout pour que l’effacement des données du site ne les emporte pas.",
   "saved.new": "Nouveau document",
+  "saved.newWindow": "Nouvelle fenêtre",
+  "saved.openWindowDoc": "Ouvrir « {title} » dans une nouvelle fenêtre",
   "saved.search": "Rechercher dans vos documents",
   "saved.searching": "Recherche dans tout le texte…",
   "saved.filterSaved": "Enregistrés",

@@ -124,6 +124,19 @@ describe("the library", () => {
     expect(screen.getByRole("dialog")).not.toBeNull();
   });
 
+  test("offers new-window actions for a blank document and for each row", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+    await renderLibrary();
+
+    const blank = screen.getByRole("link", { name: "New window" });
+    expect(blank.getAttribute("href")).toBe("/?new=1");
+    expect(blank.getAttribute("target")).toBe("_blank");
+
+    const row = screen.getByRole("link", { name: "Open “Level” in a new window" });
+    expect(row.getAttribute("href")).toBe("/d/one");
+    expect(row.getAttribute("target")).toBe("_blank");
+  });
+
   test("lists the saved collection by default, with drafts one tab away", async () => {
     seed(
       [

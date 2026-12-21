@@ -49,6 +49,16 @@ export const localStorageOrNull = (): StorageLike | null => {
   }
 };
 
+// sessionStorage is per tab/window: the app keeps the one document this
+// window is looking at there so two windows can edit different palindromes.
+export const sessionStorageOrNull = (): StorageLike | null => {
+  try {
+    return typeof sessionStorage === "undefined" ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+};
+
 // the raw stored string, or null when storage is unavailable, the key is
 // absent, or reading it fails
 export const readRaw = (storage: Pick<Storage, "getItem"> | null, key: string): string | null => {
