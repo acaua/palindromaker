@@ -72,6 +72,8 @@ test("the save shortcut does not index an empty document", async ({ page }) => {
   await openSaved(page);
   await page.getByRole("button", { name: "New document" }).click();
   await expect(editor(page)).toBeVisible();
+  // the first document in an empty library starts from the sample; clear it
+  await clearEditor(page);
   await editor(page).click();
   await page.keyboard.press("ControlOrMeta+s");
 
