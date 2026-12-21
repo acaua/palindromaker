@@ -98,6 +98,7 @@ export const de: Table = {
   "forkNotice.dismiss": "Schließen",
   "edit.undo": "Rückgängig",
   "edit.redo": "Wiederholen",
+  "menu.more": "Mehr",
   "share.label": "Teilen",
   "share.copyText": "Text kopieren",
   "share.copyLink": "Link kopieren",

@@ -3,12 +3,12 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { editor, replaceAll, saved } from "./helpers";
+import { chooseMore, editor, replaceAll, saved } from "./helpers";
 
 const PALINDROME = "A man, a plan, a canal: Panama";
 
 const openHistory = async (page: Page) => {
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await chooseMore(page, "History");
   const panel = page.getByRole("region", { name: "Version history" });
   await expect(panel).toBeVisible();
   return panel;
@@ -74,7 +74,7 @@ test("breaking a palindrome offers the kept version and restores it", async ({ p
   const panel = await openHistory(page);
   await panel.getByRole("button", { name: "Keep version" }).click();
   await expect(panel.getByText(PALINDROME)).toBeVisible();
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await chooseMore(page, "History");
 
   await editor(page).click();
   await page.keyboard.press("End");
@@ -94,7 +94,7 @@ test("dismissing the palindrome restore strip keeps it hidden", async ({ page })
   const panel = await openHistory(page);
   await panel.getByRole("button", { name: "Keep version" }).click();
   await expect(panel.getByText(PALINDROME)).toBeVisible();
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await chooseMore(page, "History");
 
   await editor(page).click();
   await page.keyboard.press("End");

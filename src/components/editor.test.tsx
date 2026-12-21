@@ -54,6 +54,8 @@ const makeFinder = (open = false): FinderHandle => ({
   triggerRef: { current: null } as RefObject<HTMLButtonElement | null>,
 });
 
+const openMore = async () => fireEvent.click(await screen.findByRole("button", { name: "More" }));
+
 const renderEditor = (
   session: SessionSeed,
   challenge: AttachedChallenge | null = null,
@@ -128,6 +130,17 @@ describe("Editor", () => {
         value: original,
       });
     }
+  });
+
+  test("the legend explains only the colors on screen", async () => {
+    renderEditor(makeSession());
+    expect(await screen.findByText("center of the palindrome")).not.toBeNull();
+    expect(screen.queryByText("still to match")).toBeNull();
+
+    cleanup();
+    renderEditor(makeSession({ content: textToDoc("hello world") }));
+    expect(await screen.findByText("still to match")).not.toBeNull();
+    expect(screen.queryByText("center of the palindrome")).toBeNull();
   });
 
   test("the footer reports a palindrome", async () => {
@@ -232,6 +245,7 @@ describe("Editor", () => {
     );
     renderEditor(makeSession({ content: textToDoc(long) }));
 
+    await openMore();
     const save = await screen.findByRole("button", { name: "Save" });
     expect(save.getAttribute("disabled")).toBeNull();
     fireEvent.click(save);
@@ -269,14 +283,16 @@ describe("Editor", () => {
     );
     renderEditor(makeSession({ starred: true }));
 
+    await openMore();
     const saved = await screen.findByRole("button", { name: "Saved" });
     expect(saved.getAttribute("aria-pressed")).toBe("true");
     expect(saved.getAttribute("title")).toBe("Remove from your library (kept versions stay)");
 
     fireEvent.click(saved);
 
-    expect(await screen.findByRole("button", { name: "Save" })).not.toBeNull();
-    expect(screen.getByText(/Removed from your library/)).not.toBeNull();
+    expect(await screen.findByText(/Removed from your library/)).not.toBeNull();
+    await openMore();
+    expect(screen.getByRole("button", { name: "Save" })).not.toBeNull();
     await waitFor(() => {
       const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
         documents: Array<{ id: string; starred: boolean }>;
@@ -490,7 +506,7 @@ describe("Editor", () => {
     fireEvent.keyDown(window, { key: "s", ctrlKey: true });
 
     await waitFor(() => expect(localStorage.getItem(DOCS_INDEX_KEY)).not.toBeNull());
-    expect(screen.getByRole("button", { name: "Saved" })).not.toBeNull();
+    expect(await screen.findByText(/^Saved to your library/)).not.toBeNull();
   });
 
   test("a typed title is kept on commit and hides the tagline", async () => {

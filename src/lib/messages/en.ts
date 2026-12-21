@@ -96,6 +96,7 @@ export const en = {
   "forkNotice.dismiss": "Dismiss",
   "edit.undo": "Undo",
   "edit.redo": "Redo",
+  "menu.more": "More",
   "share.label": "Share",
   "share.copyText": "Copy text",
   "share.copyLink": "Copy link",

@@ -77,6 +77,8 @@ const Harness = ({
   );
 };
 
+const openMore = () => fireEvent.click(screen.getByRole("button", { name: "More" }));
+
 const shareTrigger = () => screen.getByRole("button", { name: "Share" });
 
 const openMenu = async () => {
@@ -92,6 +94,7 @@ describe("StatusBar save", () => {
     const onSave = vi.fn();
     render(<Harness value={facts()} onSave={onSave} />);
 
+    openMore();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(onSave).toHaveBeenCalledTimes(1);
@@ -100,14 +103,16 @@ describe("StatusBar save", () => {
   test("disabled when there is nothing savable", () => {
     render(<Harness value={facts({ hasLetters: false })} saveDisabled />);
 
+    openMore();
     expect(screen.getByRole("button", { name: "Save" }).getAttribute("disabled")).toBe("");
   });
 
-  test("a saved text swaps the label and announces it", () => {
+  test("a save says so in place of the status, and the menu row turns to Saved", () => {
     const { container } = render(<Harness value={facts()} saved saveStatus="saved" />);
 
+    openMore();
     expect(screen.getByRole("button", { name: "Saved" })).not.toBeNull();
-    expect(container.querySelector('span[role="status"].sr-only')?.textContent).toContain(
+    expect(container.querySelector('span[role="status"]')?.textContent).toContain(
       "Saved to your library — a version was kept.",
     );
   });
@@ -119,13 +124,14 @@ describe("StatusBar save", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(onUndo).toHaveBeenCalledTimes(1);
+    openMore();
     expect(screen.getByRole("button", { name: "Redo" }).getAttribute("disabled")).toBe("");
   });
 
   test("a save without a kept version still says the document was saved", () => {
     const { container } = render(<Harness value={facts()} saved saveStatus="savedNoVersion" />);
 
-    expect(container.querySelector('span[role="status"].sr-only')?.textContent).toContain(
+    expect(container.querySelector('span[role="status"]')?.textContent).toContain(
       "Saved to your library, but a version couldn’t be kept.",
     );
   });
@@ -141,12 +147,14 @@ describe("StatusBar save", () => {
     const onToggleHistory = vi.fn();
     render(<Harness value={facts()} onToggleHistory={onToggleHistory} />);
 
+    openMore();
     fireEvent.click(screen.getByRole("button", { name: "History" }));
 
     expect(onToggleHistory).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "History" }).getAttribute("aria-expanded")).toBe(
-      "false",
-    );
+    // the menu closes and the focus returns to it, where the drawer will too
+    const more = screen.getByRole("button", { name: "More" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(more);
   });
 });
 

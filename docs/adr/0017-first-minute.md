@@ -26,8 +26,13 @@ The app serves first-time and experienced writers from one editor.
   announces only the change of state. Gaps over 600 letters are not counted.
 - **The editor's Gap is amber, the reader's stays red.** The span is the same;
   only a text presented as finished is shown as broken.
+- **The toolbar holds what every line needs.** Status, Undo, Find words and
+  Share stay on the card; Redo, Save and History sit behind More. The legend
+  explains only the colors on screen, so a blank page has none.
 
 ## Consequences
 
+- Save is one tap further away; the shortcut is unchanged, and drafts still
+  save themselves.
 - Text typed whole in the default mode is doubled; the hint line is what says
   so. E2E tests that type whole texts switch to writing freely first.

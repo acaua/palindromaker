@@ -10,9 +10,12 @@ import { lettersLeftText } from "@/lib/i18n";
 // region, which only announces the change of state.
 export default function WritingStatus({
   facts,
+  notice = null,
   className = "",
 }: {
   facts: Pick<EditorFacts, "hasLetters" | "isPalindrome" | "lettersLeft">;
+  // a passing message (a save) that takes the place of the status
+  notice?: string | null;
   className?: string;
 }) {
   const { t, lang } = useI18n();
@@ -22,7 +25,8 @@ export default function WritingStatus({
 
   return (
     <span className={`flex items-center gap-2 text-sm font-medium text-gray-700 ${className}`}>
-      {unfinished && (
+      {notice !== null && <span role="status">{notice}</span>}
+      {notice === null && unfinished && (
         <EllipsisHorizontalCircleIcon
           aria-hidden="true"
           className="h-4 w-4 shrink-0 text-gray-500"
@@ -33,7 +37,7 @@ export default function WritingStatus({
         aria-live="polite"
         className={`flex items-center gap-2 ${
           !hasLetters ? "text-gray-500" : isPalindrome ? "text-green-700" : ""
-        } ${count === null ? "" : "sr-only"}`}
+        } ${count === null && notice === null ? "" : "sr-only"}`}
       >
         {!hasLetters ? (
           <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-full bg-gray-300" />
@@ -48,7 +52,7 @@ export default function WritingStatus({
               : "status.unfinished",
         )}
       </span>
-      {count !== null && <span data-letters-left={lettersLeft}>{count}</span>}
+      {notice === null && count !== null && <span data-letters-left={lettersLeft}>{count}</span>}
     </span>
   );
 }

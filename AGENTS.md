@@ -42,7 +42,7 @@ Toolchain lives in `vp` (installed automatically as a devDependency; scripts run
 - Oxlint lint/format config lives in the `lint`/`fmt` blocks of `vite.config.ts` (the ESLint rules were ported by `vp migrate`; `@eslint-react` runs through Oxlint's JS-plugin bridge). `jsx-a11y` is enabled natively; `prefer-tag-over-role` is off because the virtualized list and the live-status wrappers use explicit roles on purpose, and `reader.tsx` disables the two interaction rules for its deliberate tap-triggered, non-focusable text surface (the stepper is the accessible path).
 - Component tests use Testing Library only; there is no `jest-dom` or `user-event`, so assert on `textContent`/`getAttribute` and drive the UI with `fireEvent`.
 - `src/lib/` is framework-agnostic (no React); React hooks live in `src/hooks/` and components in `src/components/`.
-- Interactive controls are at least 44px on phones, via `max-md:min-h-11` (icon-only buttons also `max-md:min-w-11`); an inline control in a sentence needs `max-md:inline-flex max-md:items-center` as well, since `min-height` is ignored on an inline box. Where the layout leaves no room for it, the rule applies to the visible control, not the wrapper: `status-bar.tsx` hides its two `w-px` separators on phones because the row wraps there.
+- Interactive controls are at least 44px on phones, via `max-md:min-h-11` (icon-only buttons also `max-md:min-w-11`); an inline control in a sentence needs `max-md:inline-flex max-md:items-center` as well, since `min-height` is ignored on an inline box.
 
 ## Architecture
 
@@ -77,7 +77,7 @@ Per-module detail lives in [`docs/architecture.md`](docs/architecture.md); read 
   the panel's states, but never a row. `ResultRow` is exported for that
   reason and tested directly; the virtualization itself is only observable
   in Playwright.
-- A first visit has mirror editing on, so an e2e test that types a whole text must call `writeFreely(page)` first (`replaceAll` does), and one that needs a finished palindrome calls `loadExample(page)`: `/` opens blank.
+- A first visit has mirror editing on, so an e2e test that types a whole text must call `writeFreely(page)` first (`replaceAll` does), and one that needs a finished palindrome calls `loadExample(page)`: `/` opens blank. Redo, Save and History sit behind the card's More button (`chooseMore`, `saveToLibrary`).
 - The slow keystroke pacing in `e2e/palindromaker.spec.ts` is needed for
   ProseMirror's selection sync to keep up with synthetic CDP input; it is
   relied upon, don't "optimize" it away.

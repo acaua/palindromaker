@@ -98,6 +98,7 @@ export const it: Table = {
   "forkNotice.dismiss": "Chiudi",
   "edit.undo": "Annulla",
   "edit.redo": "Ripeti",
+  "menu.more": "Altre opzioni",
   "share.label": "Condividi",
   "share.copyText": "Copia testo",
   "share.copyLink": "Copia link",

@@ -23,6 +23,7 @@ import { countEvent } from "@/lib/goatcounter";
 import type { SessionSeed } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
+import { NO_HIGHLIGHTS, highlightsIn } from "@/lib/palindrome-extension";
 import { isSample, sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
 import type { Version, VersionKind } from "@/lib/versions";
@@ -120,6 +121,12 @@ export default function Editor({
     selector: ({ editor }) => (editor ? editorFacts(editor.state) : EMPTY_FACTS),
   });
   const currentFacts = facts ?? (editor ? editorFacts(editor.state) : EMPTY_FACTS);
+
+  // which colors are on screen, for the legend
+  const highlights = useEditorState({
+    editor,
+    selector: ({ editor }) => (editor ? highlightsIn(editor.state) : NO_HIGHLIGHTS),
+  });
 
   // primitives, so a keystroke that does not change availability never
   // re-renders the footer because of the selectors themselves
@@ -576,7 +583,7 @@ export default function Editor({
         onRestore={restoreReading}
       />
 
-      <EditorLegend />
+      <EditorLegend show={highlights ?? NO_HIGHLIGHTS} />
       <WordFinder
         open={finder.open}
         onClose={finder.close}

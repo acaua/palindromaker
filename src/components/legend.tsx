@@ -4,6 +4,9 @@ import { MIRROR_MATCH_MARKERS, MIRROR_MATCH_ORDER } from "@/components/mirror-ma
 import { useI18n } from "@/hooks/use-i18n";
 import { letterClasses } from "@/lib/letter-palette";
 import type { LetterRole } from "@/lib/letter-palette";
+import type { Highlights } from "@/lib/palindrome-extension";
+
+const ALL: Highlights = { center: true, gap: true, mirror: true };
 
 const item = "flex items-center gap-1.5";
 const sample = "inline-block px-1.5 py-1 font-mono text-sm leading-5 text-gray-900";
@@ -56,28 +59,33 @@ function ColorLegend({
   gap,
   gapLabel,
   mirrorLabel,
+  show = ALL,
 }: {
   ariaLabel: string;
   gap: LetterRole["gap"];
   gapLabel: string;
   mirrorLabel: string;
+  show?: Highlights;
 }) {
   const { t } = useI18n();
   return (
     <footer
       aria-label={ariaLabel}
-      // phones stack the three rows: wrapping left one row stranded on a line
-      // of its own, at a different place in every language
-      className="mt-5 flex flex-wrap items-center justify-start gap-x-4 gap-y-1 text-xs text-gray-500 max-md:flex-col max-md:items-start"
+      // the editor's rows come and go with the colors, the caret's last so the
+      // others never move; the reserved height keeps the finder below still
+      className="mt-5 flex min-h-7 flex-wrap content-start items-center justify-start gap-x-4 gap-y-1 text-xs text-gray-500 max-md:min-h-15"
     >
-      <LegendRow samples={[{ center: "both" }]}>{t("legend.center")}</LegendRow>
-      <LegendRow samples={[{ gap }]}>{gapLabel}</LegendRow>
-      <LegendRow samples={[{ mirror: "pivot" }, { mirror: "mirror" }]}>{mirrorLabel}</LegendRow>
+      {show.center && <LegendRow samples={[{ center: "both" }]}>{t("legend.center")}</LegendRow>}
+      {show.gap && <LegendRow samples={[{ gap }]}>{gapLabel}</LegendRow>}
+      {show.mirror && (
+        <LegendRow samples={[{ mirror: "pivot" }, { mirror: "mirror" }]}>{mirrorLabel}</LegendRow>
+      )}
     </footer>
   );
 }
 
-export function EditorLegend() {
+// only the colors on screen: a blank page has nothing to explain
+export function EditorLegend({ show }: { show: Highlights }) {
   const { t } = useI18n();
   return (
     <ColorLegend
@@ -85,6 +93,7 @@ export function EditorLegend() {
       gap="open"
       gapLabel={t("legend.toMatch")}
       mirrorLabel={t("legend.caretMirror")}
+      show={show}
     />
   );
 }

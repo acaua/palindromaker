@@ -4,7 +4,14 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { editor, expectNoHorizontalOverflow, replaceAll, saved } from "./helpers";
+import {
+  chooseMore,
+  editor,
+  expectNoHorizontalOverflow,
+  replaceAll,
+  saved,
+  saveToLibrary,
+} from "./helpers";
 import { CONTENT_DB_NAME } from "@/lib/content-backend";
 import { DOCS_INDEX_KEY } from "@/lib/documents";
 import { textToDoc } from "@/lib/share-link";
@@ -58,8 +65,7 @@ test("a document past the share cap still saves", async ({ page }) => {
   await page.keyboard.insertText(longText);
   await saved(page, longText);
 
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await saveToLibrary(page);
 
   await openSaved(page);
   await expect(page.getByText("1 document")).toBeVisible();
@@ -88,15 +94,15 @@ test("versions are captured and restored in place", async ({ page }) => {
   await saved(page, "guitar solo");
 
   // an explicit version keeps the test independent of the idle timer
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await chooseMore(page, "History");
   const panel = page.getByRole("region", { name: "Version history" });
   await panel.getByRole("button", { name: "Keep version" }).click();
   await expect(panel.getByText("guitar solo")).toBeVisible();
 
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await chooseMore(page, "History");
   await replaceAll(page, "guitar solo!");
   await saved(page, "guitar solo!");
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await chooseMore(page, "History");
   await panel.getByRole("button", { name: "Keep version" }).click();
 
   const entries = panel.getByRole("button", { name: "Restore" });
@@ -110,14 +116,14 @@ test("a new document can be deleted and undone", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "noon");
   await saved(page, "noon");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await saveToLibrary(page);
 
   await openSaved(page);
   await page.getByRole("button", { name: "New document" }).click();
   await expect(editor(page)).toBeVisible();
   await replaceAll(page, "level");
   await saved(page, "level");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await saveToLibrary(page);
 
   await openSaved(page);
   await expect(page.getByText("2 documents")).toBeVisible();
@@ -132,8 +138,7 @@ test("a deleted document waits in the trash across a reload", async ({ page }) =
   await page.goto("/");
   await replaceAll(page, "noon");
   await saved(page, "noon");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await saveToLibrary(page);
 
   await openSaved(page);
   await page.getByRole("button", { name: "Delete" }).first().click();
@@ -152,9 +157,8 @@ test("a deleted document's URL opens the restore card, not the editor", async ({
   await page.goto("/");
   await replaceAll(page, "noon");
   await saved(page, "noon");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await saveToLibrary(page);
   const docPath = new URL(page.url()).pathname;
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
 
   await openSaved(page);
   await page.getByRole("button", { name: "Delete" }).first().click();
@@ -182,8 +186,7 @@ test("Read then Edit this returns to the document instead of duplicating it", as
   await page.goto("/");
   await replaceAll(page, PALINDROME);
   await saved(page, PALINDROME);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await saveToLibrary(page);
   const docPath = new URL(page.url()).pathname;
 
   await openSaved(page);
@@ -237,8 +240,7 @@ test("a backup downloads, survives cleared storage and imports with its stars", 
   await page.goto("/");
   await replaceAll(page, PALINDROME);
   await saved(page, PALINDROME);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await saveToLibrary(page);
 
   await openSaved(page);
   const [download] = await Promise.all([

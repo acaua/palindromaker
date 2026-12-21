@@ -97,6 +97,7 @@ export const pt: Table = {
   "forkNotice.dismiss": "Dispensar",
   "edit.undo": "Desfazer",
   "edit.redo": "Refazer",
+  "menu.more": "Mais opções",
   "share.label": "Compartilhar",
   "share.copyText": "Copiar texto",
   "share.copyLink": "Copiar link",

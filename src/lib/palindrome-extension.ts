@@ -177,3 +177,22 @@ export const Palindrome = Extension.create({
     return [createPalindromePlugin()];
   },
 });
+
+// The roles painted right now, so the legend explains only those.
+export interface Highlights {
+  center: boolean;
+  gap: boolean;
+  mirror: boolean;
+}
+
+export const NO_HIGHLIGHTS: Highlights = { center: false, gap: false, mirror: false };
+
+export const highlightsIn = (state: EditorState): Highlights => {
+  const analysis = palindromePluginKey.getState(state)?.analysis;
+  if (!analysis) return NO_HIGHLIGHTS;
+  return {
+    center: analysis.reading.center !== undefined,
+    gap: analysis.reading.gap !== undefined,
+    mirror: computeCaretDecorations(state, analysis).length > 0,
+  };
+};

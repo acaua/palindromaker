@@ -37,6 +37,17 @@ export async function writeFreely(page: Page) {
 export const loadExample = (page: Page) =>
   page.getByRole("button", { name: "Try an example" }).click();
 
+// Redo, Save and History live behind the card's More button
+export async function chooseMore(page: Page, name: "Redo" | "Save" | "Saved" | "History") {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
+export async function saveToLibrary(page: Page) {
+  await chooseMore(page, "Save");
+  await expect(page.getByText(/^Saved to your library/)).toBeVisible();
+}
+
 export async function typeText(page: Page, text: string) {
   await page.keyboard.type(text, { delay: 30 });
 }

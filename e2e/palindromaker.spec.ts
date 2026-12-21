@@ -1,7 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { editor, loadExample, replaceAll, saved, typeText, writeFreely } from "./helpers";
+import {
+  chooseMore,
+  editor,
+  loadExample,
+  replaceAll,
+  saved,
+  typeText,
+  writeFreely,
+} from "./helpers";
 import { mirrorWord } from "@/lib/mirror-word";
 import { SAMPLE_CONTENT, SAMPLE_CONTENT_PT } from "@/lib/sample";
 
@@ -65,11 +73,20 @@ test("has no automatically detectable accessibility violations", async ({ page }
 
 test("shows a legend explaining the highlights", async ({ page }) => {
   await openFinder(page);
-  const editorLegend = page.locator('footer[aria-label="editor legend"]');
+  const legend = page.locator('footer[aria-label="editor legend"]');
 
-  for (const label of ["center of the palindrome", "still to match", "mirror of your cursor"]) {
-    await expect(editorLegend).toContainText(label);
-  }
+  // a blank page has nothing to explain
+  await expect(legend).toHaveText("");
+
+  await replaceAll(page, "abca");
+  await expect(legend).toContainText("still to match");
+  await expect(legend).not.toContainText("mirror of your cursor");
+  await page.keyboard.press("ArrowLeft");
+  await expect(legend).toContainText("mirror of your cursor");
+
+  await replaceAll(page, "abba");
+  await expect(legend).toContainText("center of the palindrome");
+  await expect(legend).not.toContainText("still to match");
 
   const finderLegend = page.locator('footer[aria-label="word finder legend"]');
   for (const label of ["its mirror is also a word", "the word is a palindrome"]) {
@@ -314,18 +331,16 @@ test.describe("two tabs", () => {
   });
 });
 
-test("undo and redo work from the footer", async ({ page }) => {
+test("undo and redo work from the card", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "level");
 
   const undo = page.getByRole("button", { name: "Undo" });
-  const redo = page.getByRole("button", { name: "Redo" });
   await expect(undo).toBeEnabled();
   await undo.click();
   await expect(editor(page)).not.toContainText("level");
 
-  await expect(redo).toBeEnabled();
-  await redo.click();
+  await chooseMore(page, "Redo");
   await expect(editor(page)).toContainText("level");
 });
 
@@ -334,7 +349,6 @@ test("the header links keep the editor and its undo history", async ({ page }) =
   await replaceAll(page, "level");
 
   const undo = page.getByRole("button", { name: "Undo" });
-  const redo = page.getByRole("button", { name: "Redo" });
 
   // both the brand and the Editor entry point at the document already open,
   // so the editor is not unmounted and its history survives
@@ -345,8 +359,7 @@ test("the header links keep the editor and its undo history", async ({ page }) =
   await expect(editor(page)).not.toContainText("level");
 
   await page.getByRole("link", { name: "Write" }).click();
-  await expect(redo).toBeEnabled();
-  await redo.click();
+  await chooseMore(page, "Redo");
   await expect(editor(page)).toContainText("level");
 });
 
@@ -372,40 +385,25 @@ test("the footer stays tappable on a phone", async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 
-  // every footer control keeps the 44px touch target on a phone
-  for (const name of [
-    "Undo",
-    "Redo",
-    "History",
-    "Save",
-    "Share",
-    "Find words",
-    "Mirror as I type",
-  ]) {
+  // every control keeps the 44px touch target on a phone
+  for (const name of ["Undo", "More", "Share", "Find words", "Mirror as I type"]) {
     const box = await page.getByRole("button", { name, exact: true }).boundingBox();
-    expect(box).not.toBeNull();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
+    expect(box?.width ?? 0, name).toBeGreaterThanOrEqual(44);
   }
-  // the icon-only controls are square enough to hit
-  for (const name of ["Undo", "Redo", "History"]) {
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await more.click();
+  for (const name of ["Redo", "Save", "History"]) {
     const box = await page.getByRole("button", { name, exact: true }).boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
   }
-
-  // undo, redo and the clock wrap as one unit; none may sit on its own row
-  const times = await Promise.all(
-    ["Undo", "Redo", "History"].map((name) =>
-      page.getByRole("button", { name, exact: true }).boundingBox(),
-    ),
-  );
-  const [undo, redo, history] = times;
-  expect(undo).not.toBeNull();
-  expect(Math.abs((undo?.y ?? 0) - (redo?.y ?? 0))).toBeLessThan(1);
-  expect(Math.abs((undo?.y ?? 0) - (history?.y ?? 0))).toBeLessThan(1);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
 
   // the status changes length with every letter; the controls must not move
   const box = async (name: string) => page.getByRole("button", { name, exact: true }).boundingBox();
-  const names = ["Undo", "Save", "Share", "Find words"];
+  const names = ["Undo", "More", "Share", "Find words"];
   const offsets = async () => {
     const card = await editor(page).boundingBox();
     const boxes = await Promise.all(names.map(box));
@@ -415,6 +413,9 @@ test("the footer stays tappable on a phone", async ({ page }) => {
   await replaceAll(page, "never odd or");
   await expect(lettersLeft(page)).toHaveText("4 letters left to match");
   expect(await offsets()).toEqual(blank);
+  // two rows: the status with undo and More, then find words and share
+  expect(blank[0]).toBe(blank[1]);
+  expect(blank[2]).toBe(blank[3]);
 });
 
 test("keeps working when the browser blocks site storage", async ({ page }) => {
