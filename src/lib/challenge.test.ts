@@ -174,6 +174,30 @@ describe("challengeForDay", () => {
     expect([first.id, second.id, other.id]).not.toHaveLength(1);
   });
 
+  test("shows the whole pool before any prompt returns", () => {
+    for (const { code } of LANGUAGES) {
+      const size = CHALLENGES[code].length;
+      // across a year end and both daylight-saving changes
+      const ids = Array.from(
+        { length: 400 },
+        (_, offset) => challengeForDay(code, new Date(2026, 8, 1 + offset, 12)).id,
+      );
+      for (let start = 0; start + size <= ids.length; start += 1) {
+        expect(new Set(ids.slice(start, start + size)).size).toBe(size);
+      }
+    }
+  });
+
+  test("keeps the same prompt from the first to the last minute of a day", () => {
+    const early = challengeForDay("en", new Date(2026, 11, 8, 0, 0, 1));
+    const late = challengeForDay("en", new Date(2026, 11, 8, 23, 59, 59));
+    expect(early.id).toBe(late.id);
+  });
+
+  test("still picks a prompt when the clock is set before 1970", () => {
+    expect(CHALLENGES.en).toContain(challengeForDay("en", new Date(1969, 5, 3, 12)));
+  });
+
   test("always returns a pool member", () => {
     for (const { code } of LANGUAGES) {
       const pool = CHALLENGES[code];

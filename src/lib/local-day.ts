@@ -31,6 +31,12 @@ export const previousDayKey = (day: string): string => {
   return dayKey(parsed);
 };
 
+// a running number for a local calendar day: consecutive days differ by exactly
+// one. Counted in UTC from the local date's parts, so a DST change cannot make
+// a day longer or shorter than a day.
+export const dayNumber = (date: Date): number =>
+  Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+
 // a local-noon Date for a day key, for callers that need to ask a date-based
 // question (challenge selection, for example) about a stored day
 export const dateForKey = (day: string): Date => {

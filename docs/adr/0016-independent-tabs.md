@@ -30,7 +30,9 @@ established patterns).
   `windowSession.currentDocId`, `prefs.lastDocId` or the newest library
   document. A shared `#t=` fragment still creates a document from the
   fragment and `/?from=<id>#t=…` still returns to that document; `?new=1` is an
-  alias. Refresh still reopens the tab's own `/d/:id`.
+  alias. A blank new document offers the last edited one below its card
+  (`lastEditedDocument`, skipping documents live in another tab); going back is
+  the user's choice, never automatic. Refresh still reopens the tab's own `/d/:id`.
 - **First-run guide only.** `seedForNewDocument`/`startNewDocument` seed the
   localized sample palindrome only while the library index is empty and no
   document is remembered (a dangling `lastDocId` counts as none); once anything

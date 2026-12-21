@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 
 import type { AppEnvironment } from "@/lib/app-environment";
 import { copyTitleOf, recoverySinkFor } from "@/lib/documents";
+import type { DocumentMeta } from "@/lib/documents";
 import type { UiLanguage } from "@/lib/i18n";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { readJournal } from "@/lib/journal";
@@ -88,6 +89,23 @@ export const startNewDocument = async (
   lang: UiLanguage,
 ): Promise<string | null> =>
   createLocalDocument(environment, await seedForNewDocument(environment, lang));
+
+// What a blank new palindrome offers to go back to: the document edited most
+// recently, saved or not. A document with no letters has nothing to continue,
+// and one open in another tab would only lead to the open-elsewhere card.
+export const lastEditedDocument = async (
+  { documents, presence }: Pick<AppEnvironment, "documents" | "presence">,
+  currentId: string,
+): Promise<DocumentMeta | null> => {
+  const candidates = documents
+    .index()
+    .index.documents.filter((entry) => entry.id !== currentId && entry.letterCount > 0)
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  for (const entry of candidates) {
+    if (!(await presence.isLiveElsewhere(entry.id))) return entry;
+  }
+  return null;
+};
 
 // Copy a stored reading into a fresh unstarred draft (the open-elsewhere
 // card's "Open a copy"). The new id is claimed before the write so a recovery

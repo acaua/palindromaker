@@ -112,6 +112,10 @@ test("today's challenge completes, records the streak and returns as completed",
   await typeText(page, seed ? solution.slice(seed.length) : solution);
 
   await expect(page.getByText("Challenge complete — streak 1")).toBeVisible();
+  // the finished prompt offers the Share menu where the result is announced
+  await page.getByRole("button", { name: "Share this palindrome" }).click();
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page.goto("/daily");
   await expect(page.getByText("Completed today", { exact: true })).toBeVisible();
@@ -209,8 +213,13 @@ test("the daily page and the challenge banner pass the accessibility audit", asy
   await expect(page.getByRole("heading", { name: "Daily challenge" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-  await startPractice(page);
+  const chosen = await startPractice(page);
   await expect(page.getByText("Practice challenge")).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await editor(page).click();
+  await typeText(page, containsText[chosen.id]);
+  await expect(page.getByRole("button", { name: "Share this palindrome" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
@@ -224,7 +233,16 @@ test("the daily page fits a phone without horizontal overflow", async ({ page })
 
 test("the challenge banner fits a phone without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 720 });
-  await startPractice(page);
+  const chosen = await startPractice(page);
 
+  await expectNoHorizontalOverflow(page);
+
+  // the completed banner's menu opens from the left of the screen
+  await editor(page).click();
+  await typeText(page, containsText[chosen.id]);
+  await page.getByRole("button", { name: "Share this palindrome" }).click();
+  const box = await page.getByRole("button", { name: "Copy link" }).boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
   await expectNoHorizontalOverflow(page);
 });

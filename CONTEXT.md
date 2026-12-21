@@ -131,7 +131,7 @@ _Avoid_: export, sync
 The document `/d/:id` edits.
 
 **Window session**:
-The per-window pointers kept in `sessionStorage`: the current document this window is editing and the pending document it created. `/` always starts a new palindrome; cleaning up a pending draft never touches another window's draft or one live in another tab (a duplicated tab inherits a copy of the pointers). Preferences stay shared.
+The per-window pointers kept in `sessionStorage`: the current document this window is editing and the pending document it created. `/` always starts a new palindrome, and a blank one offers to continue the document edited last; cleaning up a pending draft never touches another window's draft or one live in another tab (a duplicated tab inherits a copy of the pointers). Preferences stay shared.
 
 **Share card**:
 The picture the Share menu renders from a finished palindrome: its text with the center and outermost mirror pair highlighted, a brand mark, an optional QR code linking to the `/p` link, and a clear non-colour cue for each highlighted role. The QR code is opt-in and off by default.
@@ -157,7 +157,7 @@ A prompt for one day's writing: a palindrome that also contains a word, starts o
 _Avoid_: task, puzzle (a puzzle implies a solver; the challenge is still written by hand)
 
 **Challenge pool**:
-The curated prompts for one dictionary language, written in that language. Prompts are hand-picked, never generated from the word lists, and the day's pick is deterministic from the local date and the language.
+The curated prompts for one dictionary language, written in that language. Prompts are hand-picked, never generated from the word lists, and the day's pick is deterministic from the local date and the language, and a prompt returns only after the whole pool has been shown.
 _Avoid_: generator, wordlist
 
 **Challenge language**:

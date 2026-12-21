@@ -269,6 +269,7 @@ export const it: Table = {
   "editor.titleAria": "Titolo del documento",
   "editor.titlePlaceholder": "Aggiungi un titolo",
   "editor.untitled": "Palindromo senza titolo",
+  "continue.last": "Continua “{title}”",
   "deleted.title": "Questo documento è stato eliminato",
   "deleted.hint": "Ripristinalo per continuare a lavorare, oppure eliminalo definitivamente.",
   "deleted.restore": "Ripristina",
