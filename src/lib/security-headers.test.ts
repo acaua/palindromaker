@@ -37,16 +37,16 @@ describe("deployed CSP", () => {
     expect(headersDirective("connect-src")).toContain("https://*.ingest.de.sentry.io");
   });
 
-  test("script-src allowlists GoatCounter and the Cloudflare Web Analytics beacon", () => {
+  test("script-src allowlists GoatCounter but blocks the Cloudflare Web Analytics beacon", () => {
     const scriptSrc = headersDirective("script-src");
     expect(scriptSrc).toContain("https://gc.zgo.at");
-    // Cloudflare's automatic beacon uses a versioned path under
-    // /beacon.min.js; the origin covers all of them.
-    expect(scriptSrc).toContain("https://static.cloudflareinsights.com");
+    // Cloudflare injects its automatic Web Analytics beacon on the proxied
+    // site; leaving its script origin out blocks the beacon so local document
+    // paths never reach Cloudflare RUM.
+    expect(scriptSrc).not.toContain("https://static.cloudflareinsights.com");
   });
 
-  test("connect-src keeps 'self' for the automatic Cloudflare Web Analytics beacon", () => {
-    // Automatic injection posts to the site's own /cdn-cgi/rum endpoint.
+  test("connect-src keeps 'self' for the app's own requests", () => {
     expect(headersDirective("connect-src")).toContain("'self'");
   });
 

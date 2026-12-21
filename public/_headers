@@ -8,14 +8,14 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Besides its own assets, GoatCounter, and the Cloudflare Web Analytics beacon
-# Cloudflare injects on the proxied site, the app fetches posts from the
-# Bluesky API, embeds posts in iframes from the Bluesky embed host, and sends
-# error reports to Sentry's EU ingest host. Automatic Web Analytics reports to
-# this origin's /cdn-cgi/rum, already covered by connect-src 'self'. Inline
-# styles are needed for the virtualized result rows' dynamic positions.
+# Besides its own assets, GoatCounter, the Bluesky API and embeds, and
+# Sentry's EU ingest host, Cloudflare injects its automatic Web Analytics
+# beacon on the proxied site. Its script origin is deliberately NOT
+# allowlisted: the beacon is blocked here so local document paths never reach
+# Cloudflare RUM (other sites on the zone are unaffected). Inline styles are
+# needed for the virtualized result rows' dynamic positions.
 /*
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; connect-src 'self' https://api.bsky.app https://*.goatcounter.com https://*.ingest.de.sentry.io; font-src 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://embed.bsky.app; img-src 'self' data:; object-src 'none'; script-src 'self' https://gc.zgo.at https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; connect-src 'self' https://api.bsky.app https://*.goatcounter.com https://*.ingest.de.sentry.io; font-src 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://embed.bsky.app; img-src 'self' data:; object-src 'none'; script-src 'self' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; upgrade-insecure-requests
   Permissions-Policy: camera=(), geolocation=(), microphone=()
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
