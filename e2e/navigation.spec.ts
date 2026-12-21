@@ -45,6 +45,9 @@ test("serves robots.txt as a valid plain-text file, not the app shell", async ({
   expect(response.headers()["content-type"]).toContain("text/plain");
   const body = await response.text();
   expect(body).toContain("User-agent: *");
+  expect(body).toContain("Disallow: /d/");
+  // a disallowed public route costs it the crawler's SEO checks
+  expect(body).not.toContain("Disallow: /saved");
   expect(body).not.toContain("<html");
 });
 
