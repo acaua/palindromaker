@@ -159,6 +159,24 @@ export function DailyChallengeView({
               {startLabel}
             </button>
             {backToToday}
+            {/* the language picker sits with the prompt it changes */}
+            {showLanguagePicker && (
+              <label className="flex items-center gap-2 text-xs font-medium text-gray-500 sm:ml-auto">
+                {t("challenge.language")}
+                <select
+                  aria-label={t("challenge.language")}
+                  value={language}
+                  onChange={(event) => onLanguageChange(event.target.value as Language)}
+                  className={selectClass}
+                >
+                  {LANGUAGES.map(({ code, label: name }) => (
+                    <option key={code} value={code}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
 
           {completedThisPrompt && (
@@ -170,24 +188,6 @@ export function DailyChallengeView({
             </p>
           )}
         </section>
-
-        {showLanguagePicker && (
-          <label className="mt-4 flex items-center gap-2 text-xs font-medium text-gray-500">
-            {t("challenge.language")}
-            <select
-              aria-label={t("challenge.language")}
-              value={language}
-              onChange={(event) => onLanguageChange(event.target.value as Language)}
-              className={selectClass}
-            >
-              {LANGUAGES.map(({ code, label: name }) => (
-                <option key={code} value={code}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
       </div>
     </ReaderMain>
   );

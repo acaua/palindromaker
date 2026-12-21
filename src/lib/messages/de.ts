@@ -42,6 +42,7 @@ export const de: Table = {
   "finder.noMatches": "Keine Treffer",
   "finder.idle": "Zum Suchen tippen…",
   "finder.idleStart": "Tippe ein Wort, um das Wörterbuch zu laden.",
+  "finder.examples": "Zum Beispiel:",
   "finder.hintMirrored":
     "Klicke auf ein Wort, um es an der Einfügemarke einzufügen. Es erscheint auch gespiegelt auf der anderen Seite.",
   "finder.hintPaused":
@@ -283,6 +284,7 @@ export const de: Table = {
     "Entwürfe speichern sich selbst und können aufgeräumt werden; gespeicherte Dokumente bleiben in deiner Bibliothek und behalten eine fixierte Version. Sichere alles, damit das Löschen der Websitedaten nichts mitnimmt.",
   "saved.new": "Neues Dokument",
   "saved.newWindow": "Neues Fenster",
+  "saved.newWindowHint": "Ein neues Dokument in einem anderen Fenster beginnen",
   "saved.openWindowDoc": "„{title}“ in einem neuen Fenster öffnen",
   "saved.search": "Deine Dokumente durchsuchen",
   "saved.searching": "Volltext wird durchsucht…",
@@ -460,9 +462,8 @@ export const de: Table = {
   "community.statusUpcoming": "Demnächst",
   "community.statusOpen": "Offen",
   "community.statusClosed": "Beendet",
-  "community.practiceOnly": "Nur zum Üben",
   "community.practiceNote":
-    "Beendete Aufgaben sind nur zum Üben; das nummerierte Tag wird nicht mehr verwendet.",
+    "Beendete Aufgaben kannst du weiter zum Üben nutzen, aber poste nicht mit ihrem nummerierten Tag.",
   "community.challengeLabel": "Aufgabe #{number}",
   "community.date": "Datum: {date}",
   "community.closesAt": "Endet: {date}",

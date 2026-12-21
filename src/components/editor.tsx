@@ -420,7 +420,10 @@ export default function Editor({
             }
           }}
           placeholder={t("editor.titlePlaceholder")}
-          className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-500 hover:border-gray-200 focus:border-violet-400 focus:bg-white focus:ring-2 focus:ring-violet-500 md:text-xl max-md:min-h-11"
+          // the negative margin pulls the text back by its padding and border,
+          // so the title lines up with the tagline and the card edge while the
+          // hover/focus outline still has room around it
+          className="-mx-[5px] w-[calc(100%+10px)] rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-500 hover:border-gray-200 focus:border-violet-400 focus:bg-white focus:ring-2 focus:ring-violet-500 md:text-xl max-md:min-h-11"
         />
       </div>
       {challenge && challengeStatus && (

@@ -83,10 +83,6 @@ function CommunityCard({
         </span>
       </div>
 
-      {status === "closed" && (
-        <p className="mt-1 text-xs text-gray-600">{t("community.practiceOnly")}</p>
-      )}
-
       {hasDetails && (
         <ul className="mt-3 space-y-1 text-sm text-gray-600">
           {challenge.date !== undefined && (

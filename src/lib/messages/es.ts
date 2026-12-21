@@ -42,6 +42,7 @@ export const es: Table = {
   "finder.noMatches": "Sin resultados",
   "finder.idle": "Escribe para buscar…",
   "finder.idleStart": "Escribe una palabra para cargar el diccionario.",
+  "finder.examples": "Prueba:",
   "finder.hintMirrored":
     "Haz clic en una palabra para insertarla donde está el cursor. También aparece reflejada al otro lado.",
   "finder.hintPaused":
@@ -283,6 +284,7 @@ export const es: Table = {
     "Los borradores se guardan solos y pueden limpiarse; los documentos guardados permanecen en tu biblioteca y conservan una versión fijada. Haz una copia de todo para que borrar los datos del sitio no los elimine.",
   "saved.new": "Nuevo documento",
   "saved.newWindow": "Nueva ventana",
+  "saved.newWindowHint": "Empezar un documento nuevo en otra ventana",
   "saved.openWindowDoc": "Abrir “{title}” en una ventana nueva",
   "saved.search": "Buscar en tus documentos",
   "saved.searching": "Buscando en todo el texto…",
@@ -456,9 +458,8 @@ export const es: Table = {
   "community.statusUpcoming": "Próximamente",
   "community.statusOpen": "Abierto",
   "community.statusClosed": "Cerrado",
-  "community.practiceOnly": "Solo para practicar",
   "community.practiceNote":
-    "Los desafíos cerrados son solo para practicar; la etiqueta numerada ya no se usa.",
+    "Puedes seguir practicando con los desafíos cerrados, pero no publiques con su etiqueta numerada.",
   "community.challengeLabel": "Desafío #{number}",
   "community.date": "Fecha: {date}",
   "community.closesAt": "Cierra: {date}",

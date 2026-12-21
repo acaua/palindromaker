@@ -42,6 +42,7 @@ export const it: Table = {
   "finder.noMatches": "Nessun risultato",
   "finder.idle": "Digita per cercare…",
   "finder.idleStart": "Digita una parola per caricare il dizionario.",
+  "finder.examples": "Prova:",
   "finder.hintMirrored":
     "Fai clic su una parola per inserirla al cursore. Compare anche specchiata dall’altro lato.",
   "finder.hintPaused":
@@ -280,6 +281,7 @@ export const it: Table = {
     "Le bozze si salvano da sole e possono essere ripulite; i documenti salvati restano nella tua libreria e conservano una versione fissata. Fai un backup di tutto così cancellare i dati del sito non li elimina.",
   "saved.new": "Nuovo documento",
   "saved.newWindow": "Nuova finestra",
+  "saved.newWindowHint": "Inizia un nuovo documento in un’altra finestra",
   "saved.openWindowDoc": "Apri “{title}” in una nuova finestra",
   "saved.search": "Cerca nei tuoi documenti",
   "saved.searching": "Ricerca in tutto il testo…",
@@ -456,9 +458,8 @@ export const it: Table = {
   "community.statusUpcoming": "In arrivo",
   "community.statusOpen": "Aperta",
   "community.statusClosed": "Chiusa",
-  "community.practiceOnly": "Solo per pratica",
   "community.practiceNote":
-    "Le sfide chiuse sono solo per pratica; l’etichetta numerata non viene più usata.",
+    "Puoi ancora esercitarti con le sfide chiuse, ma non pubblicare con la loro etichetta numerata.",
   "community.challengeLabel": "Sfida #{number}",
   "community.date": "Data: {date}",
   "community.closesAt": "Chiude: {date}",

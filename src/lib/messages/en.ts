@@ -40,6 +40,7 @@ export const en = {
   "finder.noMatches": "No matches",
   "finder.idle": "Type to search…",
   "finder.idleStart": "Type a word to load the dictionary.",
+  "finder.examples": "Try:",
   "finder.hintMirrored":
     "Click a word to insert it at the cursor. It also appears mirrored on the other side.",
   "finder.hintPaused":
@@ -273,6 +274,7 @@ export const en = {
     "Drafts save themselves and may be cleaned up; Saved documents stay in your library and keep a pinned version. Back everything up so clearing site data can’t erase it.",
   "saved.new": "New document",
   "saved.newWindow": "New window",
+  "saved.newWindowHint": "Start a new document in another window",
   "saved.openWindowDoc": "Open “{title}” in a new window",
   "saved.search": "Search your documents",
   "saved.searching": "Searching all text…",
@@ -441,8 +443,8 @@ export const en = {
   "community.statusUpcoming": "Upcoming",
   "community.statusOpen": "Open",
   "community.statusClosed": "Closed",
-  "community.practiceOnly": "Practice only",
-  "community.practiceNote": "Closed challenges are practice only; the numbered tag is not used.",
+  "community.practiceNote":
+    "Closed challenges are still open for practice, but don’t post with their numbered tag.",
   "community.challengeLabel": "Challenge #{number}",
   "community.date": "Date: {date}",
   "community.closesAt": "Closes: {date}",

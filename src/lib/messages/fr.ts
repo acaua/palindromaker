@@ -42,6 +42,7 @@ export const fr: Table = {
   "finder.noMatches": "Aucun résultat",
   "finder.idle": "Tapez pour rechercher…",
   "finder.idleStart": "Tapez un mot pour charger le dictionnaire.",
+  "finder.examples": "Essayez :",
   "finder.hintMirrored":
     "Cliquez sur un mot pour l’insérer au curseur. Il apparaît aussi en miroir de l’autre côté.",
   "finder.hintPaused":
@@ -283,6 +284,7 @@ export const fr: Table = {
     "Les brouillons s’enregistrent seuls et peuvent être nettoyés ; les documents enregistrés restent dans votre bibliothèque et conservent une version épinglée. Sauvegardez tout pour que l’effacement des données du site ne les emporte pas.",
   "saved.new": "Nouveau document",
   "saved.newWindow": "Nouvelle fenêtre",
+  "saved.newWindowHint": "Commencer un nouveau document dans une autre fenêtre",
   "saved.openWindowDoc": "Ouvrir « {title} » dans une nouvelle fenêtre",
   "saved.search": "Rechercher dans vos documents",
   "saved.searching": "Recherche dans tout le texte…",
@@ -460,9 +462,8 @@ export const fr: Table = {
   "community.statusUpcoming": "À venir",
   "community.statusOpen": "Ouvert",
   "community.statusClosed": "Terminé",
-  "community.practiceOnly": "Entraînement uniquement",
   "community.practiceNote":
-    "Les défis terminés sont uniquement pour l’entraînement ; le tag numéroté n’est plus utilisé.",
+    "Les défis terminés restent ouverts pour s’entraîner, mais ne publiez pas avec leur tag numéroté.",
   "community.challengeLabel": "Défi #{number}",
   "community.date": "Date : {date}",
   "community.closesAt": "Fin : {date}",

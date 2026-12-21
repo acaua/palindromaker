@@ -29,9 +29,12 @@ test("a document is created, renamed and saved", async ({ page }) => {
   await expect(page).toHaveTitle(/My palindrome/);
 
   await openSaved(page);
-  // a document created by typing is a draft, not part of the saved collection
-  await expect(page.getByText(/Nothing saved yet/)).toBeVisible();
-  await page.getByRole("button", { name: "View drafts" }).click();
+  // a document created by typing is a draft, not part of the saved collection,
+  // so a library with only drafts opens on Drafts
+  await expect(page.getByRole("button", { name: "Drafts", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(page.getByRole("link", { name: "My palindrome", exact: true })).toBeVisible();
   await expect(page.getByText("1 document")).toBeVisible();
   await expect(page.getByText("palindrome", { exact: true })).toBeVisible();
@@ -228,8 +231,6 @@ test("a titled blank draft has no reader", async ({ page }) => {
   await titleInput(page).press("Enter");
 
   await openSaved(page);
-  await expect(page.getByText(/Nothing saved yet/)).toBeVisible();
-  await page.getByRole("button", { name: "View drafts" }).click();
   await expect(page.getByRole("link", { name: "Only a title", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Read “/ })).toHaveCount(0);
 });
