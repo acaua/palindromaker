@@ -150,6 +150,7 @@ export const en = {
   "explore.contents": "Posts with a palindrome: {palindromes} of {total}",
   "explore.noPalindromes": "No posts with a palindrome among the ones loaded.",
   "explore.showAll": "Show all posts",
+  "explore.showMore": "Show more posts",
   "explore.loading": "Loading posts…",
   "explore.empty": "No posts found right now. Try another language or check back later.",
   "explore.hiddenOne": "{count} post hidden by moderation",

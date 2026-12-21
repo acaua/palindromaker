@@ -154,6 +154,7 @@ export const it: Table = {
   "explore.contents": "Post con un palindromo: {palindromes} di {total}",
   "explore.noPalindromes": "Nessun post con un palindromo tra quelli caricati.",
   "explore.showAll": "Mostra tutti i post",
+  "explore.showMore": "Mostra altri post",
   "explore.loading": "Caricamento dei post…",
   "explore.empty": "Nessun post trovato al momento. Prova un’altra lingua o torna più tardi.",
   "explore.hiddenOne": "{count} pubblicazione nascosta dalla moderazione",

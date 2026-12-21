@@ -132,6 +132,38 @@ describe("ExplorePage", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
+  test("renders results a page at a time and resets the page on a new sort", async () => {
+    const posts = Array.from({ length: 26 }, (_, index) =>
+      makeItem({ uri: `at://${BSKY_DID}/app.bsky.feed.post/page-${index}` }),
+    );
+    mockedSearch.mockReturnValue({
+      status: "ready",
+      items: posts,
+      partial: null,
+      restricted: 0,
+      allRestricted: false,
+      failure: null,
+      retry: () => {},
+    });
+    renderExplorePage();
+
+    expect(await screen.findAllByRole("listitem")).toHaveLength(24);
+    const showMore = screen.getByRole("button", { name: "Show more posts" });
+    showMore.focus();
+    fireEvent.click(showMore);
+
+    const cards = screen.getAllByRole("listitem");
+    expect(cards).toHaveLength(26);
+    expect(screen.queryByRole("button", { name: "Show more posts" })).toBeNull();
+    // the button disappears with the last batch; focus lands on the first new post
+    expect(document.activeElement?.closest("li")).toBe(cards[24]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Recent" }));
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(24);
+    expect(screen.getByRole("button", { name: "Show more posts" })).not.toBeNull();
+  });
+
   test("explains a page with no palindromes and offers to show all", async () => {
     const plain = makeItem({
       uri: `at://${BSKY_DID}/app.bsky.feed.post/plain`,

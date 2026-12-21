@@ -20,11 +20,18 @@ import type { SearchSort } from "@/lib/bluesky-api";
 import { formatCount, interpolate } from "@/lib/i18n";
 import { resetPageView } from "@/lib/page-focus";
 
+// the search can return up to 100 posts; rendering a first page keeps the
+// initial DOM and style/layout work small on phones, with Show more for the rest
+const EXPLORE_PAGE_SIZE = 24;
+
 const ExploreSearchMode = () => {
   const { lang, t } = useI18n();
   const navigate = useNavigate();
   const [sort, setSort] = useState<SearchSort>("top");
   const [palindromeOnly, setPalindromeOnly] = useState(true);
+  const [limit, setLimit] = useState(EXPLORE_PAGE_SIZE);
+  const listRef = useRef<HTMLDivElement>(null);
+  const focusOnRevealRef = useRef<number | null>(null);
   // the daily pick always reads the top results, whatever the list's sort
   const dailyState = useBlueskySearch(lang, "top");
   const state = useBlueskySearch(lang, sort);
@@ -33,9 +40,34 @@ const ExploreSearchMode = () => {
     [state.items],
   );
   const visible = palindromeOnly ? palindromes : state.items;
+  const shown = visible.slice(0, limit);
+  const remaining = visible.length - shown.length;
+  const showMore = () => {
+    const next = Math.min(limit + EXPLORE_PAGE_SIZE, visible.length);
+    // when the last batch is revealed the button disappears; land focus on
+    // the first new post instead of dropping it to the body
+    if (next >= visible.length) focusOnRevealRef.current = limit;
+    setLimit(next);
+  };
+  useEffect(() => {
+    const index = focusOnRevealRef.current;
+    if (index === null) return;
+    focusOnRevealRef.current = null;
+    const card = listRef.current?.querySelectorAll("li")[index];
+    (card?.querySelector<HTMLElement>('a[href^="/p"]') ?? card?.querySelector("a"))?.focus();
+  }, [limit]);
+  const chooseFilter = (option: boolean) => {
+    setPalindromeOnly(option);
+    setLimit(EXPLORE_PAGE_SIZE);
+  };
+  const chooseSort = (option: SearchSort) => {
+    setSort(option);
+    setLimit(EXPLORE_PAGE_SIZE);
+  };
   const allFilterRef = useRef<HTMLButtonElement>(null);
   const showAll = () => {
     setPalindromeOnly(false);
+    setLimit(EXPLORE_PAGE_SIZE);
     // the button that triggered this disappears; land focus on the
     // equivalent filter toggle instead of dropping it to the body
     allFilterRef.current?.focus();
@@ -85,7 +117,7 @@ const ExploreSearchMode = () => {
               ref={option ? undefined : allFilterRef}
               type="button"
               aria-pressed={palindromeOnly === option}
-              onClick={() => setPalindromeOnly(option)}
+              onClick={() => chooseFilter(option)}
               className={segmentedItemClass(palindromeOnly === option)}
             >
               {option ? t("explore.filterPalindrome") : t("explore.filterAll")}
@@ -98,7 +130,7 @@ const ExploreSearchMode = () => {
               key={option}
               type="button"
               aria-pressed={sort === option}
-              onClick={() => setSort(option)}
+              onClick={() => chooseSort(option)}
               className={segmentedItemClass(sort === option)}
             >
               {option === "top" ? t("explore.sortTop") : t("explore.sortRecent")}
@@ -130,7 +162,7 @@ const ExploreSearchMode = () => {
         </div>
       )}
 
-      <div className="mt-4">
+      <div className="mt-4" ref={listRef}>
         {state.status === "loading" && (
           <PostSkeletonGrid label={t("explore.loading")} itemClassName="h-36 shadow-card" />
         )}
@@ -154,7 +186,19 @@ const ExploreSearchMode = () => {
           </div>
         )}
 
-        {state.status === "ready" && visible.length > 0 && <BlueskyPostList items={visible} />}
+        {state.status === "ready" && visible.length > 0 && <BlueskyPostList items={shown} />}
+
+        {state.status === "ready" && remaining > 0 && (
+          <div className="mt-4 flex justify-center">
+            <button
+              type="button"
+              onClick={showMore}
+              className={buttonClass({ variant: "secondary", size: "sm" })}
+            >
+              {t("explore.showMore")}
+            </button>
+          </div>
+        )}
 
         {state.failure?.reason === "rateLimited" && (
           <ThrottledRetry throttle={state.failure} onRetry={state.retry} />

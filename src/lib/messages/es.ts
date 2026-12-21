@@ -154,6 +154,7 @@ export const es: Table = {
   "explore.contents": "Publicaciones con palíndromo: {palindromes} de {total}",
   "explore.noPalindromes": "Ninguna publicación con palíndromo entre las cargadas.",
   "explore.showAll": "Mostrar todas las publicaciones",
+  "explore.showMore": "Mostrar más publicaciones",
   "explore.loading": "Cargando publicaciones…",
   "explore.empty":
     "No se encontraron publicaciones ahora mismo. Prueba otro idioma o vuelve más tarde.",
