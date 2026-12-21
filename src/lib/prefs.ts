@@ -30,7 +30,9 @@ export interface Prefs {
 export const DEFAULT_PREFS = {
   lang: "pt-br",
   langChosen: false,
-  mirrorEnabled: false,
+  // a first palindrome is easiest when it is one from the first letter; a
+  // switch to writing freely is remembered
+  mirrorEnabled: true,
   // The finder is an invitation, not the opening state: a first visit should
   // land in the editor, not beside a 400px dock that is still empty. The
   // "Find words" control is the way in.

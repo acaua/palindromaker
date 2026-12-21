@@ -21,6 +21,10 @@ The innermost matching letters: a pair, or a single letter when it is its own mi
 **Gap**:
 The inclusive span the reading left unpaired: from the outermost two letters that disagree inward. Absent while the text reads the same both ways.
 
+**Letters left**:
+The fewest letters that would complete an unfinished text. Not the size of the Gap, which spans everything after the first disagreement.
+_Avoid_: errors, missing letters
+
 **Raw text**:
 The document's original characters, kept exactly as written and normalized in no way, with block boundaries reading as a single newline. The form the text is shared or posted in.
 
@@ -41,8 +45,11 @@ _Avoid_: cursor mirror, caret highlight
 Typing or deleting as though the text is always a palindrome: a letter is duplicated, or removed, together with its mirror. Only meaningful while the text already reads the same both ways.
 _Avoid_: mirror typing, mirror mode, mirror toggle, or "mirror" alone for the toggle.
 
+**Writing mode**:
+The writer's choice at the top of the card, remembered across visits: **Mirror as I type** (mirror editing on, the default) or **Write freely** (off).
+
 **Highlight cue**:
-The non-colour part of a letter's role styling, so colour never carries the meaning alone: the center keeps its brackets, the gap has a wavy red underline, the pivot a solid purple underline and the mirror a dotted purple underline. The legend shows sample letters with the same cues.
+The non-colour part of a letter's role styling, so colour never carries the meaning alone: the center keeps its brackets, the gap has a wavy red underline (a dashed amber one in the editor, where it is unfinished rather than broken), the pivot a solid purple underline and the mirror a dotted purple underline. The legend shows sample letters with the same cues.
 
 **Mirror word**:
 A word spelled with its letters reversed — its mirror at the word scale. A word that reverses to itself is its own mirror.
@@ -80,7 +87,7 @@ A save that loses the Revision race writes this tab's text as a new unstarred dr
 _Avoid_: conflict, merge
 
 **Sample**:
-The starter palindrome seeded into the first new palindrome while the library is empty and no document is remembered. One per UI language.
+The example palindrome a blank new document offers below the card, loaded only when asked for. One per UI language.
 
 ### Documents
 

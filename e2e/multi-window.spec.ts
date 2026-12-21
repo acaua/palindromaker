@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { editor, replaceAll, saved } from "./helpers";
+import { editor, replaceAll, saved, writeFreely } from "./helpers";
 
 const openNewWindow = async (page: Page) => {
   const [popup] = await Promise.all([
@@ -16,8 +16,6 @@ const openNewWindow = async (page: Page) => {
 test("New window opens a separate blank document and both windows edit independently", async ({
   page,
 }) => {
-  // an existing document in this window means the new window starts blank
-  // instead of taking the first-run sample
   await page.goto("/");
   await expect(editor(page)).toBeVisible();
   await page.goto("/saved");
@@ -26,6 +24,7 @@ test("New window opens a separate blank document and both windows edit independe
 
   // the new window starts blank, not on the first window's document
   await expect(editor(popup)).toHaveText("");
+  await writeFreely(popup);
   await popup.locator('[contenteditable="true"]').click();
   await popup.keyboard.type("Level", { delay: 20 });
   await saved(popup, "Level");

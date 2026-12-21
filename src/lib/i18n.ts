@@ -89,6 +89,13 @@ export const resultCount = (lang: UiLanguage, count: number): string =>
     formatCount(lang, count),
   );
 
+// "4 letters left to match": what an unfinished palindrome still needs
+export const lettersLeftText = (lang: UiLanguage, count: number): string =>
+  fillCount(
+    messages[lang][count === 1 ? "status.leftOne" : "status.leftMany"],
+    formatCount(lang, count),
+  );
+
 // "Try again in 42 seconds": the retry cooldown's remaining seconds
 export const retryIn = (lang: UiLanguage, seconds: number): string =>
   fillCount(

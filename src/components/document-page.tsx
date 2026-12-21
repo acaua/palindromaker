@@ -23,7 +23,6 @@ import { markForkNotice } from "@/lib/fork-notice";
 import { setLiveDocumentId } from "@/lib/live-document";
 import { dateForKey, dayKey } from "@/lib/local-day";
 import { createCopyOfDocument } from "@/lib/open-document";
-import { sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
 import { readRawDocument } from "@/lib/stored-document";
 import { recoverStoredDocuments } from "@/lib/stored-write";
@@ -126,17 +125,9 @@ type DocumentViewState =
 function DocumentView({ id }: { id: string }) {
   const environment = useAppEnvironment();
   const { storage, prefs, backend, documents, presence } = environment;
-  const { lang } = useI18n();
   const navigate = useNavigate();
   const { challenge: challengeId } = useSearch({ from: "/d/$id" });
   const today = dayKey(useToday());
-  // The fallback sample is only built when storage is blocked; read the
-  // current UI language at that moment without reloading the session when
-  // the reader switches language later.
-  const langRef = useRef(lang);
-  useEffect(() => {
-    langRef.current = lang;
-  }, [lang]);
   const [state, setState] = useState<DocumentViewState>({ status: "loading" });
   const [copyBusy, setCopyBusy] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -225,16 +216,15 @@ function DocumentView({ id }: { id: string }) {
           return;
         }
         if (storage === null) {
-          // storage is blocked: the editor still works, in memory, from the sample
+          // storage is blocked: the editor still works, in memory, from a blank page
           const preferences = prefs.read();
-          const sample = sampleContent(langRef.current);
           setState({
             status: "editing",
             claimed: true,
             seed: {
               docId: id,
-              content: textToDoc(sample),
-              text: sample,
+              content: textToDoc(""),
+              text: "",
               revision: "",
               mirrorEnabled: preferences.mirrorEnabled,
               finderOpen: preferences.finderOpen,

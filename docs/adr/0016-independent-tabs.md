@@ -33,7 +33,8 @@ established patterns).
   alias. A blank new document offers the last edited one below its card
   (`lastEditedDocument`, skipping documents live in another tab); going back is
   the user's choice, never automatic. Refresh still reopens the tab's own `/d/:id`.
-- **First-run guide only.** `seedForNewDocument`/`startNewDocument` seed the
+- **First-run guide only** (superseded by ADR-0017: every new document starts
+  blank). `seedForNewDocument`/`startNewDocument` seed the
   localized sample palindrome only while the library index is empty and no
   document is remembered (a dangling `lastDocId` counts as none); once anything
   is created or edited, `/` starts blank. Clearing the library brings the guide

@@ -23,7 +23,6 @@ import { openAppEnvironment } from "@/lib/app-environment";
 import { messages, setUiLanguage } from "@/lib/i18n";
 import { dayKey } from "@/lib/local-day";
 import { liveDocumentId, setLiveDocumentId } from "@/lib/live-document";
-import { SAMPLE_CONTENT } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
 import { fakePresence } from "@/test/presence";
 import { MemoryStorage } from "@/test/storages";
@@ -64,16 +63,13 @@ afterEach(() => {
 });
 
 describe("DocumentPage", () => {
-  test("a blocked-storage sample follows the current UI language and marks the document live", async () => {
-    // the app opened in Portuguese, then the reader switched the UI to English
-    const environment = openAppEnvironment({ storage: null, detectedLanguages: ["pt"] });
-    expect(environment.uiLanguage).toBe("pt");
-    setUiLanguage("en");
+  test("a blocked-storage document starts blank and is marked live", async () => {
+    const environment = openAppEnvironment({ storage: null, detectedLanguages: ["en"] });
 
     renderDocument(environment, "blocked");
 
     const editor = await screen.findByRole("textbox", { name: "Palindrome editor" });
-    expect(editor.textContent).toBe(SAMPLE_CONTENT);
+    expect(editor.textContent).toBe("");
     await waitFor(() => expect(liveDocumentId()).toBe("blocked"));
   });
 

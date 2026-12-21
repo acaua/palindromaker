@@ -32,8 +32,8 @@ test("the finder sits below the editor and shows its results on a phone", async 
   const position = await panel(page).evaluate((el) => getComputedStyle(el).position);
   expect(position).not.toBe("fixed");
 
-  // and at the top of the page it sits below the editor card, whose sample
-  // content makes it end well past the 48% a bottom sheet would start at.
+  // and at the top of the page it sits below the editor card, whose
+  // own height makes it end well past the 48% a bottom sheet would start at.
   // (The list-height check further down is the independent signal.)
   await page.evaluate(() => window.scrollTo(0, 0));
   const cardBox = await editorCard(page).boundingBox();

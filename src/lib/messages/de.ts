@@ -13,9 +13,9 @@ export const de: Table = {
   "about.body1":
     "Palindromaker ist ein Palindrom-Editor: Sätze, die vorwärts wie rückwärts gleich lauten. Leerzeichen, Satzzeichen, Akzente und Großbuchstaben zählen nicht — nur die Buchstaben.",
   "about.body2":
-    "Während du tippst, färbt der Editor den Spiegel: die Mitte leuchtet blau, der Buchstabe, der deine Einfügemarke spiegelt, erscheint violett, und der Abschnitt, der die Symmetrie noch bricht, wird rot. Schalte das gespiegelte Bearbeiten ein, und jeder Buchstabe, den du tippst, landet auch an seiner gespiegelten Stelle — so bleibt ein Palindrom ein Palindrom, während du schreibst.",
+    "Während du tippst, färbt der Editor den Spiegel: die Mitte leuchtet blau, der Buchstabe, der deine Einfügemarke spiegelt, erscheint violett, und der Abschnitt, dem noch Gegenstücke fehlen, wird bernsteinfarben. Mit „Beim Tippen spiegeln“ landet jeder Buchstabe, den du tippst, auch an seiner gespiegelten Stelle — so bleibt ein Palindrom ein Palindrom, während du schreibst.",
   "about.body3":
-    "Die Wortsuche durchsucht ihre eigenen Wörterbücher; mit gespiegeltem Bearbeiten landet ein Klick auf ein Wort an der Einfügemarke und im Spiegel. Dein Text und deine Einstellungen bleiben in deinem Browser — nichts, was du schreibst, verlässt ihn.",
+    "Die Wortsuche durchsucht ihre eigenen Wörterbücher; mit „Beim Tippen spiegeln“ landet ein Klick auf ein Wort an der Einfügemarke und im Spiegel. Dein Text und deine Einstellungen bleiben in deinem Browser — nichts, was du schreibst, verlässt ihn.",
   "about.body4":
     "Wenn du fertig bist, kannst du mit Teilen einen Link kopieren oder ein Bild daraus machen. Füge den Link eines Bluesky-Beitrags ein: Du siehst den Originalbeitrag und darin nur das Palindrom. Die Seite Entdecken listet öffentliche Beiträge mit Palindrom-Hashtags, und du kannst dein fertiges Palindrom zu Bluesky mitnehmen und dort posten. Nichts davon kontaktiert Bluesky, außer du nutzt diese Funktionen.",
   "about.sample": "Zum Beispiel — in der Leseansicht öffnen:",
@@ -37,6 +37,16 @@ export const de: Table = {
   "status.startTyping": "Fang an zu tippen",
   "status.palindrome": "Palindrom",
   "status.notPalindrome": "Kein Palindrom",
+  "status.unfinished": "Noch kein Palindrom",
+  "status.leftOne": "Noch {count} Buchstabe ohne Gegenstück",
+  "status.leftMany": "Noch {count} Buchstaben ohne Gegenstück",
+  "mode.aria": "Schreibmodus",
+  "mode.mirror": "Beim Tippen spiegeln",
+  "mode.free": "Frei schreiben",
+  "mode.hintMirror": "Jeder getippte Buchstabe erscheint auch auf der anderen Seite.",
+  "mode.hintPaused": "Das Spiegeln wartet, bis jeder Buchstabe ein Gegenstück hat.",
+  "mode.hintFree": "Schreib drauflos; markierte Buchstaben brauchen noch ein Gegenstück.",
+  "example.try": "Beispiel ansehen",
   findWords: "Wörter finden",
   "finder.aria": "Wortsuche",
   "finder.close": "Wortsuche schließen",
@@ -51,7 +61,7 @@ export const de: Table = {
   "finder.hintMirrored":
     "Klicke auf ein Wort, um es an der Einfügemarke einzufügen. Es erscheint auch gespiegelt auf der anderen Seite.",
   "finder.hintPaused":
-    "Klicke auf ein Wort, um es an der Einfügemarke einzufügen. Gespiegeltes Bearbeiten ist wieder aktiv, sobald der Text ein Palindrom ist.",
+    "Klicke auf ein Wort, um es an der Einfügemarke einzufügen. Das Spiegeln ist wieder aktiv, sobald der Text ein Palindrom ist.",
   "finder.hintCaret": "Klicke auf ein Wort, um es an der Einfügemarke einzufügen.",
   "finder.searchSr": "Wörter suchen",
   "finder.searchAria": "wörter suchen",
@@ -71,12 +81,10 @@ export const de: Table = {
   "legend.editorAria": "Legende des Editors",
   "legend.center": "Zentrum des Palindroms",
   "legend.breaks": "bricht noch die Symmetrie",
+  "legend.toMatch": "noch ohne Gegenstück",
   "legend.caretMirror": "Spiegel deiner Einfügemarke",
   "legend.pair": "der Spiegel ist auch ein Wort",
   "legend.palindromeWord": "das Wort ist ein Palindrom",
-  "mirror.editing": "Gespiegeltes Bearbeiten",
-  "mirror.on": "Gespiegeltes Bearbeiten ist aktiviert",
-  "mirror.off": "Gespiegeltes Bearbeiten ist deaktiviert",
   "openElsewhere.title": "Dieses Palindrom ist in einem anderen Tab geöffnet",
   "openElsewhere.body":
     "Ein anderer Tab bearbeitet es gerade. Öffne eine Kopie, um an deiner eigenen zu arbeiten, oder bearbeite es trotzdem hier.",

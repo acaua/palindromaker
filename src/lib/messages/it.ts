@@ -13,9 +13,9 @@ export const it: Table = {
   "about.body1":
     "Palindromaker è un editor di palindromi: frasi che si leggono allo stesso modo in entrambe le direzioni. Spazi, punteggiatura, accenti e maiuscole non contano; solo le lettere.",
   "about.body2":
-    "Mentre scrivi, l’editor colora lo specchio: il centro diventa blu, la lettera che rispecchia il cursore appare viola, e il tratto che rompe ancora la simmetria diventa rosso. Attiva la modifica speculare e ogni lettera scritta compare anche nella sua posizione simmetrica — così il palindromo resta un palindromo mentre scrivi.",
+    "Mentre scrivi, l’editor colora lo specchio: il centro diventa blu, la lettera che rispecchia il cursore appare viola, e il tratto ancora da abbinare diventa ambra. Con “Specchia mentre scrivo” attivo, ogni lettera scritta compare anche nella sua posizione simmetrica — così il palindromo resta un palindromo mentre scrivi.",
   "about.body3":
-    "La ricerca di parole consulta i suoi dizionari; con la modifica speculare attiva, cliccare una parola la inserisce nella posizione del cursore e la ripete nello specchio. Il tuo testo e le tue preferenze restano nel browser — niente di quello che scrivi ne esce.",
+    "La ricerca di parole consulta i suoi dizionari; con “Specchia mentre scrivo” attivo, cliccare una parola la inserisce nella posizione del cursore e la ripete nello specchio. Il tuo testo e le tue preferenze restano nel browser — niente di quello che scrivi ne esce.",
   "about.body4":
     "Quando hai finito, usa Condividi per copiare un link o crearne un’immagine. Incolla il link di un post di Bluesky: vedrai il post originale e, dentro, solo il palindromo. La pagina Esplora elenca i post pubblici con gli hashtag dei palindromi, e puoi portare il tuo palindromo finito su Bluesky per pubblicarlo. Niente di tutto questo contatta Bluesky a meno che tu non usi queste funzioni.",
   "about.sample": "Per esempio, aprilo nel lettore:",
@@ -37,6 +37,16 @@ export const it: Table = {
   "status.startTyping": "Inizia a scrivere",
   "status.palindrome": "Palindromo",
   "status.notPalindrome": "Non è un palindromo",
+  "status.unfinished": "Non è ancora un palindromo",
+  "status.leftOne": "Manca {count} lettera da abbinare",
+  "status.leftMany": "Mancano {count} lettere da abbinare",
+  "mode.aria": "Modalità di scrittura",
+  "mode.mirror": "Specchia mentre scrivo",
+  "mode.free": "Scrivi liberamente",
+  "mode.hintMirror": "Ogni lettera che scrivi compare anche dall’altro lato.",
+  "mode.hintPaused": "Lo specchio aspetta che ogni lettera abbia la sua coppia.",
+  "mode.hintFree": "Scrivi liberamente; le lettere evidenziate cercano ancora una coppia.",
+  "example.try": "Vedi un esempio",
   findWords: "Cerca parole",
   "finder.aria": "ricerca di parole",
   "finder.close": "Chiudi la ricerca di parole",
@@ -51,7 +61,7 @@ export const it: Table = {
   "finder.hintMirrored":
     "Fai clic su una parola per inserirla al cursore. Compare anche specchiata dall’altro lato.",
   "finder.hintPaused":
-    "Fai clic su una parola per inserirla al cursore. La modifica speculare riprende quando il testo è un palindromo.",
+    "Fai clic su una parola per inserirla al cursore. Lo specchio riprende quando il testo è un palindromo.",
   "finder.hintCaret": "Fai clic su una parola per inserirla al cursore.",
   "finder.searchSr": "Cerca parole",
   "finder.searchAria": "cerca parole",
@@ -71,12 +81,10 @@ export const it: Table = {
   "legend.editorAria": "legenda dell’editor",
   "legend.center": "centro del palindromo",
   "legend.breaks": "rompe ancora la simmetria",
+  "legend.toMatch": "ancora da abbinare",
   "legend.caretMirror": "specchio del tuo cursore",
   "legend.pair": "lo specchio è anche una parola",
   "legend.palindromeWord": "la parola è un palindromo",
-  "mirror.editing": "Modifica speculare",
-  "mirror.on": "La modifica speculare è attiva",
-  "mirror.off": "La modifica speculare è disattivata",
   "openElsewhere.title": "Questo palindromo è aperto in un’altra scheda",
   "openElsewhere.body":
     "Un’altra scheda lo sta modificando. Apri una copia per lavorare sulla tua, oppure modificalo qui comunque.",

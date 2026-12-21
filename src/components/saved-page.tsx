@@ -407,7 +407,7 @@ export default function SavedPage() {
   };
 
   const newDocument = async () => {
-    const id = await startNewDocument(environment, lang);
+    const id = await startNewDocument(environment);
     if (id) void navigate({ to: "/d/$id", params: { id } });
   };
 

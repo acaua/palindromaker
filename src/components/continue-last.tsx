@@ -36,7 +36,7 @@ export default function ContinueLast({
     <button
       type="button"
       onClick={() => onContinue(last.id)}
-      className={`${buttonClass({ variant: "secondary" })} mt-4 max-w-full`}
+      className={`${buttonClass({ variant: "secondary" })} max-w-full`}
     >
       <span className="truncate">
         {interpolate(t("continue.last"), { title: last.title ?? last.preview })}

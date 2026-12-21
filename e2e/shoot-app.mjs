@@ -20,6 +20,7 @@ for (const [name, width, height] of breakpoints) {
   });
   const page = await context.newPage();
   await page.goto(base, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Try an example" }).click();
   await page.waitForTimeout(300);
   await page.screenshot({
     path: new URL(`../screenshots/app-${name}.png`, import.meta.url).pathname,

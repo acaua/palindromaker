@@ -13,9 +13,9 @@ export const es: Table = {
   "about.body1":
     "Palindromaker es un editor de palíndromos: frases que se leen igual al derecho y al revés. Los espacios, la puntuación, los acentos y las mayúsculas no cuentan; solo las letras.",
   "about.body2":
-    "Mientras escribes, el editor va coloreando el espejo: el centro se pone azul, la letra que refleja tu cursor aparece en morado, y el tramo que todavía rompe la simetría se pone rojo. Activa la edición en espejo y cada letra que escribes aparece también en su posición simétrica — así el palíndromo sigue siendo palíndromo mientras escribes.",
+    "Mientras escribes, el editor va coloreando el espejo: el centro se pone azul, la letra que refleja tu cursor aparece en morado, y el tramo aún sin pareja se pone ámbar. Con «Reflejar al escribir» activado, cada letra que escribes aparece también en su posición simétrica — así el palíndromo sigue siendo palíndromo mientras escribes.",
   "about.body3":
-    "El buscador de palabras consulta sus diccionarios; con la edición en espejo activada, una palabra en la que haces clic entra en la posición del cursor y también en el espejo. Tu texto y tus preferencias se quedan en tu navegador — nada de lo que escribes sale de él.",
+    "El buscador de palabras consulta sus diccionarios; con «Reflejar al escribir» activado, una palabra en la que haces clic entra en la posición del cursor y también en el espejo. Tu texto y tus preferencias se quedan en tu navegador — nada de lo que escribes sale de él.",
   "about.body4":
     "Cuando termines, usa Compartir para copiar un enlace o crear una imagen. Pega el enlace de una publicación de Bluesky: verás la publicación original y, dentro de ella, solo el palíndromo. La página Explorar lista publicaciones públicas con hashtags de palíndromo, y puedes llevar tu palíndromo terminado a Bluesky para publicarlo. Nada de eso se conecta con Bluesky a menos que uses esas funciones.",
   "about.sample": "Por ejemplo, abre este en el lector:",
@@ -37,6 +37,16 @@ export const es: Table = {
   "status.startTyping": "Empieza a escribir",
   "status.palindrome": "Palíndromo",
   "status.notPalindrome": "No es un palíndromo",
+  "status.unfinished": "Todavía no es un palíndromo",
+  "status.leftOne": "Falta {count} letra por emparejar",
+  "status.leftMany": "Faltan {count} letras por emparejar",
+  "mode.aria": "Modo de escritura",
+  "mode.mirror": "Reflejar al escribir",
+  "mode.free": "Escribir libremente",
+  "mode.hintMirror": "Cada letra que escribes aparece también al otro lado.",
+  "mode.hintPaused": "El espejo espera hasta que cada letra tenga su pareja.",
+  "mode.hintFree": "Escribe lo que quieras; las letras resaltadas aún necesitan pareja.",
+  "example.try": "Ver un ejemplo",
   findWords: "Buscar palabras",
   "finder.aria": "buscador de palabras",
   "finder.close": "Cerrar buscador de palabras",
@@ -51,7 +61,7 @@ export const es: Table = {
   "finder.hintMirrored":
     "Haz clic en una palabra para insertarla donde está el cursor. También aparece reflejada al otro lado.",
   "finder.hintPaused":
-    "Haz clic en una palabra para insertarla donde está el cursor. La edición en espejo vuelve cuando el texto sea un palíndromo.",
+    "Haz clic en una palabra para insertarla donde está el cursor. El espejo vuelve cuando el texto sea un palíndromo.",
   "finder.hintCaret": "Haz clic en una palabra para insertarla donde está el cursor.",
   "finder.searchSr": "Buscar palabras",
   "finder.searchAria": "buscar palabras",
@@ -71,12 +81,10 @@ export const es: Table = {
   "legend.editorAria": "leyenda del editor",
   "legend.center": "centro del palíndromo",
   "legend.breaks": "todavía rompe la simetría",
+  "legend.toMatch": "aún sin pareja",
   "legend.caretMirror": "espejo de tu cursor",
   "legend.pair": "su espejo también es una palabra",
   "legend.palindromeWord": "la palabra es un palíndromo",
-  "mirror.editing": "Edición en espejo",
-  "mirror.on": "La edición en espejo está activada",
-  "mirror.off": "La edición en espejo está desactivada",
   "openElsewhere.title": "Este palíndromo está abierto en otra pestaña",
   "openElsewhere.body":
     "Otra pestaña lo está editando ahora mismo. Abre una copia para trabajar en la tuya o edítalo aquí mismo.",

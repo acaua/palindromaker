@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { clearEditor, editor, expectNoHorizontalOverflow, replaceAll, saved } from "./helpers";
+import { editor, expectNoHorizontalOverflow, replaceAll, saved } from "./helpers";
 import { CONTENT_DB_NAME } from "@/lib/content-backend";
 import { DOCS_INDEX_KEY } from "@/lib/documents";
 import { textToDoc } from "@/lib/share-link";
@@ -75,8 +75,6 @@ test("the save shortcut does not index an empty document", async ({ page }) => {
   await openSaved(page);
   await page.getByRole("button", { name: "New document" }).click();
   await expect(editor(page)).toBeVisible();
-  // the first document in an empty library starts from the sample; clear it
-  await clearEditor(page);
   await editor(page).click();
   await page.keyboard.press("ControlOrMeta+s");
 
@@ -225,8 +223,6 @@ test("a titled blank draft has no reader", async ({ page }) => {
   await openSaved(page);
   await page.getByRole("button", { name: "New document" }).click();
   await expect(editor(page)).toBeVisible();
-  // the first document in an empty library starts from the sample; clear it
-  await clearEditor(page);
   await titleInput(page).fill("Only a title");
   await titleInput(page).press("Enter");
 

@@ -2,26 +2,28 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { SAMPLE_CONTENT } from "@/lib/sample";
-import { editor, reader, replaceAll, shareUrl } from "./helpers";
+import { editor, loadExample, reader, replaceAll, shareUrl } from "./helpers";
 
 // A small cross-browser contract: the core editor, mirror editing, the
 // reader and the automatic accessibility audit. The full suite stays on
 // Chromium; Firefox, WebKit and mobile Safari run this file only.
 const greenStatus = (page: Page) => page.locator('span[role="status"].text-green-700');
-const redStatus = (page: Page) => page.locator('span[role="status"].text-red-700');
+const lettersLeft = (page: Page) => page.locator("[data-letters-left]");
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
-test("loads the editor with the sample palindrome", async ({ page }) => {
+test("starts blank and offers an example", async ({ page }) => {
+  await expect(editor(page)).toHaveText("");
+  await loadExample(page);
   await expect(editor(page)).toContainText(SAMPLE_CONTENT);
   await expect(greenStatus(page)).toBeVisible();
 });
 
 test("tracks a palindrome and a break", async ({ page }) => {
   await replaceAll(page, "hello world");
-  await expect(redStatus(page)).toBeVisible();
+  await expect(lettersLeft(page)).toBeVisible();
 
   await replaceAll(page, "Never odd or even");
   await expect(greenStatus(page)).toBeVisible();
@@ -29,12 +31,12 @@ test("tracks a palindrome and a break", async ({ page }) => {
 
 test("mirror editing keeps the text a palindrome", async ({ page }) => {
   await replaceAll(page, "aba");
-  await page.getByRole("button", { name: /mirror editing/i }).click();
+  await page.getByRole("button", { name: /mirror as i type/i }).click();
   await editor(page).focus();
   await page.keyboard.press("End");
   await page.keyboard.type("x", { delay: 40 });
 
-  await expect(editor(page)).toContainText("x");
+  await expect(editor(page)).toHaveText("xabax");
   await expect(greenStatus(page)).toBeVisible();
 });
 

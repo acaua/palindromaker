@@ -17,6 +17,7 @@ const origin = "https://example.test";
 const facts = (overrides: Partial<EditorFacts> = {}): EditorFacts => ({
   hasLetters: true,
   isPalindrome: true,
+  lettersLeft: 0,
   mirrorEnabled: false,
   raw,
   overLimit: false,
@@ -58,7 +59,6 @@ const Harness = ({
     <StatusBar
       facts={value}
       origin={origin}
-      onToggleMirror={() => {}}
       finderOpen={false}
       onToggleFinder={() => {}}
       triggerRef={triggerRef}

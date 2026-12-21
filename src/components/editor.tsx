@@ -23,15 +23,18 @@ import { countEvent } from "@/lib/goatcounter";
 import type { SessionSeed } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
+import { isSample, sampleContent } from "@/lib/sample";
+import { textToDoc } from "@/lib/share-link";
 import type { Version, VersionKind } from "@/lib/versions";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { editorDocumentAdapter, useDocumentSession } from "@/hooks/use-document-session";
 import { EditorLegend } from "@/components/legend";
-import { raisedCardClass, taglineClass } from "@/components/ui";
+import { buttonClass, raisedCardClass, taglineClass } from "@/components/ui";
 import ShareMenu from "@/components/share-menu";
 import StatusBar from "@/components/status-bar";
 import type { SaveStatus } from "@/components/status-bar";
 import WordFinder from "@/components/word-finder";
+import WritingMode from "@/components/writing-mode";
 import WorkAtRisk from "@/components/work-at-risk";
 
 export interface FinderHandle {
@@ -62,7 +65,7 @@ export default function Editor({
   onContinue?: (docId: string) => void;
 }) {
   const { prefs, storage, versions, windowSession } = useAppEnvironment();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   const editorExtensions = useMemo(
     () =>
@@ -269,7 +272,10 @@ export default function Editor({
       if (restoreLookupRef.current !== run || read.corrupt) return;
       const match = [...read.state.entries]
         .reverse()
-        .find((entry) => entry.palindromic === true && entry.text !== rawRef.current);
+        .find(
+          (entry) =>
+            entry.palindromic === true && entry.text !== rawRef.current && !isSample(entry.text),
+        );
       if (match) {
         setPalindromeRestore(match);
         setRestoreProblem(false);
@@ -392,6 +398,15 @@ export default function Editor({
     editor.commands.toggleMirrorEditing();
   }, [editor]);
 
+  // an ordinary edit, so Undo brings the blank page back
+  const loadExample = () => {
+    editor
+      ?.chain()
+      .setContent(textToDoc(sampleContent(lang)), { emitUpdate: true })
+      .focus("end")
+      .run();
+  };
+
   const onUndo = useCallback(() => {
     editor?.chain().focus().undo().run();
   }, [editor]);
@@ -407,8 +422,7 @@ export default function Editor({
   const onShared = () => void doc.captureNow("share");
   // only a document that opened blank and has never been in the library: one
   // the user just emptied is not a new start
-  const offerContinue =
-    onContinue !== undefined && challenge === null && !session.indexed && !currentFacts.hasLetters;
+  const freshPage = challenge === null && !session.indexed && !currentFacts.hasLetters;
   const showTagline = snapshot.savedTitle.trim() === "";
 
   return (
@@ -484,11 +498,15 @@ export default function Editor({
           challenge ? "mt-3 md:mt-4" : "mt-5 md:mt-8"
         }`}
       >
+        <WritingMode
+          mirror={currentFacts.mirrorEnabled}
+          insertMode={insertMode ?? DEFAULT_WORD_INSERT_MODE}
+          onChange={onToggleMirror}
+        />
         <EditorContent editor={editor} />
         <StatusBar
           facts={currentFacts}
           origin={window.location.origin}
-          onToggleMirror={onToggleMirror}
           finderOpen={finder.open}
           onToggleFinder={finder.toggle}
           triggerRef={finder.triggerRef}
@@ -507,7 +525,19 @@ export default function Editor({
         />
       </div>
 
-      {offerContinue && <ContinueLast docId={session.docId} onContinue={onContinue} />}
+      {/* below the card, so they can leave without moving the text */}
+      {freshPage && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {onContinue && <ContinueLast docId={session.docId} onContinue={onContinue} />}
+          <button
+            type="button"
+            onClick={loadExample}
+            className={buttonClass({ variant: "secondary" })}
+          >
+            {t("example.try")}
+          </button>
+        </div>
+      )}
 
       {hintVisible && (
         <p

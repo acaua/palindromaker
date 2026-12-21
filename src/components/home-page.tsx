@@ -24,13 +24,7 @@ import { trashFor } from "@/lib/trash";
 export default function HomePage() {
   const environment = useAppEnvironment();
   const navigate = useNavigate();
-  const { lang, t } = useI18n();
-  // the launcher resolves asynchronously; read the latest language when it
-  // actually creates the sample, not the one the effect closed over
-  const langRef = useRef(lang);
-  useEffect(() => {
-    langRef.current = lang;
-  }, [lang]);
+  const { t } = useI18n();
   const [failed, setFailed] = useState(false);
   // bumping the attempt re-runs the effect below; Retry is the only writer
   const [attempt, setAttempt] = useState(0);
@@ -105,9 +99,8 @@ export default function HomePage() {
           return;
         }
 
-        // "/" always starts a new palindrome — a fresh pending document (the
-        // localized sample is seeded only while the library is empty)
-        const id = await startNewDocument(environment, langRef.current);
+        // "/" always starts a new palindrome — a fresh, blank pending document
+        const id = await startNewDocument(environment);
         if (!current()) {
           if (id) {
             void documents.remove(id).catch((error: unknown) => captureError(error, "launch"));

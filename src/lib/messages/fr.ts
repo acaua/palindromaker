@@ -13,9 +13,9 @@ export const fr: Table = {
   "about.body1":
     "Palindromaker est un éditeur de palindromes : des phrases qui se lisent de la même façon dans les deux sens. Les espaces, la ponctuation, les accents et les majuscules ne comptent pas ; seules les lettres comptent.",
   "about.body2":
-    "Pendant que vous tapez, l’éditeur colore le miroir : le centre devient bleu, la lettre qui reflète votre curseur apparaît en violet, et le passage qui brise encore la symétrie devient rouge. Activez l’édition en miroir et chaque lettre tapée se place aussi à sa position symétrique — le palindrome reste un palindrome pendant que vous écrivez.",
+    "Pendant que vous tapez, l’éditeur colore le miroir : le centre devient bleu, la lettre qui reflète votre curseur apparaît en violet, et le passage encore à apparier devient ambre. Avec « Refléter en écrivant », chaque lettre tapée se place aussi à sa position symétrique — le palindrome reste un palindrome pendant que vous écrivez.",
   "about.body3":
-    "La recherche de mots interroge ses dictionnaires ; avec l’édition en miroir activée, cliquer sur un mot le place à la position du curseur, et son reflet dans le miroir. Votre texte et vos préférences restent dans votre navigateur — rien de ce que vous écrivez n’en sort.",
+    "La recherche de mots interroge ses dictionnaires ; avec « Refléter en écrivant » activé, cliquer sur un mot le place à la position du curseur, et son reflet dans le miroir. Votre texte et vos préférences restent dans votre navigateur — rien de ce que vous écrivez n’en sort.",
   "about.body4":
     "Quand vous avez fini, utilisez Partager pour copier un lien ou en faire une image. Collez le lien d’une publication Bluesky : vous verrez la publication d’origine et, dedans, uniquement le palindrome. La page Explorer liste les publications publiques avec les hashtags de palindrome, et vous pouvez emporter votre palindrome terminé sur Bluesky pour le publier. Rien de tout cela ne contacte Bluesky sauf si vous utilisez ces fonctions.",
   "about.sample": "Par exemple, ouvrez-le dans le lecteur :",
@@ -37,6 +37,16 @@ export const fr: Table = {
   "status.startTyping": "Commencez à écrire",
   "status.palindrome": "Palindrome",
   "status.notPalindrome": "Ce n’est pas un palindrome",
+  "status.unfinished": "Pas encore un palindrome",
+  "status.leftOne": "Encore {count} lettre à apparier",
+  "status.leftMany": "Encore {count} lettres à apparier",
+  "mode.aria": "Mode d’écriture",
+  "mode.mirror": "Refléter en écrivant",
+  "mode.free": "Écrire librement",
+  "mode.hintMirror": "Chaque lettre tapée apparaît aussi de l’autre côté.",
+  "mode.hintPaused": "Le miroir attend que chaque lettre ait sa paire.",
+  "mode.hintFree": "Écrivez librement ; les lettres surlignées cherchent encore leur paire.",
+  "example.try": "Voir un exemple",
   findWords: "Chercher des mots",
   "finder.aria": "recherche de mots",
   "finder.close": "Fermer la recherche de mots",
@@ -51,7 +61,7 @@ export const fr: Table = {
   "finder.hintMirrored":
     "Cliquez sur un mot pour l’insérer au curseur. Il apparaît aussi en miroir de l’autre côté.",
   "finder.hintPaused":
-    "Cliquez sur un mot pour l’insérer au curseur. L’édition en miroir revient dès que le texte est un palindrome.",
+    "Cliquez sur un mot pour l’insérer au curseur. Le miroir revient dès que le texte est un palindrome.",
   "finder.hintCaret": "Cliquez sur un mot pour l’insérer au curseur.",
   "finder.searchSr": "Chercher des mots",
   "finder.searchAria": "chercher des mots",
@@ -71,12 +81,10 @@ export const fr: Table = {
   "legend.editorAria": "légende de l’éditeur",
   "legend.center": "centre du palindrome",
   "legend.breaks": "brise encore la symétrie",
+  "legend.toMatch": "encore à apparier",
   "legend.caretMirror": "miroir de votre curseur",
   "legend.pair": "son miroir est aussi un mot",
   "legend.palindromeWord": "le mot est un palindrome",
-  "mirror.editing": "Édition en miroir",
-  "mirror.on": "L’édition en miroir est activée",
-  "mirror.off": "L’édition en miroir est désactivée",
   "openElsewhere.title": "Ce palindrome est ouvert dans un autre onglet",
   "openElsewhere.body":
     "Un autre onglet est en train de le modifier. Ouvrez une copie pour travailler sur la vôtre, ou modifiez-le ici quand même.",

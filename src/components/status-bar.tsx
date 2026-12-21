@@ -9,7 +9,7 @@ import { ClockIcon } from "@heroicons/react/24/outline";
 import { StarIcon as StarIconOutline } from "@heroicons/react/24/outline";
 
 import { CopyStatus } from "@/components/copy-button";
-import PalindromeStatus from "@/components/palindrome-status";
+import WritingStatus from "@/components/writing-status";
 import ShareMenu from "@/components/share-menu";
 import { buttonClass, iconButtonClass } from "@/components/ui";
 import type { EditorFacts } from "@/lib/editor-facts";
@@ -32,7 +32,6 @@ export type SaveStatus =
 export default function StatusBar({
   facts,
   origin,
-  onToggleMirror,
   finderOpen,
   onToggleFinder,
   triggerRef,
@@ -51,7 +50,6 @@ export default function StatusBar({
 }: {
   facts: EditorFacts;
   origin: string;
-  onToggleMirror: () => void;
   finderOpen: boolean;
   onToggleFinder: () => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
@@ -70,17 +68,12 @@ export default function StatusBar({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-start gap-x-2 gap-y-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2.5 md:justify-between md:gap-x-4 md:px-5">
-      <PalindromeStatus
-        hasLetters={facts.hasLetters}
-        isPalindrome={facts.isPalindrome}
-        className="max-md:order-1"
-      />
-      {/* on phones the wrapper dissolves so the controls reflow into three
-          tidy rows (status+time, mirror+save, share+find words) instead of
-          four; from md up it stays one inline cluster */}
+      {/* a row of its own on phones: its length changes with every letter, and
+          sharing a row would make the controls jump while typing */}
+      <WritingStatus facts={facts} className="max-md:order-1 max-md:w-full" />
+      {/* on phones the wrapper dissolves so the controls reflow into
+          tidy groups (status, time, then save+share+find words); from md up it stays one inline cluster */}
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 max-md:contents">
-        <MirrorSwitch enabled={facts.mirrorEnabled} onToggle={onToggleMirror} />
-        <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden" />
         <SaveButton status={saveStatus} saved={saved} disabled={saveDisabled} onSave={onSave} />
         {/* the time controls wrap as one unit, so Undo/Redo can never split */}
         <span className="inline-flex shrink-0 items-center gap-0.5 max-md:order-2">
@@ -231,34 +224,6 @@ const FindWordsTrigger = ({
     >
       <MagnifyingGlassIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
       {t("findWords")}
-    </button>
-  );
-};
-
-const MirrorSwitch = ({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) => {
-  const { t } = useI18n();
-  return (
-    <button
-      type="button"
-      aria-pressed={enabled}
-      // the extension remembers the new state across reloads
-      onClick={onToggle}
-      // keep the editor focus (and caret) when toggling
-      onMouseDown={(event) => event.preventDefault()}
-      title={enabled ? t("mirror.on") : t("mirror.off")}
-      className="flex cursor-pointer items-center gap-2 max-md:order-3 max-md:min-h-11"
-    >
-      <span
-        aria-hidden="true"
-        className={`flex h-6 w-11 items-center rounded-full p-0.5 shadow-inner transition-colors ${
-          enabled ? "bg-violet-600" : "bg-gray-200"
-        }`}
-      >
-        <span
-          className={`h-5 w-5 rounded-full bg-white shadow transition ${enabled ? "ml-auto" : ""}`}
-        />
-      </span>
-      <span className="text-sm font-medium text-gray-700">{t("mirror.editing")}</span>
     </button>
   );
 };

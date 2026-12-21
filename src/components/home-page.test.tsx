@@ -21,7 +21,6 @@ import type { AppEnvironment } from "@/lib/app-environment";
 import { localBackend } from "@/lib/content-backend";
 import { captureError } from "@/lib/error-reporting";
 import { setUiLanguage } from "@/lib/i18n";
-import { SAMPLE_CONTENT } from "@/lib/sample";
 import { textHash } from "@/lib/share-link";
 import { MemoryStorage } from "@/test/storages";
 
@@ -85,18 +84,13 @@ afterEach(() => {
 });
 
 describe("HomePage", () => {
-  test("starts a new document in the current UI language, not the page-load one", async () => {
-    const storage = new MemoryStorage();
-    // the app opened in Portuguese, then the reader switched the UI to English
-    const environment = openAppEnvironment({ storage, detectedLanguages: ["pt"] });
-    expect(environment.uiLanguage).toBe("pt");
-    setUiLanguage("en");
-
+  test("a first visit starts blank", async () => {
+    const environment = newEnvironment();
     renderHome(environment);
 
     const id = (await screen.findByTestId("doc")).textContent ?? "";
     expect(id).not.toBe("");
-    expect(await environment.documents.readText(id)).toBe(SAMPLE_CONTENT);
+    expect(await environment.documents.readText(id)).toBe("");
   });
 
   test("starts a new blank document even when a remembered document exists", async () => {
@@ -115,12 +109,12 @@ describe("HomePage", () => {
     expect(await environment.documents.readText(id)).toBe("");
   });
 
-  test("a second new document after an unedited sample starts blank", async () => {
+  test("a second visit replaces an untouched blank document", async () => {
     const environment = newEnvironment();
 
     renderHome(environment);
     const first = (await screen.findByTestId("doc")).textContent ?? "";
-    expect(await environment.documents.readText(first)).toBe(SAMPLE_CONTENT);
+    expect(await environment.documents.readText(first)).toBe("");
     cleanup();
 
     renderHome(environment);
@@ -130,7 +124,7 @@ describe("HomePage", () => {
     expect(await environment.documents.readText(second)).toBe("");
   });
 
-  test("a dangling last-document pointer does not stop the first sample", async () => {
+  test("a dangling last-document pointer does not stop a new document", async () => {
     const environment = newEnvironment();
     environment.prefs.write({ lastDocId: "not-a-document" });
 
@@ -139,7 +133,7 @@ describe("HomePage", () => {
     const id = (await screen.findByTestId("doc")).textContent ?? "";
     expect(id).not.toBe("");
     expect(router.state.location.pathname).toBe(`/d/${id}`);
-    expect(await environment.documents.readText(id)).toBe(SAMPLE_CONTENT);
+    expect(await environment.documents.readText(id)).toBe("");
     expect(environment.prefs.read().lastDocId).toBe(id);
   });
 

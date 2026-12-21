@@ -1,7 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { expectNoHorizontalOverflow, reader, replaceAll, scrollToEnd } from "./helpers";
+import {
+  expectNoHorizontalOverflow,
+  loadExample,
+  reader,
+  replaceAll,
+  scrollToEnd,
+} from "./helpers";
 import {
   DID,
   RKEY,
@@ -339,6 +345,7 @@ test("the editor posts the palindrome to Bluesky", async ({ page }) => {
     }) as typeof window.open;
   });
   await page.goto("/");
+  await loadExample(page);
 
   const trigger = page.getByRole("button", { name: "Share" });
   await expect(trigger).toBeEnabled();

@@ -1,11 +1,11 @@
 # Palindromaker
 
 A tiny editor for crafting palindromes with live feedback: it highlights the
-center characters, marks the gap that breaks the palindrome, and mirrors your
-caret position against its matching character. The optional mirror editing
-(toggle it in the card's status bar) duplicates every letter you type — and
-every letter you delete — at its mirror position, keeping the text a
-palindrome as you write.
+center characters, counts the letters still to match, and mirrors your caret
+position against its matching character. **Mirror as I type**, the default,
+duplicates every letter you type — and every letter you delete — at its mirror
+position, keeping the text a palindrome as you write; **Write freely** turns
+that off.
 
 Beyond the editor: the word finder inserts dictionary words straight into the
 mirror; a finished palindrome can be shared as a link (the text rides in the
@@ -145,9 +145,9 @@ backup is the copy that survives clearing browser data.
 
 **New window** creates a fresh document in another browser window, and each
 Library row has **Open in new window**. `/` always starts a new palindrome, so
-each browser tab keeps its own document in its own URL (the first new one in
-an empty library starts from the localized sample instead of blank). A blank
-one offers **Continue “…”**, which goes back to the document edited last. UI,
+each browser tab keeps its own document in its own URL. A blank one offers
+**Try an example** and **Continue “…”**, which goes back to the document edited
+last. UI,
 dictionary and editing preferences are shared between tabs. Opening a document that is
 already open in another tab shows a card offering **Open a copy** or **Edit
 here anyway**; if two tabs do edit the same document, the save that loses the

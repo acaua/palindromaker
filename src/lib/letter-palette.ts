@@ -10,6 +10,9 @@ export type MirrorSide = "pivot" | "mirror" | "both";
 
 export const CENTER_BACKGROUND = "bg-blue-200";
 export const GAP_BACKGROUND = "bg-red-300";
+// the same Gap while the text is still being written: what is left to match,
+// not a mistake. The reader keeps the red one for a finished text.
+export const OPEN_GAP_BACKGROUND = "bg-amber-100";
 export const PIVOT_BACKGROUND = "bg-purple-200";
 export const MIRROR_BACKGROUND = "bg-purple-400";
 
@@ -17,17 +20,21 @@ export const MIRROR_BACKGROUND = "bg-purple-400";
 // highlights never rely on colour alone. The centre already has brackets.
 export const GAP_CUE =
   "underline decoration-wavy decoration-red-700 decoration-2 underline-offset-4";
+export const OPEN_GAP_CUE =
+  "underline decoration-dashed decoration-amber-700 decoration-2 underline-offset-4";
 export const PIVOT_CUE = "underline decoration-purple-800 decoration-2 underline-offset-4";
 export const MIRROR_CUE =
   "underline decoration-dotted decoration-purple-800 decoration-2 underline-offset-4";
 
 export const GAP_CLASSES = `${GAP_BACKGROUND} ${GAP_CUE}`;
+export const OPEN_GAP_CLASSES = `${OPEN_GAP_BACKGROUND} ${OPEN_GAP_CUE}`;
 export const PIVOT_CLASSES = `${PIVOT_BACKGROUND} ${PIVOT_CUE}`;
 export const MIRROR_CLASSES = `${MIRROR_BACKGROUND} ${MIRROR_CUE}`;
 
 export interface LetterRole {
   center?: CenterHalf;
-  gap?: boolean;
+  // "open" is a Gap in a text still being written
+  gap?: boolean | "open";
   mirror?: MirrorSide;
 }
 
@@ -37,7 +44,8 @@ export const letterClasses = ({ center, gap, mirror }: LetterRole = {}): string 
   if (center === "left" || center === "both") classes.push("pm-center1");
   if (center === "right" || center === "both") classes.push("pm-center2");
   if (center !== undefined) classes.push(CENTER_BACKGROUND);
-  if (gap) classes.push(GAP_BACKGROUND, GAP_CUE);
+  if (gap === "open") classes.push(OPEN_GAP_BACKGROUND, OPEN_GAP_CUE);
+  else if (gap) classes.push(GAP_BACKGROUND, GAP_CUE);
   if (mirror === "pivot" || mirror === "both") classes.push(PIVOT_BACKGROUND, PIVOT_CUE);
   if (mirror === "mirror" || mirror === "both") classes.push(MIRROR_BACKGROUND, MIRROR_CUE);
   return classes.join(" ");

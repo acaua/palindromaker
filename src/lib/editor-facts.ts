@@ -1,6 +1,8 @@
 import type { EditorState } from "@tiptap/pm/state";
 
 import { analyzeDoc } from "@/lib/doc-analysis";
+import type { DocAnalysis } from "@/lib/doc-analysis";
+import { lettersLeft } from "@/lib/letters-left";
 import { mirrorEnabled } from "@/lib/mirror-extension";
 import { MAX_SHARE_TEXT } from "@/lib/share-link";
 
@@ -14,6 +16,8 @@ import { MAX_SHARE_TEXT } from "@/lib/share-link";
 export interface EditorFacts {
   hasLetters: boolean;
   isPalindrome: boolean;
+  // the fewest letters that would complete the text; null when uncounted
+  lettersLeft: number | null;
   mirrorEnabled: boolean;
   // the document's original text, blocks joined with "\n"
   raw: string;
@@ -27,10 +31,22 @@ export interface EditorFacts {
 export const EMPTY_FACTS: EditorFacts = {
   hasLetters: false,
   isPalindrome: true,
+  lettersLeft: 0,
   mirrorEnabled: false,
   raw: "",
   overLimit: false,
   shareable: false,
+};
+
+// several selectors read the facts on every transaction, caret moves included;
+// the analysis is memoized per document, so the count can be too
+const counts = new WeakMap<DocAnalysis, number | null>();
+const countLeft = (analysis: DocAnalysis): number | null => {
+  const cached = counts.get(analysis);
+  if (cached !== undefined) return cached;
+  const count = lettersLeft(analysis.text, analysis.reading);
+  counts.set(analysis, count);
+  return count;
 };
 
 export const editorFacts = (state: EditorState): EditorFacts => {
@@ -44,6 +60,7 @@ export const editorFacts = (state: EditorState): EditorFacts => {
   return {
     hasLetters,
     isPalindrome,
+    lettersLeft: countLeft(analysis),
     mirrorEnabled: mirrorEnabled(state),
     raw: analysis.raw,
     overLimit,

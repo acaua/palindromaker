@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { GAP_CUE, MIRROR_CUE, PIVOT_CUE, letterClasses } from "@/lib/letter-palette";
+import { GAP_CUE, MIRROR_CUE, OPEN_GAP_CUE, PIVOT_CUE, letterClasses } from "@/lib/letter-palette";
 
 describe("letterClasses", () => {
   test("a center pair paints each half with its bracket", () => {
@@ -15,6 +15,8 @@ describe("letterClasses", () => {
   test("a gap is the break colour with a wavy underline", () => {
     expect(letterClasses({ gap: true })).toBe(`bg-red-300 ${GAP_CUE}`);
     expect(GAP_CUE).toContain("decoration-wavy");
+    expect(letterClasses({ gap: "open" })).toBe(`bg-amber-100 ${OPEN_GAP_CUE}`);
+    expect(OPEN_GAP_CUE).toContain("decoration-dashed");
   });
 
   test("the selected letter and its mirror keep distinct backgrounds and underline shapes", () => {

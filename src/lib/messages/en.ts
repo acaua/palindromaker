@@ -11,9 +11,9 @@ export const en = {
   "about.body1":
     "Palindromaker is a palindrome editor: phrases that read the same forward and backward. Spaces, punctuation, accents and capitals don’t count; only letters do.",
   "about.body2":
-    "As you type, the editor colors the mirror: the center glows blue, the letter that mirrors your cursor is purple, and the stretch that still breaks the symmetry turns red. Turn on mirror editing and every letter you type also lands at its mirror spot, so a palindrome stays a palindrome while you write it.",
+    "As you type, the editor colors the mirror: the center glows blue, the letter that mirrors your cursor is purple, and the stretch still to match turns amber. With “Mirror as I type” on, every letter you type also lands at its mirror spot, so a palindrome stays a palindrome while you write it.",
   "about.body3":
-    "The word finder searches its dictionaries; with mirror editing on, clicking a word puts it in at the cursor and mirrors it. Your text and settings stay in your browser — nothing you write leaves it.",
+    "The word finder searches its dictionaries; with “Mirror as I type” on, clicking a word puts it in at the cursor and mirrors it. Your text and settings stay in your browser — nothing you write leaves it.",
   "about.body4":
     "When you’re done, use Share to copy a link or make an image of it. Paste a Bluesky post link and you’ll see the original post and, inside it, just the palindrome. Explore lists public posts tagged with palindrome hashtags, and you can take your finished palindrome over to Bluesky to post. None of that talks to Bluesky unless you use those features.",
   "about.sample": "For example, open this one in the reader:",
@@ -35,6 +35,16 @@ export const en = {
   "status.startTyping": "Start typing",
   "status.palindrome": "Palindrome",
   "status.notPalindrome": "Not a palindrome",
+  "status.unfinished": "Not a palindrome yet",
+  "status.leftOne": "{count} letter left to match",
+  "status.leftMany": "{count} letters left to match",
+  "mode.aria": "Writing mode",
+  "mode.mirror": "Mirror as I type",
+  "mode.free": "Write freely",
+  "mode.hintMirror": "Each letter you type also appears on the other side.",
+  "mode.hintPaused": "Mirroring waits until every letter has a match.",
+  "mode.hintFree": "Type anything; highlighted letters still need a match.",
+  "example.try": "Try an example",
   findWords: "Find words",
   "finder.aria": "word finder",
   "finder.close": "Close word finder",
@@ -49,7 +59,7 @@ export const en = {
   "finder.hintMirrored":
     "Click a word to insert it at the cursor. It also appears mirrored on the other side.",
   "finder.hintPaused":
-    "Click a word to insert it at the cursor. Mirror editing returns once the text is a palindrome.",
+    "Click a word to insert it at the cursor. Mirroring returns once the text is a palindrome.",
   "finder.hintCaret": "Click a word to insert it at the cursor.",
   "finder.searchSr": "Search words",
   "finder.searchAria": "search words",
@@ -69,12 +79,10 @@ export const en = {
   "legend.editorAria": "editor legend",
   "legend.center": "center of the palindrome",
   "legend.breaks": "still breaks the symmetry",
+  "legend.toMatch": "still to match",
   "legend.caretMirror": "mirror of your cursor",
   "legend.pair": "its mirror is also a word",
   "legend.palindromeWord": "the word is a palindrome",
-  "mirror.editing": "Mirror editing",
-  "mirror.on": "Mirror editing is on",
-  "mirror.off": "Mirror editing is off",
   "openElsewhere.title": "This palindrome is open in another tab",
   "openElsewhere.body":
     "Another tab is editing it right now. Open a copy to work on your own, or edit here anyway.",

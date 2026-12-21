@@ -1,14 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { editor, clearEditor, replaceAll, saved, typeText } from "./helpers";
+import { editor, loadExample, replaceAll, saved, typeText, writeFreely } from "./helpers";
 import { mirrorWord } from "@/lib/mirror-word";
 import { SAMPLE_CONTENT, SAMPLE_CONTENT_PT } from "@/lib/sample";
 
 // the status line is plain text now: role + color class, scoped apart from
 // the legend swatches and result-row markers that share the color
 const greenStatus = (page: Page) => page.locator('span[role="status"].text-green-700');
-const redStatus = (page: Page) => page.locator('span[role="status"].text-red-700');
+const lettersLeft = (page: Page) => page.locator("[data-letters-left]");
 
 // At xl the finder is the permanent sidebar; below it the trigger is the way in.
 const finderTrigger = (page: Page) => page.getByRole("button", { name: "Find words" });
@@ -30,10 +30,13 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
-test("loads focused with the default palindrome and a green badge", async ({ page }) => {
+test("loads blank and focused, and the example is a green palindrome", async ({ page }) => {
   const editable = editor(page);
 
-  await expect(editable).toContainText(SAMPLE_CONTENT);
+  await expect(editable).toHaveText("");
+  await expect(editable).toBeFocused();
+  await loadExample(page);
+  await expect(editable).toHaveText(SAMPLE_CONTENT);
   await expect(page.getByRole("textbox", { name: "Palindrome editor" })).toBeVisible();
   await expect(editable).toHaveAttribute("aria-multiline", "true");
   // a palindrome is misspelled by definition; squiggles would underline
@@ -42,7 +45,7 @@ test("loads focused with the default palindrome and a green badge", async ({ pag
   await expect(greenStatus(page)).toContainText("Palindrome");
   await expect(greenStatus(page)).toHaveAttribute("role", "status");
   await expect(greenStatus(page)).toHaveAttribute("aria-live", "polite");
-  await expect(redStatus(page)).toHaveCount(0);
+  await expect(lettersLeft(page)).toHaveCount(0);
 });
 
 test("has no automatically detectable accessibility violations", async ({ page }) => {
@@ -64,11 +67,7 @@ test("shows a legend explaining the highlights", async ({ page }) => {
   await openFinder(page);
   const editorLegend = page.locator('footer[aria-label="editor legend"]');
 
-  for (const label of [
-    "center of the palindrome",
-    "still breaks the symmetry",
-    "mirror of your cursor",
-  ]) {
+  for (const label of ["center of the palindrome", "still to match", "mirror of your cursor"]) {
     await expect(editorLegend).toContainText(label);
   }
 
@@ -78,14 +77,14 @@ test("shows a legend explaining the highlights", async ({ page }) => {
   }
 });
 
-test("shows a red badge for non-palindrome text", async ({ page }) => {
+test("counts the letters left in an unfinished text", async ({ page }) => {
   await replaceAll(page, "hello world");
 
-  await expect(redStatus(page)).toContainText("palindrome");
+  await expect(lettersLeft(page)).toHaveText("5 letters left to match");
   await expect(greenStatus(page)).toHaveCount(0);
   // nothing pairs up here, so there is no center: the gap highlight still
   // has to show what breaks the palindrome
-  await expect(decoration(page, "bg-red-300")).toBeVisible();
+  await expect(decoration(page, "bg-amber-100")).toBeVisible();
   await expect(decoration(page, "bg-blue-200")).toHaveCount(0);
 });
 
@@ -94,14 +93,14 @@ test("highlights the center characters of a palindrome", async ({ page }) => {
 
   await expect(greenStatus(page)).toBeVisible();
   await expect(decoration(page, "bg-blue-200")).toHaveCount(2);
-  await expect(decoration(page, "bg-red-300")).toHaveCount(0);
+  await expect(decoration(page, "bg-amber-100")).toHaveCount(0);
 });
 
 test("shows the gap highlight when text is not a palindrome", async ({ page }) => {
   await replaceAll(page, "abc a");
 
-  await expect(redStatus(page)).toBeVisible();
-  await expect(decoration(page, "bg-red-300")).toBeVisible();
+  await expect(lettersLeft(page)).toBeVisible();
+  await expect(decoration(page, "bg-amber-100")).toBeVisible();
 });
 
 test("highlights the mirrored character of the caret position", async ({ page }) => {
@@ -119,7 +118,7 @@ test("highlights the mirrored character of the caret position", async ({ page })
 });
 
 test("handles multiple paragraphs without crashing", async ({ page }) => {
-  await clearEditor(page);
+  await writeFreely(page);
   await typeText(page, "ab");
   await page.keyboard.press("Enter");
   await typeText(page, "ba");
@@ -133,12 +132,11 @@ test("handles multiple paragraphs without crashing", async ({ page }) => {
 });
 
 test("mirror editing duplicates and removes mirrored characters", async ({ page }) => {
-  // the status bar switch, not the word "mirror" inside result rows
-  const mirrorToggle = page.getByRole("button", { name: "Mirror editing" });
-  await mirrorToggle.click();
+  // the mode switch, not the word "mirror" inside result rows
+  const mirrorToggle = page.getByRole("button", { name: "Mirror as I type" });
+  // mirroring is how a first visit starts
   await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
 
-  await clearEditor(page);
   await typeText(page, "abc");
 
   // the first char becomes the center, every next keystroke is duplicated
@@ -150,8 +148,8 @@ test("mirror editing duplicates and removes mirrored characters", async ({ page 
   await expect(editor(page)).toContainText("bab");
   await expect(greenStatus(page)).toBeVisible();
 
-  // toggling off stops the duplication
-  await mirrorToggle.click();
+  // writing freely stops the duplication
+  await writeFreely(page);
   await typeText(page, "x");
   await expect(editor(page)).toContainText("babx");
   await expect(mirrorToggle).toHaveAttribute("aria-pressed", "false");
@@ -167,15 +165,12 @@ test("persists editor content across reloads", async ({ page }) => {
   await expect(editor(page)).toContainText("racecar");
 });
 
-test("persists the mirror-editing toggle, the panel, and the language across reloads", async ({
-  page,
-}) => {
+test("persists the writing mode, the panel, and the language across reloads", async ({ page }) => {
   // the panel state only exists below xl; at xl the finder is always on
   await page.setViewportSize({ width: 1024, height: 900 });
-  // the status bar switch, not the word "mirror" inside result rows
-  const mirrorToggle = page.getByRole("button", { name: "Mirror editing" });
-  await mirrorToggle.click();
-  await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
+  // the mode switch, not the word "mirror" inside result rows
+  const mirrorToggle = page.getByRole("button", { name: "Mirror as I type" });
+  await writeFreely(page);
 
   // opening is remembered across reloads
   await openFinder(page);
@@ -183,7 +178,7 @@ test("persists the mirror-editing toggle, the panel, and the language across rel
 
   await page.reload();
 
-  await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(mirrorToggle).toHaveAttribute("aria-pressed", "false");
   await expect(finderTrigger(page)).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator('select[aria-label="dictionary language"]')).toHaveValue("pt-br");
 
@@ -378,7 +373,15 @@ test("the footer stays tappable on a phone", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 
   // every footer control keeps the 44px touch target on a phone
-  for (const name of ["Undo", "Redo", "History", "Save", "Share", "Find words", "Mirror editing"]) {
+  for (const name of [
+    "Undo",
+    "Redo",
+    "History",
+    "Save",
+    "Share",
+    "Find words",
+    "Mirror as I type",
+  ]) {
     const box = await page.getByRole("button", { name, exact: true }).boundingBox();
     expect(box).not.toBeNull();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -400,14 +403,18 @@ test("the footer stays tappable on a phone", async ({ page }) => {
   expect(Math.abs((undo?.y ?? 0) - (redo?.y ?? 0))).toBeLessThan(1);
   expect(Math.abs((undo?.y ?? 0) - (history?.y ?? 0))).toBeLessThan(1);
 
-  // the remaining controls pair up in two tidy rows: mirror+save, share+find
+  // the status changes length with every letter; the controls must not move
   const box = async (name: string) => page.getByRole("button", { name, exact: true }).boundingBox();
-  const mirror = await box("Mirror editing");
-  const save = await box("Save");
-  const share = await box("Share");
-  const find = await box("Find words");
-  expect(Math.abs((mirror?.y ?? 0) - (save?.y ?? 0))).toBeLessThan(1);
-  expect(Math.abs((share?.y ?? 0) - (find?.y ?? 0))).toBeLessThan(1);
+  const names = ["Undo", "Save", "Share", "Find words"];
+  const offsets = async () => {
+    const card = await editor(page).boundingBox();
+    const boxes = await Promise.all(names.map(box));
+    return boxes.map((each) => Math.round((each?.y ?? 0) - (card?.y ?? 0)));
+  };
+  const blank = await offsets();
+  await replaceAll(page, "never odd or");
+  await expect(lettersLeft(page)).toHaveText("4 letters left to match");
+  expect(await offsets()).toEqual(blank);
 });
 
 test("keeps working when the browser blocks site storage", async ({ page }) => {
@@ -424,8 +431,7 @@ test("keeps working when the browser blocks site storage", async ({ page }) => {
 
   await page.reload();
 
-  await expect(editor(page)).toContainText(SAMPLE_CONTENT);
-  await expect(greenStatus(page)).toBeVisible();
+  await expect(editor(page)).toHaveText("");
   // the strip says nothing is being saved, and offers the escape hatch
   await expect(page.getByRole("alert")).toContainText("blocks site storage");
   await expect(page.getByRole("button", { name: "Copy my text" })).toBeVisible();
@@ -438,10 +444,10 @@ test("keeps working when the browser blocks site storage", async ({ page }) => {
 
   // editing still works, it just is not remembered
   await replaceAll(page, "hello world");
-  await expect(redStatus(page)).toBeVisible();
+  await expect(lettersLeft(page)).toBeVisible();
 
-  // the status bar switch, not the word "mirror" inside result rows
-  const mirrorToggle = page.getByRole("button", { name: "Mirror editing" });
+  // the mode switch, not the word "mirror" inside result rows
+  const mirrorToggle = page.getByRole("button", { name: "Mirror as I type" });
   await mirrorToggle.click();
   await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
 });
@@ -553,10 +559,9 @@ test("word finder marks mirror pairs and palindromes", async ({ page }) => {
 
 test("clicking a result inserts the word, and its mirror opposite", async ({ page }) => {
   await openFinder(page);
-  // the status bar switch, not the word "mirror" inside result rows
-  const mirrorToggle = page.getByRole("button", { name: "Mirror editing" });
-  await mirrorToggle.click();
-  await clearEditor(page);
+  // the mode switch, not the word "mirror" inside result rows
+  const mirrorToggle = page.getByRole("button", { name: "Mirror as I type" });
+  await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
 
   const searchInput = page.locator('input[aria-label="search words"]');
   const results = page.locator('[aria-label="results"] [role="listitem"]');
@@ -578,15 +583,15 @@ test("clicking a result inserts the word, and its mirror opposite", async ({ pag
   await expect(editor(page)).toHaveText(`${word}x x${mirrorWord(word)}`);
   await expect(greenStatus(page)).toBeVisible();
 
-  // with the toggle off a click inserts at the caret alone
-  await mirrorToggle.click();
+  // writing freely, a click inserts at the caret alone
+  await writeFreely(page);
   await searchInput.fill("casa");
   await expect(results.first()).toContainText("casa");
   const second = (await results.first().locator("span").first().textContent()) ?? "";
   await results.first().locator("button").click();
 
   await expect(editor(page)).toHaveText(`${word}x ${second} x${mirrorWord(word)}`);
-  await expect(redStatus(page)).toBeVisible();
+  await expect(lettersLeft(page)).toBeVisible();
 });
 
 test("word finder virtualizes broad result sets", async ({ page }) => {
@@ -620,9 +625,10 @@ test("word finder virtualizes broad result sets", async ({ page }) => {
 test.describe("pt-BR browser locale", () => {
   test.use({ locale: "pt-BR" });
 
-  test("detects the browser language: pt UI, pt sample, pt document lang", async ({ page }) => {
+  test("detects the browser language: pt UI, pt example, pt document lang", async ({ page }) => {
     await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
     await expect(page.getByRole("textbox", { name: "Editor de palíndromos" })).toBeVisible();
+    await page.getByRole("button", { name: "Ver um exemplo" }).click();
     await expect(editor(page)).toContainText(SAMPLE_CONTENT_PT);
     await expect(greenStatus(page)).toContainText("Palíndromo");
     // exact: the finder's "idioma do dicionário" select must not match too
@@ -642,6 +648,7 @@ test("the header switch changes the language and remembers it", async ({ page })
   await expect(html).toHaveAttribute("lang", "en");
   await expect(uiLanguage).toHaveValue("en");
 
+  await loadExample(page);
   await uiLanguage.selectOption("pt");
 
   await expect(html).toHaveAttribute("lang", "pt-BR");

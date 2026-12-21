@@ -32,9 +32,7 @@ test("writing something new takes the offer away without moving the card", async
   const offer = page.getByRole("button", { name: /^Continue “/ });
   await page.goto("/");
   await expect(editor(page)).toBeVisible();
-  await editor(page).click();
-  await page.keyboard.press("End");
-  await typeText(page, " more");
+  await replaceAll(page, "some more");
   await saved(page, "more");
 
   await page.goto("/");

@@ -12,9 +12,9 @@ export const pt: Table = {
   "about.body1":
     "O Palindromaker é um editor de palíndromos, frases que se leem igual de trás para frente. Espaços, pontuação, acentos e maiúsculas não contam; só as letras.",
   "about.body2":
-    "Enquanto você digita, o editor vai colorindo o espelho: o centro fica azul, a letra que espelha o cursor aparece em roxo, e o trecho que ainda quebra a simetria fica vermelho. Ligue a edição espelhada e cada letra digitada aparece também na posição simétrica — assim o palíndromo continua palíndromo enquanto você escreve.",
+    "Enquanto você digita, o editor vai colorindo o espelho: o centro fica azul, a letra que espelha o cursor aparece em roxo, e o trecho que ainda está sem par fica âmbar. Com “Espelhar ao digitar” ligado, cada letra digitada aparece também na posição simétrica — assim o palíndromo continua palíndromo enquanto você escreve.",
   "about.body3":
-    "O buscador de palavras pesquisa nos dicionários; com a edição espelhada ligada, a palavra que você clica entra na posição do cursor e no espelho também. Seu texto e suas preferências ficam no navegador — nada do que você escreve sai dele.",
+    "O buscador de palavras pesquisa nos dicionários; com “Espelhar ao digitar” ligado, a palavra que você clica entra na posição do cursor e no espelho também. Seu texto e suas preferências ficam no navegador — nada do que você escreve sai dele.",
   "about.body4":
     "Quando terminar, use Compartilhar para copiar um link ou gerar uma imagem. Cole o link de uma publicação do Bluesky: você vê a publicação original e, dentro dela, só o palíndromo. A página Explorar lista publicações públicas com hashtags de palíndromo, e dá para levar seu palíndromo pronto para o Bluesky e publicar. Nada disso fala com o Bluesky sem você pedir.",
   "about.sample": "Por exemplo, abra este no leitor:",
@@ -36,6 +36,16 @@ export const pt: Table = {
   "status.startTyping": "Comece a digitar",
   "status.palindrome": "Palíndromo",
   "status.notPalindrome": "Não é um palíndromo",
+  "status.unfinished": "Ainda não é um palíndromo",
+  "status.leftOne": "Falta {count} letra para fechar",
+  "status.leftMany": "Faltam {count} letras para fechar",
+  "mode.aria": "Modo de escrita",
+  "mode.mirror": "Espelhar ao digitar",
+  "mode.free": "Escrever livremente",
+  "mode.hintMirror": "Cada letra digitada aparece também do outro lado.",
+  "mode.hintPaused": "O espelho espera até cada letra ter seu par.",
+  "mode.hintFree": "Escreva à vontade; as letras destacadas ainda precisam de par.",
+  "example.try": "Ver um exemplo",
   findWords: "Buscar palavras",
   "finder.aria": "buscador de palavras",
   "finder.close": "Fechar buscador de palavras",
@@ -50,7 +60,7 @@ export const pt: Table = {
   "finder.hintMirrored":
     "Clique numa palavra para inseri-la no cursor. Ela também aparece espelhada do outro lado.",
   "finder.hintPaused":
-    "Clique numa palavra para inseri-la no cursor. A edição espelhada volta quando o texto for um palíndromo.",
+    "Clique numa palavra para inseri-la no cursor. O espelho volta quando o texto for um palíndromo.",
   "finder.hintCaret": "Clique numa palavra para inseri-la no cursor.",
   "finder.searchSr": "Buscar palavras",
   "finder.searchAria": "buscar palavras",
@@ -70,12 +80,10 @@ export const pt: Table = {
   "legend.editorAria": "legenda do editor",
   "legend.center": "centro do palíndromo",
   "legend.breaks": "ainda quebra a simetria",
+  "legend.toMatch": "ainda sem par",
   "legend.caretMirror": "espelho do seu cursor",
   "legend.pair": "o espelho também é uma palavra",
   "legend.palindromeWord": "a palavra é um palíndromo",
-  "mirror.editing": "Edição espelhada",
-  "mirror.on": "Edição espelhada ativada",
-  "mirror.off": "Edição espelhada desativada",
   "openElsewhere.title": "Este palíndromo está aberto em outra aba",
   "openElsewhere.body":
     "Outra aba está editando agora. Abra uma cópia para trabalhar na sua, ou edite aqui mesmo.",

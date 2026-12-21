@@ -8,7 +8,12 @@ import { analyzeDoc } from "@/lib/doc-analysis";
 import type { DocAnalysis } from "@/lib/doc-analysis";
 import { centerHalves } from "@/lib/letter-space";
 import { sourceCharLengthAt } from "@/lib/mirror-edit";
-import { CENTER_CLASSES, GAP_CLASSES, MIRROR_CLASSES, PIVOT_CLASSES } from "@/lib/letter-palette";
+import {
+  CENTER_CLASSES,
+  MIRROR_CLASSES,
+  OPEN_GAP_CLASSES,
+  PIVOT_CLASSES,
+} from "@/lib/letter-palette";
 
 interface PalindromePluginState {
   analysis: DocAnalysis;
@@ -93,7 +98,7 @@ const computeBaseDecorations = (doc: ProseMirrorNode, analysis: DocAnalysis): De
     const to = endAt ?? lastMappedPos(analysis.positions, gapStart, gapEnd);
 
     if (from !== undefined && to !== undefined) {
-      decorations.push(Decoration.inline(from, endOf(to), { class: GAP_CLASSES }));
+      decorations.push(Decoration.inline(from, endOf(to), { class: OPEN_GAP_CLASSES }));
     }
   }
 

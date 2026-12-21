@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { clearEditor, editor } from "./helpers";
+import { clearEditor, editor, writeFreely } from "./helpers";
 
 const greenStatus = (page: Page) => page.locator('span[role="status"].text-green-700');
 
@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("keeps astral letters whole and mirrors them while editing", async ({ page }) => {
-  await clearEditor(page);
+  await writeFreely(page);
   await page.keyboard.insertText("𐐀𐐁𐐀");
 
   const editable = editor(page);
@@ -24,7 +24,7 @@ test("keeps astral letters whole and mirrors them while editing", async ({ page 
   // followed by an astral one: the astral letter must be mirrored too.
   // clearEditor is platform-neutral (Meta+A is not select-all on Linux CI).
   await clearEditor(page);
-  const mirror = page.getByRole("button", { name: "Mirror editing" });
+  const mirror = page.getByRole("button", { name: "Mirror as I type" });
   if ((await mirror.getAttribute("aria-pressed")) !== "true") await mirror.click();
   await page.keyboard.type("a");
   await page.keyboard.insertText("𐐀");

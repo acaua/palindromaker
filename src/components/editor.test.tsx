@@ -13,6 +13,7 @@ import { DOCS_INDEX_KEY, docKey } from "@/lib/documents";
 import { versionsKey } from "@/lib/versions";
 import type { SessionSeed } from "@/lib/editor-session";
 import { readPrefs } from "@/lib/prefs";
+import { SAMPLE_CONTENT } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
 import {
   createTestQueryClient,
@@ -144,7 +145,48 @@ describe("Editor", () => {
   test("the footer reports a non-palindrome", async () => {
     renderEditor(makeSession({ content: textToDoc("A b, c a") }));
 
-    expect((await screen.findByRole("status")).textContent).toBe("Not a palindrome");
+    // the count is visible; the live region only announces the state
+    expect(await screen.findByText("1 letter left to match")).not.toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Not a palindrome yet");
+  });
+
+  test("a blank new document offers an example, and Undo clears it", async () => {
+    renderEditor(makeSession({ content: textToDoc(""), text: "", indexed: false }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Try an example" }));
+
+    const textbox = screen.getByRole("textbox", { name: "Palindrome editor" });
+    await waitFor(() => expect(textbox.textContent).toBe(SAMPLE_CONTENT));
+    expect(screen.queryByRole("button", { name: "Try an example" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(textbox.textContent).toBe(""));
+  });
+
+  test("breaking the example does not offer it back", async () => {
+    localStorage.setItem(
+      versionsKey("test-doc"),
+      JSON.stringify({
+        version: 1,
+        entries: [
+          {
+            id: "sample",
+            text: SAMPLE_CONTENT,
+            at: new Date(2026, 8, 8, 10, 42).toISOString(),
+            kind: "auto",
+            palindromic: true,
+          },
+        ],
+      }),
+    );
+    renderEditor(makeSession({ content: textToDoc(SAMPLE_CONTENT), text: SAMPLE_CONTENT }));
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    textbox.focus();
+    fireEvent.paste(textbox, { clipboardData: { getData: () => "x" } });
+
+    expect(await screen.findByText(/left to match/)).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/That was a palindrome/)).toBeNull();
   });
 
   test("the share control stays disabled until the text is a palindrome", async () => {
@@ -155,17 +197,31 @@ describe("Editor", () => {
     expect(share.getAttribute("title")).toBe("The text isn’t a palindrome yet");
   });
 
-  test("toggling mirror editing flips the switch and writes the pref once", async () => {
-    const session = makeSession();
-    renderEditor(session);
+  test("choosing a writing mode explains it and remembers it", async () => {
+    renderEditor(makeSession());
 
-    const toggle = await screen.findByRole("button", { name: "Mirror editing" });
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    const mirror = await screen.findByRole("button", { name: "Mirror as I type" });
+    const free = screen.getByRole("button", { name: "Write freely" });
+    expect(free.getAttribute("aria-pressed")).toBe("true");
+    // the selected mode is not a toggle: clicking it again changes nothing
+    fireEvent.click(free);
+    expect(free.getAttribute("aria-pressed")).toBe("true");
 
-    fireEvent.click(toggle);
+    fireEvent.click(mirror);
 
-    await waitFor(() => expect(readPrefs(localStorage).mirrorEnabled).toBe(true));
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(mirror.getAttribute("aria-pressed")).toBe("true"));
+    expect(free.getAttribute("aria-pressed")).toBe("false");
+    expect(readPrefs(localStorage).mirrorEnabled).toBe(true);
+    expect(screen.getByText(/also appears on the other side/)).not.toBeNull();
+
+    fireEvent.click(free);
+    await waitFor(() => expect(readPrefs(localStorage).mirrorEnabled).toBe(false));
+  });
+
+  test("mirror mode says when it is waiting for the text to match", async () => {
+    renderEditor(makeSession({ content: textToDoc("abc"), mirrorEnabled: true }));
+
+    expect(await screen.findByText(/Mirroring waits/)).not.toBeNull();
   });
 
   test("a document past the share cap can still be saved", async () => {
