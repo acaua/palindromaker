@@ -88,4 +88,12 @@ describe("AboutPage", () => {
     expect(source.getAttribute("href")).toBe("https://github.com/acaua/palindromaker");
     expect(source.getAttribute("rel")).toBe("noopener noreferrer");
   });
+
+  test("links testers to the feedback alias with a filled-in subject", async () => {
+    await renderAbout();
+    const link = screen.getByRole("link", { name: "Send feedback" });
+    expect(link.getAttribute("href")).toBe(
+      "mailto:palindromaker@acaua.dev?subject=Palindromaker%20feedback",
+    );
+  });
 });

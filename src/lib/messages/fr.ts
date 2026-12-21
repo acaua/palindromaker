@@ -8,6 +8,7 @@ export const fr: Table = {
   "nav.aria": "Navigation principale",
   "nav.menu": "Menu",
   "nav.skipToContent": "Aller au contenu principal",
+  "nav.feedback": "Envoyer un avis",
   "about.title": "À propos de Palindromaker",
   "about.body1":
     "Palindromaker est un éditeur de palindromes : des phrases qui se lisent de la même façon dans les deux sens. Les espaces, la ponctuation, les accents et les majuscules ne comptent pas ; seules les lettres comptent.",
@@ -19,6 +20,10 @@ export const fr: Table = {
     "Quand vous avez fini, utilisez Partager pour copier un lien ou en faire une image. Collez le lien d’une publication Bluesky : vous verrez la publication d’origine et, dedans, uniquement le palindrome. La page Explorer liste les publications publiques avec les hashtags de palindrome, et vous pouvez emporter votre palindrome terminé sur Bluesky pour le publier. Rien de tout cela ne contacte Bluesky sauf si vous utilisez ces fonctions.",
   "about.sample": "Par exemple, ouvrez-le dans le lecteur :",
   "about.source": "Le code sur GitHub",
+  "about.feedbackTitle": "Votre avis",
+  "about.feedbackBody":
+    "Un bug, une idée ? Écrivez-nous par e-mail, dans n’importe quelle langue. Les captures d’écran aident.",
+  "about.feedbackSubject": "Avis sur Palindromaker",
   "about.licensesTitle": "Licences et confidentialité",
   "about.codeLicense": "Le code de l’application est sous licence MIT.",
   "about.dataLicense":

@@ -6,6 +6,7 @@ import { useDisclosure } from "@/hooks/use-disclosure";
 import { useI18n } from "@/hooks/use-i18n";
 import { useLiveDocumentId } from "@/hooks/use-live-document-id";
 import { documentIdFromPathname } from "@/lib/document-route";
+import { feedbackHref } from "@/lib/feedback";
 import { NAV_ENTRIES } from "@/lib/navigation";
 import type { NavEntry } from "@/lib/navigation";
 
@@ -142,6 +143,13 @@ const MobileMenu = ({ pathname, docId }: { pathname: string; docId?: string }) =
         <div className="mt-3 border-t border-gray-100 pt-3">
           <LanguageSwitcher showLabel />
         </div>
+        {/* a quiet way for testers to reach the author from any page */}
+        <a
+          href={feedbackHref(t("about.feedbackSubject"))}
+          className="mt-2 flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
+        >
+          {t("nav.feedback")}
+        </a>
       </div>
     </nav>
   );
