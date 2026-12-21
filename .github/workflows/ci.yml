@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      update-snapshots:
+        description: Regenerate the visual regression baselines in the Playwright container
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -57,6 +63,9 @@ jobs:
           cache: true
           run-install: |
             - args: ["--frozen-lockfile"]
+      - name: Update visual snapshots
+        if: github.event_name == 'workflow_dispatch' && inputs.update-snapshots
+        run: pnpm exec playwright test e2e/visual.spec.ts --update-snapshots
       - run: pnpm test:e2e
         timeout-minutes: 10
       - uses: actions/upload-artifact@v7
@@ -64,4 +73,10 @@ jobs:
         with:
           name: playwright-test-results
           path: test-results/
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch' && inputs.update-snapshots
+        with:
+          name: visual-snapshots
+          path: e2e/visual.spec.ts-snapshots/
           retention-days: 7

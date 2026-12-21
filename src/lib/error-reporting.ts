@@ -1,12 +1,15 @@
-import * as Sentry from "@sentry/react";
-
 import { routePath } from "@/lib/route-path";
 
 // Sentry's browser SDK gets the IP address by default. The app deliberately
 // keeps that (the privacy note says so), but document text and local ids must
 // never leave: the share fragment, the local document id and request bodies
 // are removed below. No replays and no tracing are enabled.
+//
+// The SDK is loaded through a dynamic import so it stays out of the entry
+// chunk React, the router and the first route all share; errors raised while
+// the chunk is still loading are queued and sent once it is ready.
 const MAX_EVENTS_PER_SESSION = 5;
+const MAX_QUEUED_EVENTS = 20;
 
 type ScrubbableEvent = {
   message?: string;
@@ -18,7 +21,12 @@ type ScrubbableEvent = {
   tags?: Record<string, unknown>;
 };
 
+type ErrorSdk = Pick<typeof import("@/lib/sentry-sdk"), "init" | "captureException" | "setTag">;
+
 let initialized = false;
+let sdk: ErrorSdk | null = null;
+let generation = 0;
+const queued: Array<{ error: unknown; source: string }> = [];
 let sent = 0;
 let currentRoute = "/";
 const seen = new Set<string>();
@@ -87,34 +95,54 @@ export const initErrorReporting = ({
 }: ErrorReportingOptions = {}): boolean => {
   if (!enabled || !dsn || initialized) return false;
   initialized = true;
-  Sentry.init({
-    dsn,
-    release: release || undefined,
-    environment,
-    tracesSampleRate: 0,
-    ignoreErrors: ["AbortError", "TimeoutError", "ResizeObserver loop limit exceeded"],
-    beforeSend(event) {
-      const scrubbed = scrubEvent(event);
-      return allowEvent(scrubbed) ? scrubbed : null;
-    },
-  });
-  Sentry.setTag("route", currentRoute);
+  const run = ++generation;
+  void import("@/lib/sentry-sdk")
+    .then((Sentry) => {
+      // a reset (tests) or a newer init supersedes this load
+      if (generation !== run || !initialized) return;
+      sdk = Sentry;
+      Sentry.init({
+        dsn,
+        release: release || undefined,
+        environment,
+        tracesSampleRate: 0,
+        ignoreErrors: ["AbortError", "TimeoutError", "ResizeObserver loop limit exceeded"],
+        beforeSend(event) {
+          const scrubbed = scrubEvent(event);
+          return allowEvent(scrubbed) ? scrubbed : null;
+        },
+      });
+      Sentry.setTag("route", currentRoute);
+      for (const item of queued.splice(0)) {
+        Sentry.captureException(item.error, { tags: { source: item.source } });
+      }
+    })
+    // error reporting must never break the app; a failed chunk load just
+    // leaves the SDK off
+    .catch(() => undefined);
   return true;
 };
 
 export const captureError = (error: unknown, source: string): void => {
   if (!initialized) return;
-  Sentry.captureException(error, { tags: { source } });
+  if (sdk) {
+    sdk.captureException(error, { tags: { source } });
+    return;
+  }
+  if (queued.length < MAX_QUEUED_EVENTS) queued.push({ error, source });
 };
 
 export const setErrorRoute = (pathname: string): void => {
   currentRoute = routePath(pathname);
-  if (initialized) Sentry.setTag("route", currentRoute);
+  sdk?.setTag("route", currentRoute);
 };
 
 // Tests re-import the module or call this; production never does.
 export const resetErrorReportingForTests = (): void => {
+  generation += 1;
   initialized = false;
+  sdk = null;
+  queued.length = 0;
   sent = 0;
   currentRoute = "/";
   seen.clear();

@@ -41,9 +41,9 @@ describe("error reporting", () => {
     expect(Sentry.init).not.toHaveBeenCalled();
   });
 
-  test("initializes errors only, without tracing or replays", () => {
+  test("loads the SDK lazily and initializes errors only, without tracing or replays", async () => {
     expect(initErrorReporting({ dsn, enabled: true, release: "abc123" })).toBe(true);
-    expect(Sentry.init).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(Sentry.init).toHaveBeenCalledTimes(1));
     expect(Sentry.init).toHaveBeenCalledWith(
       expect.objectContaining({
         dsn,
@@ -78,8 +78,9 @@ describe("error reporting", () => {
     expect(scrubText("ordinary error")).toBe("ordinary error");
   });
 
-  test("captures at most five distinct events per session", () => {
+  test("captures at most five distinct events per session", async () => {
     initErrorReporting({ dsn, enabled: true });
+    await vi.waitFor(() => expect(Sentry.init).toHaveBeenCalled());
     const options = vi.mocked(Sentry.init).mock.calls[0]?.[0];
     const beforeSend = options?.beforeSend;
     expect(beforeSend).toBeTypeOf("function");
@@ -93,8 +94,9 @@ describe("error reporting", () => {
     expect(beforeSend!(make("error 1"), {})).toBeNull();
   });
 
-  test("captures handled safety failures with their source tag", () => {
+  test("captures handled safety failures with their source tag", async () => {
     initErrorReporting({ dsn, enabled: true });
+    await vi.waitFor(() => expect(Sentry.init).toHaveBeenCalled());
     const error = new Error("save failed");
     captureError(error, "save");
     expect(Sentry.captureException).toHaveBeenCalledWith(error, {
@@ -102,8 +104,22 @@ describe("error reporting", () => {
     });
   });
 
-  test("keeps the current route tag after initialization", () => {
+  test("queues errors raised while the SDK chunk is still loading", async () => {
     initErrorReporting({ dsn, enabled: true });
+    // before the dynamic import resolves
+    const early = new Error("before the chunk loaded");
+    captureError(early, "launch");
+
+    await vi.waitFor(() =>
+      expect(Sentry.captureException).toHaveBeenCalledWith(early, {
+        tags: { source: "launch" },
+      }),
+    );
+  });
+
+  test("keeps the current route tag after initialization", async () => {
+    initErrorReporting({ dsn, enabled: true });
+    await vi.waitFor(() => expect(Sentry.init).toHaveBeenCalled());
     setErrorRoute("/d/8f14e45f-ceea-467a-9b3a-2d7f6a1e9c11");
     expect(Sentry.setTag).toHaveBeenLastCalledWith("route", "/d/:id");
   });

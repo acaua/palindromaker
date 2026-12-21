@@ -1,6 +1,6 @@
 # 09 Per-row Keep
 
-Status: ready-for-human
+Status: resolved
 
 Let a history row be pinned/unpinned directly, so a reading can be kept without unstarring and re-starring the document.
 

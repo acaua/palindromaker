@@ -1,6 +1,6 @@
 # 02 Save = pin + star, and the drawer
 
-Status: ready-for-human
+Status: resolved
 
 - `useVersionCapture`: add `pinCurrent()`; make capture results typed (`saved | present | failed`).
 - Editor: starring pins the current text, updates version meta and drawer revision, and says "Saved — a version was kept" only when it landed. A pin failure still stars and raises the storage banner.

@@ -1,6 +1,6 @@
 # 07 Durable trash
 
-Status: ready-for-human
+Status: resolved
 
 - `src/lib/trash.ts`: pointer key, newest 10 / 30 days, pure add/remove/sweep and a store bound to storage + backend.
 - `documents.remove` only unindexes; add `purge` for permanent deletion. Delete writes the pointer first, then unindexes; the inline undo uses the snapshot and drops the pointer.

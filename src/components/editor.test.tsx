@@ -474,4 +474,126 @@ describe("Editor", () => {
 
     expect(await screen.findByText("Not a palindrome yet.")).not.toBeNull();
   });
+
+  test("the save shortcut saves while the editor is focused and ignores other chords", async () => {
+    localStorage.setItem(
+      docKey("test-doc"),
+      JSON.stringify({
+        version: 2,
+        revision: "rev-1",
+        text: "A b, b a",
+        doc: textToDoc("A b, b a"),
+      }),
+    );
+    renderEditor(makeSession());
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+
+    // not focused in the editor: the shortcut does nothing
+    fireEvent.keyDown(window, { key: "s", metaKey: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(localStorage.getItem(DOCS_INDEX_KEY)).toBeNull();
+
+    textbox.focus();
+    expect(document.activeElement).toBe(textbox);
+    // alt or another key is not the save chord
+    fireEvent.keyDown(window, { key: "s", metaKey: true, altKey: true });
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(localStorage.getItem(DOCS_INDEX_KEY)).toBeNull();
+
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+
+    await waitFor(() => expect(localStorage.getItem(DOCS_INDEX_KEY)).not.toBeNull());
+    expect(screen.getByRole("button", { name: "Saved" })).not.toBeNull();
+  });
+
+  test("a typed title is kept on commit and hides the tagline", async () => {
+    renderEditor(makeSession());
+    const input = (await screen.findByLabelText("Document title")) as HTMLInputElement;
+    expect(screen.getByText(/Write a phrase and see where its letters mirror/)).not.toBeNull();
+
+    fireEvent.change(input, { target: { value: "Morning mirror" } });
+    expect(input.value).toBe("Morning mirror");
+
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => {
+      const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+        documents?: Array<{ id: string; title: string | null }>;
+      };
+      expect(index.documents?.find((entry) => entry.id === "test-doc")?.title).toBe(
+        "Morning mirror",
+      );
+    });
+    expect(screen.queryByText(/Write a phrase and see where its letters mirror/)).toBeNull();
+  });
+
+  test("the restore strip clears once the text reads the same both ways again", async () => {
+    localStorage.setItem(
+      versionsKey("test-doc"),
+      JSON.stringify({
+        version: 1,
+        entries: [
+          {
+            id: "pal",
+            text: "A b, b a",
+            at: new Date(2026, 8, 8, 10, 42).toISOString(),
+            kind: "auto",
+            palindromic: true,
+          },
+        ],
+      }),
+    );
+    renderEditor(makeSession({ content: textToDoc("A b, b a") }));
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    textbox.focus();
+    fireEvent.paste(textbox, { clipboardData: { getData: () => "x" } });
+    await screen.findByText(/That was a palindrome/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(textbox.textContent).toBe("A b, b a"));
+    expect(screen.queryByText(/That was a palindrome/)).toBeNull();
+  });
+
+  test("a recovery copy identical to the text on screen is not offered", async () => {
+    localStorage.setItem(
+      conflictKey("test-doc"),
+      JSON.stringify({
+        version: 1,
+        at: new Date().toISOString(),
+        text: "A b, b a",
+        doc: textToDoc("A b, b a"),
+      }),
+    );
+    renderEditor(makeSession({ content: textToDoc("A b, b a") }));
+
+    await screen.findByRole("textbox", { name: "Palindrome editor" });
+    expect(screen.queryByText(/text from another tab/)).toBeNull();
+  });
+
+  test("a failed autosave raises the at-risk strip with a way to copy the text", async () => {
+    const environment = openAppEnvironment({
+      backend: { ...localBackend(localStorage), writeDoc: async () => "failed" as const },
+    });
+    render(
+      <AppEnvironmentProvider environment={environment}>
+        <TestQueryClientProvider client={createTestQueryClient()}>
+          <Editor session={makeSession({ content: textToDoc("A b, b a") })} finder={makeFinder()} />
+        </TestQueryClientProvider>
+      </AppEnvironmentProvider>,
+    );
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    textbox.focus();
+    fireEvent.paste(textbox, { clipboardData: { getData: () => "x" } });
+
+    expect(
+      await screen.findByText(
+        "Couldn’t keep your work in this browser. Your latest changes may be lost.",
+        {},
+        { timeout: 2500 },
+      ),
+    ).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Copy my text" })).not.toBeNull();
+  });
 });

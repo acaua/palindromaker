@@ -1,6 +1,6 @@
 # 03 Baseline on open
 
-Status: ready-for-human
+Status: resolved
 
 - `DocumentSession` gains `indexed` (from `documents.meta(id)`); blocked-storage fallback uses `indexed: false`.
 - `useVersionCapture` records the opened text as `manual` once when indexed and the newest version differs.

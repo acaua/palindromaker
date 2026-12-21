@@ -1,6 +1,6 @@
 # 08 e2e and docs
 
-Status: ready-for-human
+Status: resolved
 
 - e2e: open saved → break → restore; type → Undo → Redo; trash survives reload; two-tab conflict key recovery; delete → back button shows restore.
 - Unit coverage for the 10-minute window (not e2e).

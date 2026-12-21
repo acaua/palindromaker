@@ -1,6 +1,6 @@
 # 11 Persist storage and nudge backups
 
-Status: ready-for-human
+Status: resolved
 
 Ask the browser to persist the origin, and nudge a backup from the library when the only durable copy is getting stale.
 
