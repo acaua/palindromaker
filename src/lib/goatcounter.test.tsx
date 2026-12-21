@@ -2,7 +2,7 @@ import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import type { Mock } from "vite-plus/test";
 
-type CountVars = { path: string; title?: string };
+type CountVars = { path: string; title?: string; event?: boolean };
 
 const SITE_URL = "https://code.example.com/count";
 
@@ -107,6 +107,61 @@ describe("goatcounter", () => {
       { path: "/early", title: "" },
       { path: "/late", title: "" },
     ]);
+  });
+
+  test("counts named feature events without touching the pageview dedupe", async () => {
+    const { initGoatcounter, countRoute, countEvent } = await fresh();
+    initGoatcounter(SITE_URL);
+    window.goatcounter!.count = count;
+
+    countRoute("/about");
+    countEvent("save");
+    countEvent("share-link");
+    countRoute("/about");
+
+    expect(count.mock.calls.map((call) => call[0])).toEqual([
+      { path: "/about", title: "" },
+      { path: "event/save", title: "Save", event: true },
+      { path: "event/share-link", title: "Share: copy link", event: true },
+    ]);
+  });
+
+  test("events queued before the script loads flush after the payload wrapper", async () => {
+    const { initGoatcounter, countEvent } = await fresh();
+    initGoatcounter(SITE_URL);
+    countEvent("finder-insert");
+    const sent: unknown[] = [];
+    window.goatcounter!.get_data = (vars) => ({
+      p: vars.path,
+      t: vars.title,
+      e: vars.event,
+      q: "?doc=local-document-id",
+      r: "https://palindromaker.acaua.dev/p?doc=local-document-id",
+    });
+    window.goatcounter!.count = (vars) => {
+      sent.push(window.goatcounter!.get_data!(vars));
+    };
+
+    fireEvent.load(script()!);
+
+    expect(sent).toEqual([
+      {
+        p: "event/finder-insert",
+        t: "Finder insert",
+        e: true,
+        r: "https://palindromaker.acaua.dev",
+      },
+    ]);
+    expect(JSON.stringify(sent)).not.toContain("local-document-id");
+  });
+
+  test("counts no feature events when the app runs without a site code", async () => {
+    const { initGoatcounter, countEvent } = await fresh();
+    initGoatcounter(undefined);
+    countEvent("save");
+
+    expect(script()).toBeNull();
+    expect(window.goatcounter).toBeUndefined();
   });
 
   test("drops the query string from count.js payloads, including queued routes", async () => {

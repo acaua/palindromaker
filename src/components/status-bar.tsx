@@ -19,6 +19,7 @@ import { buttonClass, iconButtonClass } from "@/components/ui";
 import { planBlueskyShare } from "@/lib/bluesky-share";
 import type { EditorFacts } from "@/lib/editor-facts";
 import { buildShareUrl } from "@/lib/share-link";
+import { countEvent } from "@/lib/goatcounter";
 import { useI18n } from "@/hooks/use-i18n";
 import { useCopyFeedback } from "@/hooks/use-copy-feedback";
 import { useDisclosure } from "@/hooks/use-disclosure";
@@ -292,6 +293,7 @@ const ShareMenu = ({
           onClick={() => {
             close(true);
             onShared();
+            countEvent("share-text");
             copy(raw);
           }}
           title={t("share.copyText")}
@@ -303,6 +305,7 @@ const ShareMenu = ({
           onClick={() => {
             close(true);
             onShared();
+            countEvent("share-link");
             copy(buildShareUrl(raw, origin));
           }}
           title={t("share.copyLink")}
@@ -314,6 +317,7 @@ const ShareMenu = ({
           onClick={() => {
             close(true);
             onShared();
+            countEvent("share-image");
             setImageOpen(true);
           }}
           title={t("share.image")}
@@ -325,7 +329,10 @@ const ShareMenu = ({
           onClick={() => {
             close(true);
             onShared();
-            if (blueskyUrl) window.open(blueskyUrl, "_blank", "noopener,noreferrer");
+            if (blueskyUrl) {
+              countEvent("share-bluesky");
+              window.open(blueskyUrl, "_blank", "noopener,noreferrer");
+            }
           }}
           disabled={postDisabled}
           title={postDisabled ? t("bluesky.tooLong") : t("bluesky.title")}

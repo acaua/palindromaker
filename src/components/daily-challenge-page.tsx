@@ -22,6 +22,7 @@ import type { Language } from "@/lib/dictionary";
 import { formatCount, interpolate, UI_LANGUAGE_LOCALES } from "@/lib/i18n";
 import { dictionaryLanguageForUi } from "@/lib/language-pair";
 import { dayKey } from "@/lib/local-day";
+import { countEvent } from "@/lib/goatcounter";
 import { createLocalDocument } from "@/lib/open-document";
 
 const languageLabel = (language: Language): string =>
@@ -238,6 +239,7 @@ export default function DailyChallengePage() {
         ? storedAttempt
         : null;
     if (liveAttempt !== null) {
+      countEvent("challenge-start");
       void navigate({
         to: "/d/$id",
         params: { id: liveAttempt },
@@ -262,6 +264,7 @@ export default function DailyChallengePage() {
         challengeId: located.challenge.id,
         docId: id,
       });
+      countEvent("challenge-start");
       void navigate({
         to: "/d/$id",
         params: { id },

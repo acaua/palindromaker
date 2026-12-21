@@ -7,6 +7,7 @@ import { routePath } from "@/lib/route-path";
 interface CountVars {
   path: string;
   title?: string;
+  event?: boolean;
 }
 
 interface CountData {
@@ -26,10 +27,26 @@ declare global {
 
 const COUNT_SCRIPT_SRC = "https://gc.zgo.at/count.js";
 
+// Closed set of feature actions: names and labels are static, so no document
+// text, title or local id can ever ride along with an event.
+const EVENTS = {
+  save: "Save",
+  "finder-insert": "Finder insert",
+  "share-text": "Share: copy text",
+  "share-link": "Share: copy link",
+  "share-image": "Share: image",
+  "share-bluesky": "Share: Bluesky",
+  "challenge-start": "Challenge: start",
+  "challenge-complete": "Challenge: complete",
+} as const;
+
+export type AnalyticsEvent = keyof typeof EVENTS;
+
 let enabled = false;
 let lastCounted: string | null = null;
 // routes counted while the script was still loading, in order
 let pendingPaths: string[] = [];
+let pendingEvents: AnalyticsEvent[] = [];
 
 const countNow = (path: string): void => {
   // the queue can hold a repeat of what was just counted; repeats are not
@@ -53,6 +70,22 @@ export const countRoute = (path: string): void => {
   // queue in order and are flushed on the script's load event, not lost
   if (window.goatcounter?.count) countNow(normalized);
   else if (pendingPaths[pendingPaths.length - 1] !== normalized) pendingPaths.push(normalized);
+};
+
+// feature actions are a closed vocabulary; they are counted as events and
+// never change the pageview dedupe
+export const countEvent = (name: AnalyticsEvent): void => {
+  if (!enabled) return;
+  if (window.goatcounter?.count) sendEvent(name);
+  else pendingEvents.push(name);
+};
+
+const sendEvent = (name: AnalyticsEvent): void => {
+  window.goatcounter?.count?.({
+    path: `event/${name}`,
+    title: EVENTS[name],
+    event: true,
+  });
 };
 
 export const initGoatcounter = (
@@ -88,10 +121,12 @@ export const initGoatcounter = (
         return data;
       };
     }
-    if (pendingPaths.length === 0) return;
     const paths = pendingPaths;
     pendingPaths = [];
     for (const path of paths) countNow(path);
+    const events = pendingEvents;
+    pendingEvents = [];
+    for (const name of events) sendEvent(name);
   });
   document.head.appendChild(script);
 };

@@ -172,6 +172,11 @@ GoatCounter receives the normalized route only: `/d/<id>` counts as `/d/:id`,
 no document title or preview is sent, and the query string (including a local
 reader's `?doc=<id>`) is stripped from the payload.
 
+It also counts a small closed set of feature actions as events (`save`,
+`finder-insert`, `share-text`, `share-link`, `share-image`, `share-bluesky`,
+`challenge-start`, `challenge-complete`). Event names and titles are static
+strings from the app; no document text, title, URL or local id is attached.
+
 Cloudflare injects its automatic Web Analytics beacon on the proxied site, but
 `public/_headers` does not allow its `https://static.cloudflareinsights.com`
 script origin. The beacon is therefore blocked and local document paths never
@@ -189,7 +194,8 @@ user fields, breadcrumbs, extras, share-fragment text and local document IDs;
 replays and tracing are off, and at most five distinct errors are sent per
 page session. The About page discloses the IP/location behavior. Besides
 Sentry, GoatCounter counts page views using the normalized route only, without
-document titles or local document IDs.
+document titles or local document IDs, plus the closed set of anonymous feature
+actions listed above.
 
 Source maps are uploaded at build time when `SENTRY_AUTH_TOKEN` is available
 (set it as a **build secret** in Cloudflare; `SENTRY_ORG` and
