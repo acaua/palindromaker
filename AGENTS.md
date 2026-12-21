@@ -26,7 +26,7 @@ Toolchain lives in `vp` (installed automatically as a devDependency; scripts run
 - `pnpm test:coverage` uses the v8 provider (`@vitest/coverage-v8`, a catalog entry at the same version as `vitest` so the pair stays in lockstep) configured in `vite.config.ts` with a floor (85% statements/functions, 80% branches, 88% lines); the GitHub check job runs this script, while the deploy's `pnpm check` runs the faster plain suite. Keep the companion version equal to `vitest` if either moves.
 - TypeScript stays on 6.x for now: the 7.0 `typescript` package is the native build and exposes almost no JS compiler API, so `@eslint-react`'s `ts-api-utils` cannot load it. Type checking itself runs through Vite+'s bundled `tsrs`/tsgolint, not the `typescript` package.
 - pnpm 11 records freshly published pins in `minimumReleaseAgeExclude`; keep those entries with the lockfile or a frozen install fails the release-age gate.
-- `prosemirror-transform` is pinned by the pnpm override to one copy (`1.12.7`): `@tiptap/pm` 3.35 needs `^1.12.2` while `prosemirror-state`/`history` were resolving `1.12.1`, and two copies make `ReplaceStep instanceof` fail in `mirror-extension.ts`. Drop the override only once the graph resolves a single copy on its own.
+- `prosemirror-transform` must stay a single copy in the graph: two copies make `ReplaceStep instanceof` fail in `mirror-extension.ts`. A temporary pnpm override pinned one copy while `@tiptap/pm` 3.35.2 needed `^1.12.2` and `prosemirror-state`/`history` resolved `1.12.1`; with `@tiptap/pm` 3.35.3 the graph resolves a single `1.12.7` on its own, so the override is gone. If a future bump reintroduces a second copy, check `pnpm why prosemirror-transform` and pin again if needed.
 
 ## Conventions
 
