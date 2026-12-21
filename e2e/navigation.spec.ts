@@ -39,6 +39,15 @@ test("the Discover entry groups Bluesky posts and the community archive", async 
   );
 });
 
+test("serves robots.txt as a valid plain-text file, not the app shell", async ({ request }) => {
+  const response = await request.get("/robots.txt");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("text/plain");
+  const body = await response.text();
+  expect(body).toContain("User-agent: *");
+  expect(body).not.toContain("<html");
+});
+
 test("the skip link bypasses the header without touching a reader's hash", async ({ page }) => {
   const text = "Eva, can I stab bats in a cave?";
   const hash = `#t=${encodeURIComponent(text)}`;

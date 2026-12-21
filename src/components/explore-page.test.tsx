@@ -392,6 +392,25 @@ describe("ExplorePage", () => {
     expect(await screen.findByText(/you’re offline/i)).not.toBeNull();
   });
 
+  test("reserves the daily pick's slot while the search is loading", async () => {
+    mockedSearch.mockReturnValue({
+      status: "loading",
+      items: [],
+      partial: null,
+      restricted: 0,
+      allRestricted: false,
+      failure: null,
+      retry: () => {},
+    });
+    const { container } = renderExplorePage();
+    await screen.findByRole("heading", { name: "Palindromes on Bluesky" });
+
+    // the skeleton is decorative; the list's own skeleton carries the status
+    const slot = container.querySelector('section[aria-hidden="true"]');
+    expect(slot).not.toBeNull();
+    expect(screen.queryByRole("heading", { name: "Palindrome of the day" })).toBeNull();
+  });
+
   test("account mode skips hashtag search and shows the account feed", async () => {
     mockedFeed.mockReturnValue(feedState({ items: [post] }));
     renderAtExplore(<ExplorePage />, "/explore?account=alice.bsky.social");

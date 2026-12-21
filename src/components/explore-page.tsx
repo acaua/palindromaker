@@ -5,7 +5,7 @@ import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import AccountExplore from "@/components/account-explore";
 import AccountForm from "@/components/account-form";
 import BlueskyPostList from "@/components/bluesky-post-list";
-import DailyPalindrome from "@/components/daily-palindrome";
+import DailyPalindrome, { DailyPalindromeSkeleton } from "@/components/daily-palindrome";
 import DiscoverTabs from "@/components/discover-tabs";
 import PageHeading from "@/components/page-heading";
 import PostLinkForm from "@/components/post-link-form";
@@ -71,7 +71,11 @@ const ExploreSearchMode = () => {
         </div>
       </details>
 
-      <DailyPalindrome state={dailyState} />
+      {dailyState.status === "loading" ? (
+        <DailyPalindromeSkeleton />
+      ) : (
+        <DailyPalindrome state={dailyState} />
+      )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label={t("explore.filter")} className={segmentedTrackClass}>
