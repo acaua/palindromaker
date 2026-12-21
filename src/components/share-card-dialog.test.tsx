@@ -166,7 +166,7 @@ describe("ShareCardDialog", () => {
 
     renderDialog();
 
-    expect(screen.getByRole("alert").textContent).toContain("Couldn't create the image.");
+    expect(screen.getByRole("alert").textContent).toContain("Couldn’t create the image.");
     expect(screen.getByRole("button", { name: "Download PNG" }).hasAttribute("disabled")).toBe(
       true,
     );
@@ -186,7 +186,7 @@ describe("ShareCardDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy image" }));
 
     await waitFor(() =>
-      expect(screen.getByText("Couldn't copy the image. Download it instead.")).toBeTruthy(),
+      expect(screen.getByText("Couldn’t copy the image. Download it instead.")).toBeTruthy(),
     );
   });
 

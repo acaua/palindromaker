@@ -16,7 +16,8 @@ import type { StorageLike } from "@/lib/storage";
 // being forgotten: the sweep purges that content and retries when the backend
 // cannot, so a capped trash cannot orphan documents silently.
 export const MAX_TRASH = 10;
-export const TRASH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const TRASH_TTL_DAYS = 30;
+export const TRASH_TTL_MS = TRASH_TTL_DAYS * 24 * 60 * 60 * 1000;
 // Deleting writes the pointer before unindexing, so a sweep in another tab can
 // see the pointer while the document is still live. Fresh pointers are left
 // alone until the delete settles; a live id is never purged.
