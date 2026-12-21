@@ -4,11 +4,22 @@
 // page loads and SPA navigations go through the same countRoute().
 import { routePath } from "@/lib/route-path";
 
+interface CountVars {
+  path: string;
+  title?: string;
+}
+
+interface CountData {
+  [key: string]: unknown;
+  q?: string;
+}
+
 declare global {
   interface Window {
     goatcounter?: {
       no_onload?: boolean;
-      count?: (vars: { path: string }) => void;
+      count?: (vars: CountVars) => void;
+      get_data?: (vars: CountVars) => CountData;
     };
   }
 }
@@ -24,7 +35,9 @@ const countNow = (path: string): void => {
   // the queue can hold a repeat of what was just counted; repeats are not
   // new views
   if (path === lastCounted) return;
-  window.goatcounter?.count?.({ path });
+  // an empty title stops count.js falling back to document.title, which on
+  // a document route carries the document's title or preview
+  window.goatcounter?.count?.({ path, title: "" });
   lastCounted = path;
 };
 
@@ -55,6 +68,17 @@ export const initGoatcounter = (
   script.dataset.goatcounter = url;
   script.src = COUNT_SCRIPT_SRC;
   script.addEventListener("load", () => {
+    const counter = window.goatcounter;
+    if (counter?.get_data) {
+      const original = counter.get_data;
+      // count.js always adds the current location.search; on a local reader
+      // link that query carries ?doc=<local id>, which must not leave
+      counter.get_data = (vars) => {
+        const data = original(vars) ?? {};
+        delete data.q;
+        return data;
+      };
+    }
     if (pendingPaths.length === 0) return;
     const paths = pendingPaths;
     pendingPaths = [];

@@ -26,9 +26,9 @@ the same six languages as the dictionaries, and an About page explains the idea.
   [TanStack Query](https://tanstack.com/query) for remote-resource lifecycle, and
   [TanStack Virtual](https://tanstack.com/virtual) for the finder's result list
 - [Tailwind CSS 4](https://tailwindcss.com/)
-- [GoatCounter](https://www.goatcounter.com/) and Cloudflare Web Analytics for
-  privacy-friendly analytics, and [Sentry](https://sentry.io/) (EU) for scrubbed
-  browser error reports; source maps upload from the production build.
+- [GoatCounter](https://www.goatcounter.com/) for privacy-friendly analytics,
+  and [Sentry](https://sentry.io/) (EU) for scrubbed browser error reports;
+  source maps upload from the production build.
 - Vitest (unit, split between a node and a happy-dom environment) and Playwright
   (Chromium full suite plus Firefox/WebKit/mobile-Safari smoke, including axe
   accessibility sweeps)
@@ -168,11 +168,14 @@ Set your GoatCounter endpoint in a `.env.local` file (see
 VITE_GOATCOUNTER_URL=https://yourcode.goatcounter.com/count
 ```
 
-Cloudflare Web Analytics is injected automatically by Cloudflare on the
-proxied site. `public/_headers` allows its
-`https://static.cloudflareinsights.com` script origin; its automatic beacon
-reports to this site's own `/cdn-cgi/rum` endpoint, covered by
-`connect-src 'self'`.
+GoatCounter receives the normalized route only: `/d/<id>` counts as `/d/:id`,
+no document title or preview is sent, and the query string (including a local
+reader's `?doc=<id>`) is stripped from the payload.
+
+Cloudflare injects its automatic Web Analytics beacon on the proxied site, but
+`public/_headers` does not allow its `https://static.cloudflareinsights.com`
+script origin. The beacon is therefore blocked and local document paths never
+reach Cloudflare RUM; other sites on the zone keep their analytics.
 
 ## Error reporting
 
@@ -185,7 +188,8 @@ and approximate location. It deliberately removes request URLs and payloads,
 user fields, breadcrumbs, extras, share-fragment text and local document IDs;
 replays and tracing are off, and at most five distinct errors are sent per
 page session. The About page discloses the IP/location behavior. Besides
-Sentry, the other analytics are GoatCounter and Cloudflare Web Analytics.
+Sentry, GoatCounter counts page views using the normalized route only, without
+document titles or local document IDs.
 
 Source maps are uploaded at build time when `SENTRY_AUTH_TOKEN` is available
 (set it as a **build secret** in Cloudflare; `SENTRY_ORG` and

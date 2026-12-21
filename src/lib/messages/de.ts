@@ -24,7 +24,7 @@ export const de: Table = {
   "about.dataLicense":
     "Die portugiesische (Brasilien-)Wortliste ist CC BY 4.0 vom IME-USP; die anderen fünf Listen sind MIT.",
   "about.privacy":
-    "Fehlerberichte gehen an Sentry in der EU und enthalten die Route, den Stacktrace, die IP-Adresse und den ungefähren Standort. Dokumenttext, Text aus Freigabelinks und lokale Dokument-IDs werden entfernt. GoatCounter und Cloudflare Web Analytics zählen Seitenaufrufe.",
+    "Fehlerberichte gehen an Sentry in der EU und enthalten die Route, den Stacktrace, die IP-Adresse und den ungefähren Standort. Dokumenttext, Text aus Freigabelinks und lokale Dokument-IDs werden entfernt. GoatCounter zählt Seitenaufrufe.",
   "about.licenseCode": "Code-Lizenz",
   "about.licenseData": "Datenhinweis",
   "about.licenseNotices": "Hinweise zu Drittanbietern",

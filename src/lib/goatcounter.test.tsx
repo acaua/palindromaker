@@ -2,7 +2,7 @@ import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import type { Mock } from "vite-plus/test";
 
-type CountVars = { path: string };
+type CountVars = { path: string; title?: string };
 
 const SITE_URL = "https://code.example.com/count";
 
@@ -63,7 +63,11 @@ describe("goatcounter", () => {
     countRoute("/saved");
     countRoute("/about");
 
-    expect(count.mock.calls.map((call) => call[0].path)).toEqual(["/about", "/saved", "/about"]);
+    expect(count.mock.calls.map((call) => call[0])).toEqual([
+      { path: "/about", title: "" },
+      { path: "/saved", title: "" },
+      { path: "/about", title: "" },
+    ]);
   });
 
   test("does not count the root launcher, only the document route it hands off to", async () => {
@@ -74,7 +78,7 @@ describe("goatcounter", () => {
     countRoute("/");
     countRoute("/d/8f14e45f-ceea-467a-9b3a-2d7f6a1e9c11");
 
-    expect(count.mock.calls.map((call) => call[0].path)).toEqual(["/d/:id"]);
+    expect(count.mock.calls.map((call) => call[0])).toEqual([{ path: "/d/:id", title: "" }]);
   });
 
   test("never sends a local document id to analytics", async () => {
@@ -84,7 +88,7 @@ describe("goatcounter", () => {
 
     countRoute("/d/8f14e45f-ceea-467a-9b3a-2d7f6a1e9c11");
 
-    expect(count.mock.calls.map((call) => call[0].path)).toEqual(["/d/:id"]);
+    expect(count.mock.calls.map((call) => call[0])).toEqual([{ path: "/d/:id", title: "" }]);
   });
 
   test("navigations that beat the script load are flushed in order on load", async () => {
@@ -99,6 +103,31 @@ describe("goatcounter", () => {
     window.goatcounter!.count = count;
     fireEvent.load(script()!);
 
-    expect(count.mock.calls.map((call) => call[0].path)).toEqual(["/early", "/late"]);
+    expect(count.mock.calls.map((call) => call[0])).toEqual([
+      { path: "/early", title: "" },
+      { path: "/late", title: "" },
+    ]);
+  });
+
+  test("drops the query string from count.js payloads, including queued routes", async () => {
+    const { initGoatcounter, countRoute } = await fresh();
+    initGoatcounter(SITE_URL);
+    countRoute("/p");
+    const sent: unknown[] = [];
+    // count.js's own count() builds the request through get_data()
+    window.goatcounter!.get_data = (vars) => ({
+      p: vars.path,
+      t: document.title,
+      q: "?doc=local-document-id",
+      s: 1280,
+    });
+    window.goatcounter!.count = (vars) => {
+      sent.push(window.goatcounter!.get_data!(vars));
+    };
+
+    fireEvent.load(script()!);
+
+    expect(sent).toEqual([{ p: "/p", t: document.title, s: 1280 }]);
+    expect(JSON.stringify(sent)).not.toContain("local-document-id");
   });
 });
