@@ -5,43 +5,43 @@ export const es: readonly Challenge[] = [
   {
     id: "es-contains-sol",
     kind: "contains",
-    title: "Escribe un palíndromo que contenga la palabra “sol”.",
+    title: "Escribe un palíndromo que contenga la palabra «sol».",
     word: "sol",
   },
   {
     id: "es-contains-luna",
     kind: "contains",
-    title: "Escribe un palíndromo que contenga la palabra “luna”.",
+    title: "Escribe un palíndromo que contenga la palabra «luna».",
     word: "luna",
   },
   {
     id: "es-contains-mar",
     kind: "contains",
-    title: "Escribe un palíndromo que contenga la palabra “mar”.",
+    title: "Escribe un palíndromo que contenga la palabra «mar».",
     word: "mar",
   },
   {
     id: "es-starts-a",
     kind: "starts",
-    title: "Escribe un palíndromo que empiece con la letra “a”.",
+    title: "Escribe un palíndromo que empiece con la letra «a».",
     word: "a",
   },
   {
     id: "es-ends-o",
     kind: "ends",
-    title: "Escribe un palíndromo que termine con la letra “o”.",
+    title: "Escribe un palíndromo que termine con la letra «o».",
     word: "o",
   },
   {
     id: "es-center-a",
     kind: "center",
-    title: "Escribe un palíndromo con una sola “a” en el centro exacto.",
+    title: "Escribe un palíndromo con una sola «a» en el centro exacto.",
     center: "a",
   },
   {
     id: "es-center-aa",
     kind: "center",
-    title: "Escribe un palíndromo con “aa” como pareja central.",
+    title: "Escribe un palíndromo con «aa» como pareja central.",
     center: "aa",
   },
   {
@@ -61,7 +61,7 @@ export const es: readonly Challenge[] = [
   {
     id: "es-complete-anita",
     kind: "complete",
-    title: "Completa este palíndromo: “Anita lava”.",
+    title: "Completa este palíndromo: «Anita lava».",
     seed: "Anita lava",
   },
 ];

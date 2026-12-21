@@ -437,6 +437,24 @@ describe("the library", () => {
     expect(screen.getByText("Imported")).not.toBeNull();
   });
 
+  test("an import the browser cannot store does not blame the file", async () => {
+    const backup = serializeBackup(buildBackup({ documents: [], at: AT }));
+    await renderLibrary();
+
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Or paste the backup here"), {
+      target: { value: backup },
+    });
+    // the index breaks after the page loaded, so the write is refused
+    localStorage.setItem(DOCS_INDEX_KEY, "{broken");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }));
+
+    expect(
+      await within(dialog).findByText("The import couldn’t be saved in this browser."),
+    ).not.toBeNull();
+  });
+
   test("a corrupt index offers raw export and a reset that clears the orphan keys", async () => {
     localStorage.setItem(DOCS_INDEX_KEY, "{broken");
     localStorage.setItem(

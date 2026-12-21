@@ -477,7 +477,7 @@ describe("ExplorePage", () => {
     mockedFeed.mockReturnValue(feedState());
     renderAtExplore(<ExplorePage />, "/explore?account=");
 
-    expect((await screen.findByRole("alert")).textContent).toBe("That account doesn't look valid.");
+    expect((await screen.findByRole("alert")).textContent).toBe("That account doesn’t look valid.");
     expect(mockedSearch).not.toHaveBeenCalled();
   });
 });

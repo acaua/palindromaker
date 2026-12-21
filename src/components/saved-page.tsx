@@ -44,7 +44,7 @@ import { formatBytes } from "@/lib/format-bytes";
 import { formatCount, interpolate, UI_LANGUAGE_LOCALES } from "@/lib/i18n";
 import { startNewDocument } from "@/lib/open-document";
 import { formatRelativeTime } from "@/lib/relative-time";
-import { trashFor } from "@/lib/trash";
+import { MAX_TRASH, TRASH_TTL_DAYS, trashFor } from "@/lib/trash";
 
 type Filter = "all" | "favorites" | "palindromes";
 
@@ -245,11 +245,11 @@ export default function SavedPage() {
               : t("saved.importInvalid"),
       };
     }
-    if (view.corrupt) return { ok: false, message: t("saved.importInvalid") };
+    if (view.corrupt) return { ok: false, message: t("saved.importFailed") };
     const current = await documents.listModels();
     const merged = mergeDocuments(current, parsed.value);
     if (!(await documents.importAll(merged.documents, new Date().toISOString()))) {
-      return { ok: false, message: t("saved.importInvalid") };
+      return { ok: false, message: t("saved.importFailed") };
     }
     view.refresh();
     setReport(
@@ -747,6 +747,12 @@ export default function SavedPage() {
                 <h2 className="text-base font-semibold text-gray-900">
                   {t("saved.recentlyDeleted")}
                 </h2>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  {interpolate(t("saved.recentlyDeletedHint"), {
+                    count: formatCount(lang, MAX_TRASH),
+                    days: formatCount(lang, TRASH_TTL_DAYS),
+                  })}
+                </p>
                 <ul className="mt-2 list-none space-y-2 p-0">
                   {visibleTrash.map((entry) => (
                     <li

@@ -47,7 +47,7 @@ const renderPanel = ({
 // "loaded" is the loading line going away rather than results appearing
 const openLoaded = async () => {
   renderPanel();
-  await waitFor(() => expect(screen.queryByText("loading dictionary…")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Loading dictionary…")).toBeNull());
 };
 
 const type = (query: string) =>
@@ -192,7 +192,7 @@ describe("WordFinder", () => {
     failing.add("en");
     chooseLanguage("en");
 
-    expect(await screen.findByText(/failed to load dictionary/)).toBeTruthy();
+    expect(await screen.findByText(/Failed to load dictionary/)).toBeTruthy();
     // the previous language's words must not linger under the error
     expect(screen.queryByLabelText("results")).toBeNull();
   });
@@ -200,12 +200,12 @@ describe("WordFinder", () => {
   test("retrying a failed language recovers", async () => {
     failing.add("pt-br");
     renderPanel();
-    await screen.findByText(/failed to load dictionary/);
+    await screen.findByText(/Failed to load dictionary/);
 
     failing.delete("pt-br");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
-    await waitFor(() => expect(screen.queryByText(/failed to load dictionary/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Failed to load dictionary/)).toBeNull());
     type("ovo");
     expect(await screen.findByText("Mirror · 1 result")).toBeTruthy();
   });
@@ -243,7 +243,7 @@ describe("WordFinder", () => {
 
     chooseLanguage("en");
     await waitFor(() => expect(loadDictionary).toHaveBeenCalledWith("en", expect.any(AbortSignal)));
-    await waitFor(() => expect(screen.queryByText("loading dictionary…")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Loading dictionary…")).toBeNull());
 
     // pt-br was evicted, so going back has to load it again
     chooseLanguage("pt-br");

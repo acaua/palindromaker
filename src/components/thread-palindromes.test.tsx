@@ -142,7 +142,7 @@ describe("ThreadPalindromes", () => {
     await renderThread();
 
     expect(await screen.findByText("Every reply is hidden by moderation.")).not.toBeNull();
-    expect(screen.getByText("Some replies weren’t read.")).not.toBeNull();
+    expect(screen.getByText("Some replies weren’t checked.")).not.toBeNull();
   });
 
   test("renders nothing when the replies hold no palindrome", async () => {

@@ -110,9 +110,9 @@ describe("DailyChallengeView", () => {
     });
 
     expect(screen.getByText("Practice challenge")).not.toBeNull();
-    expect(screen.getByText("Streak complete today")).not.toBeNull();
+    expect(screen.getByText("Today’s streak counted")).not.toBeNull();
     expect(
-      screen.getByText("Today’s streak is already complete. This prompt is practice."),
+      screen.getByText("Today already counts toward your streak. This prompt is practice."),
     ).not.toBeNull();
     expect(screen.getByRole("button", { name: "Start writing" })).not.toBeNull();
     expect(screen.queryByText("Completed today")).toBeNull();

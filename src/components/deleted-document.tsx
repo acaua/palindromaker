@@ -21,13 +21,13 @@ export default function DeletedDocument({
   const { t } = useI18n();
   const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
   const [entry] = useState(() => trash.list().find((item) => item.id === id) ?? null);
-  const [state, setState] = useState<"idle" | "gone" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "gone" | "restoreFailed" | "purgeFailed">("idle");
   const [confirmPurge, setConfirmPurge] = useState(false);
 
   const restore = () => {
     void trash.restore(id).then((ok) => {
       if (!ok) {
-        setState("failed");
+        setState("restoreFailed");
         return;
       }
       prefs.write({ lastDocId: id });
@@ -36,7 +36,7 @@ export default function DeletedDocument({
   };
 
   const purge = () => {
-    void trash.purge(id).then((ok) => setState(ok ? "gone" : "failed"));
+    void trash.purge(id).then((ok) => setState(ok ? "gone" : "purgeFailed"));
   };
 
   return (
@@ -90,9 +90,9 @@ export default function DeletedDocument({
           </div>
         )}
 
-        {state === "failed" && (
+        {(state === "restoreFailed" || state === "purgeFailed") && (
           <p role="alert" className="mt-4 text-sm text-amber-900">
-            {t("saved.restoreFailedDoc")}
+            {t(state === "purgeFailed" ? "deleted.purgeFailed" : "saved.restoreFailedDoc")}
           </p>
         )}
 

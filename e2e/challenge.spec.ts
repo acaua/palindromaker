@@ -132,9 +132,9 @@ test("today's challenge completes, records the streak and returns as completed",
   // another language's prompt is practice: the day is already earned
   await page.getByRole("combobox", { name: "Challenge language" }).selectOption("pt-br");
   await expect(page.getByText("Practice challenge")).toBeVisible();
-  await expect(page.getByText("Streak complete today")).toBeVisible();
+  await expect(page.getByText("Today’s streak counted")).toBeVisible();
   await expect(
-    page.getByText("Today’s streak is already complete. This prompt is practice."),
+    page.getByText("Today already counts toward your streak. This prompt is practice."),
   ).toBeVisible();
   await expect(page.getByText(challengeForDay("pt-br", FIXED).title)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();

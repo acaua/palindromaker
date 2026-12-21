@@ -71,4 +71,19 @@ describe("DeletedDocument", () => {
     expect(await screen.findByText(/no longer available/)).not.toBeNull();
     await waitFor(() => expect(localStorage.getItem(docKey(id))).toBeNull());
   });
+
+  test("a failed permanent delete says so and stays retryable", async () => {
+    const { id } = await seedDeleted();
+    renderAt(<DeletedDocument id={id} onRestored={() => {}} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Delete permanently" }));
+    // another tab dropped the pointer, so this purge is refused
+    trashFor(localStorage, documentsFor(localStorage)).clear();
+    fireEvent.click(screen.getByRole("button", { name: "Delete it forever?" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Couldn’t delete this document permanently. Try again.",
+    );
+    expect(screen.getByRole("button", { name: "Delete it forever?" })).not.toBeNull();
+  });
 });
