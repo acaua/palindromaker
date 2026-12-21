@@ -24,7 +24,6 @@ export const createLocalDocument = async (
   text: string,
 ): Promise<string | null> => {
   const { documents, prefs, storage, backend, windowSession, presence } = environment;
-  const previous = prefs.read();
   const thisWindow = windowSession.read();
   await recoverStoredDocuments(
     { storage, backend },
@@ -50,13 +49,7 @@ export const createLocalDocument = async (
       await documents.remove(thisWindow.pendingDocId);
     }
   }
-  // the page the user is leaving stays in the library even when the cap is
-  // reached, so a New document cannot evict the one still on screen
-  const id = await documents.create({
-    text,
-    index: false,
-    protectId: thisWindow.currentDocId ?? previous.lastDocId,
-  });
+  const id = await documents.create({ text, index: false });
   if (!id) return null;
   windowSession.write({ currentDocId: id, pendingDocId: id });
   prefs.write({ lastDocId: id, pendingDocId: id });
@@ -85,7 +78,7 @@ export const lastEditedDocument = async (
   return null;
 };
 
-// Copy a stored reading into a fresh unstarred draft (the open-elsewhere
+// Copy a stored reading into a fresh document (the open-elsewhere
 // card's "Open a copy"). The new id is claimed before the write so a recovery
 // sweep elsewhere leaves its journal alone; the claim is released before the
 // caller navigates, and the copy's own editor claims it on mount.

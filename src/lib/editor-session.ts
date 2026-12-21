@@ -8,7 +8,7 @@ import type { PrefsStore } from "@/lib/prefs";
 import type { StorageLike } from "@/lib/storage";
 
 // What one document opens with, resolved once at mount: its TipTap content,
-// the remembered toggles, and the star (the library's "saved" state). Pure
+// the remembered toggles, and the favorite mark. Pure
 // over the injected stores, so the rules are testable without a browser.
 export interface SessionSeed {
   docId: string;

@@ -27,7 +27,8 @@ The app serves first-time and experienced writers from one editor.
 - **The editor's Gap is amber, the reader's stays red.** The span is the same;
   only a text presented as finished is shown as broken.
 - **The toolbar holds what every line needs.** Status, Undo, Find words and
-  Share stay on the card; Redo, Save and History sit behind More. The legend
+  Share stay on the card; Redo, Save (the favorite since
+  [ADR-0018](0018-one-library.md)) and History sit behind More. The legend
   explains only the colors on screen, so a blank page has none.
 
 ## Consequences

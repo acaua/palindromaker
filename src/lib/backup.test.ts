@@ -8,10 +8,8 @@ import {
   buildBackup,
   mergeDocuments,
   parseBackup,
-  pruneModels,
   serializeBackup,
 } from "@/lib/backup";
-import { MAX_DOCUMENTS } from "@/lib/documents";
 import type { DocumentModel } from "@/lib/documents";
 
 const AT = "2026-12-07T10:00:00.000Z";
@@ -232,20 +230,21 @@ describe("mergeDocuments", () => {
   });
 });
 
-describe("pruneModels", () => {
-  test("keeps the cap, dropping the oldest unstarred first", () => {
-    const models = Array.from({ length: MAX_DOCUMENTS + 2 }, (_, index) =>
-      model(`note ${index}`, {
+describe("a large library", () => {
+  test("backs up and imports with nothing dropped", () => {
+    const models = Array.from({ length: 2_500 }, (_, index) =>
+      model(`note ${"x".repeat((index % 50) + 1)} ${"y".repeat(Math.floor(index / 50) + 1)}`, {
         id: `doc-${index}`,
-        updatedAt: new Date(2026, 0, index + 1).toISOString(),
-        starred: index === MAX_DOCUMENTS + 1,
+        starred: index === 0,
       }),
     );
 
-    const pruned = pruneModels(models);
-    expect(pruned).toHaveLength(MAX_DOCUMENTS);
-    expect(pruned.some((doc) => doc.id === "doc-0")).toBe(false);
-    expect(pruned.some((doc) => doc.id === `doc-${MAX_DOCUMENTS + 1}`)).toBe(true);
+    const parsed = parseBackup(serializeBackup(buildBackup({ documents: models, at: AT })));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const merged = mergeDocuments([], parsed.value);
+    expect(merged.documents).toHaveLength(2_500);
+    expect(merged.documents.find((doc) => doc.id === "doc-0")?.starred).toBe(true);
   });
 });
 

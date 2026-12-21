@@ -115,13 +115,13 @@ describe("goatcounter", () => {
     window.goatcounter!.count = count;
 
     countRoute("/about");
-    countEvent("save");
+    countEvent("favorite");
     countEvent("share-link");
     countRoute("/about");
 
     expect(count.mock.calls.map((call) => call[0])).toEqual([
       { path: "/about", title: "" },
-      { path: "event/save", title: "Save", event: true },
+      { path: "event/favorite", title: "Favorite", event: true },
       { path: "event/share-link", title: "Share: copy link", event: true },
     ]);
   });
@@ -158,7 +158,7 @@ describe("goatcounter", () => {
   test("counts no feature events when the app runs without a site code", async () => {
     const { initGoatcounter, countEvent } = await fresh();
     initGoatcounter(undefined);
-    countEvent("save");
+    countEvent("favorite");
 
     expect(script()).toBeNull();
     expect(window.goatcounter).toBeUndefined();

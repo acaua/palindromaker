@@ -320,8 +320,8 @@ export default function Editor({
     })();
   };
 
-  // the star is the document's "saved" state; the confirmation is tied to the
-  // text it was about, so editing hides it without an effect
+  // the confirmation is tied to the text it was about, so editing hides it
+  // without an effect
   const [saveFeedback, setSaveFeedback] = useState<{
     raw: string;
     status: SaveStatus;
@@ -329,36 +329,40 @@ export default function Editor({
   const saveStatus: SaveStatus =
     saveFeedback && saveFeedback.raw === currentFacts.raw ? saveFeedback.status : "idle";
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const setStarred = useCallback(
-    async (next: boolean) => {
-      // the shortcut can fire while the document is empty; it must not index it
-      if (!doc || !currentFacts.hasLetters) return;
-      const outcome = await doc.setSaved(next);
-      if (next && outcome.status === "saved" && !outcome.alreadyStarred) countEvent("save");
-      const status: SaveStatus =
-        outcome.status === "unavailable"
-          ? "unavailable"
-          : outcome.status === "removed"
-            ? "removed"
-            : outcome.kept === "saved"
-              ? "saved"
-              : outcome.kept === "present" || outcome.alreadyStarred
-                ? "already"
-                : "savedNoVersion";
+  const showSaveStatus = useCallback(
+    (status: SaveStatus) => {
       setSaveFeedback({ raw: currentFacts.raw, status });
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => setSaveFeedback(null), FEEDBACK_MS);
     },
-    [doc, currentFacts.raw, currentFacts.hasLetters],
+    [currentFacts.raw],
   );
-  // The button is the collection toggle; the shortcut only ever saves, so a
-  // stray ⌘/Ctrl+S can never remove a document from the library.
-  const toggleSaved = useCallback(() => {
-    void setStarred(!snapshot.starred);
-  }, [setStarred, snapshot.starred]);
+  const toggleFavorite = () => {
+    const next = !snapshot.starred;
+    void doc?.setFavorite(next).then((ok) => {
+      if (ok && next) countEvent("favorite");
+      showSaveStatus(!ok ? "unavailable" : next ? "favorited" : "unfavorited");
+    });
+  };
+  // Everything saves itself; the shortcut answers the habit, writes the text
+  // now and keeps this reading in the history.
   const saveShortcut = useCallback(() => {
-    void setStarred(true);
-  }, [setStarred]);
+    // it can fire while the document is empty, which must not index it
+    if (!doc || !currentFacts.hasLetters) return;
+    if (storage === null) {
+      showSaveStatus("unavailable");
+      return;
+    }
+    void doc.saveNow().then((kept) => {
+      showSaveStatus(
+        kept === "saved" || kept === "present"
+          ? "saved"
+          : kept === "skipped"
+            ? "unavailable"
+            : "savedNoVersion",
+      );
+    });
+  }, [doc, currentFacts.hasLetters, showSaveStatus, storage]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyRef = useRef<HTMLButtonElement>(null);
@@ -517,10 +521,10 @@ export default function Editor({
           finderOpen={finder.open}
           onToggleFinder={finder.toggle}
           triggerRef={finder.triggerRef}
-          onSave={toggleSaved}
-          saved={snapshot.starred}
+          onToggleFavorite={toggleFavorite}
+          favorite={snapshot.starred}
           saveStatus={saveStatus}
-          saveDisabled={storage === null || !currentFacts.hasLetters}
+          favoriteDisabled={storage === null || !currentFacts.hasLetters}
           historyOpen={historyOpen}
           onToggleHistory={toggleHistory}
           historyTriggerRef={historyRef}
@@ -578,7 +582,6 @@ export default function Editor({
           historyRef.current?.focus();
         }}
         currentText={currentFacts.raw}
-        onSaveVersion={doc.saveVersion}
         revision={snapshot.versionRevision}
         onRestore={restoreReading}
       />

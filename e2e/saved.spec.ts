@@ -8,9 +8,9 @@ import {
   chooseMore,
   editor,
   expectNoHorizontalOverflow,
+  keepVersion,
   replaceAll,
   saved,
-  saveToLibrary,
 } from "./helpers";
 import { CONTENT_DB_NAME } from "@/lib/content-backend";
 import { DOCS_INDEX_KEY } from "@/lib/documents";
@@ -25,7 +25,7 @@ const openSaved = async (page: Page) => {
 
 const titleInput = (page: Page) => page.getByLabel("Document title");
 
-test("a document is created, renamed and saved", async ({ page }) => {
+test("a document saves itself, and can be renamed and made a favorite", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, PALINDROME);
   // the debounced save writes the document into the library
@@ -36,23 +36,18 @@ test("a document is created, renamed and saved", async ({ page }) => {
   await expect(page).toHaveTitle(/My palindrome/);
 
   await openSaved(page);
-  // a document created by typing is a draft, not part of the saved collection,
-  // so a library with only drafts opens on Drafts
-  await expect(page.getByRole("button", { name: "Drafts", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
   await expect(page.getByRole("link", { name: "My palindrome", exact: true })).toBeVisible();
   await expect(page.getByText("1 document")).toBeVisible();
   await expect(page.getByText("palindrome", { exact: true })).toBeVisible();
 
-  // the row's star is the explicit save, and its accessible name carries
-  // the document title, not a bare "Save" shared with every row
-  await page.getByRole("button", { name: /^Save “My palindrome”$/ }).click();
-  await expect(page.getByText(/No drafts yet/)).toBeVisible();
-  await page.getByRole("button", { name: "Saved", exact: true }).click();
+  // the star is only a mark: the row stays, and Favorites lists it too
+  await page.getByRole("button", { name: "Add “My palindrome” to favorites" }).click();
   await expect(page.getByRole("link", { name: "My palindrome", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Remove “.*” from saved$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await expect(page.getByRole("link", { name: "My palindrome", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Remove “My palindrome” from favorites" }),
+  ).toBeVisible();
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
@@ -65,11 +60,12 @@ test("a document past the share cap still saves", async ({ page }) => {
   await page.keyboard.insertText(longText);
   await saved(page, longText);
 
-  await saveToLibrary(page);
+  await chooseMore(page, "Add to favorites");
+  await expect(page.getByText("Added to favorites")).toBeVisible();
 
   await openSaved(page);
   await expect(page.getByText("1 document")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Remove “.*” from saved$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove “.*” from favorites$/ })).toBeVisible();
   // the reader loads the document by id, so long documents are readable
   await page.getByRole("button", { name: /^Read “/ }).click();
   await expect(page.getByRole("heading", { name: "Your palindrome" })).toBeVisible();
@@ -93,17 +89,13 @@ test("versions are captured and restored in place", async ({ page }) => {
   await replaceAll(page, "guitar solo");
   await saved(page, "guitar solo");
 
-  // an explicit version keeps the test independent of the idle timer
-  await chooseMore(page, "History");
-  const panel = page.getByRole("region", { name: "Version history" });
-  await panel.getByRole("button", { name: "Keep version" }).click();
-  await expect(panel.getByText("guitar solo")).toBeVisible();
-
-  await chooseMore(page, "History");
+  // the shortcut keeps the test independent of the idle timer
+  await keepVersion(page);
   await replaceAll(page, "guitar solo!");
   await saved(page, "guitar solo!");
+  await keepVersion(page);
   await chooseMore(page, "History");
-  await panel.getByRole("button", { name: "Keep version" }).click();
+  const panel = page.getByRole("region", { name: "Version history" });
 
   const entries = panel.getByRole("button", { name: "Restore" });
   await expect(entries).toHaveCount(2);
@@ -116,14 +108,12 @@ test("a new document can be deleted and undone", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "noon");
   await saved(page, "noon");
-  await saveToLibrary(page);
 
   await openSaved(page);
   await page.getByRole("button", { name: "New document" }).click();
   await expect(editor(page)).toBeVisible();
   await replaceAll(page, "level");
   await saved(page, "level");
-  await saveToLibrary(page);
 
   await openSaved(page);
   await expect(page.getByText("2 documents")).toBeVisible();
@@ -138,7 +128,6 @@ test("a deleted document waits in the trash across a reload", async ({ page }) =
   await page.goto("/");
   await replaceAll(page, "noon");
   await saved(page, "noon");
-  await saveToLibrary(page);
 
   await openSaved(page);
   await page.getByRole("button", { name: "Delete" }).first().click();
@@ -157,7 +146,6 @@ test("a deleted document's URL opens the restore card, not the editor", async ({
   await page.goto("/");
   await replaceAll(page, "noon");
   await saved(page, "noon");
-  await saveToLibrary(page);
   const docPath = new URL(page.url()).pathname;
 
   await openSaved(page);
@@ -186,7 +174,6 @@ test("Read then Edit this returns to the document instead of duplicating it", as
   await page.goto("/");
   await replaceAll(page, PALINDROME);
   await saved(page, PALINDROME);
-  await saveToLibrary(page);
   const docPath = new URL(page.url()).pathname;
 
   await openSaved(page);
@@ -222,7 +209,7 @@ test("leaving before the first version does not consume the hint", async ({ page
   await expect(page.getByText("A version was kept.")).toBeVisible({ timeout: 8000 });
 });
 
-test("a titled blank draft has no reader", async ({ page }) => {
+test("a titled blank document has no reader", async ({ page }) => {
   await openSaved(page);
   await page.getByRole("button", { name: "New document" }).click();
   await expect(editor(page)).toBeVisible();
@@ -240,7 +227,8 @@ test("a backup downloads, survives cleared storage and imports with its stars", 
   await page.goto("/");
   await replaceAll(page, PALINDROME);
   await saved(page, PALINDROME);
-  await saveToLibrary(page);
+  await chooseMore(page, "Add to favorites");
+  await expect(page.getByText("Added to favorites")).toBeVisible();
 
   await openSaved(page);
   const [download] = await Promise.all([
@@ -289,7 +277,7 @@ test("a backup downloads, survives cleared storage and imports with its stars", 
   // the import dialog may still be closing, and its textarea holds the same
   // text; the library row's link is the unambiguous assertion
   await expect(page.getByRole("link", { name: PALINDROME, exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Remove “.*” from saved$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove “.*” from favorites$/ })).toBeVisible();
 });
 
 test("the import dialog is centered and scrolls on a short phone", async ({ page }) => {

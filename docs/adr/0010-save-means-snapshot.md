@@ -4,6 +4,8 @@ status: accepted
 
 # Save means snapshot, and the timeline never loses a palindrome
 
+> Amended by [ADR-0018](0018-one-library.md): the star is only a favorite now, and the save shortcut pins the version.
+
 ADR-0008 gave every document a timeline, but the timeline could lose the one reading a writer cares about. The opened text was never a version, automatic captures within ten minutes rewrote the newest auto version in place, and the star only flipped metadata. A writer could open a good palindrome, damage it, and find neither the document nor any version still holding the original.
 
 This ADR keeps the timeline model and tightens its guarantees:

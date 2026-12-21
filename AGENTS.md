@@ -60,7 +60,7 @@ Per-module detail lives in [`docs/architecture.md`](docs/architecture.md); read 
 ## Gotchas
 
 - Document bodies and timelines are in IndexedDB, so opening a document, the history drawer, backup and import are asynchronous and have loading states. Unit tests use the localStorage backend (happy-dom has no IndexedDB); the IndexedDB implementation is tested with `fake-indexeddb` (`content-backend.test.ts`) and exercised end to end in Chromium. The e2e `saved(page, text)` helper polls the `docs` object store, not localStorage: document content is no longer there, only the index, prefs, revisions and the per-document journals.
-- The storage model is schema v2: every stored document carries a `revision`, and saves compare-and-write it in one IndexedDB transaction. The legacy single-document migration and `documents-v1` rollback are gone; a pre-v2 browser must export a backup and clear site data. A pruned document's body/timeline is purged after the index commit, a corrupt timeline makes a backup partial, and `navigator.storage.persist()` is requested after the first successful save. See ADR-0012.
+- The storage model is schema v2: every stored document carries a `revision`, and saves compare-and-write it in one IndexedDB transaction. The legacy single-document migration and `documents-v1` rollback are gone; a pre-v2 browser must export a backup and clear site data. The library has no document cap and never deletes on its own (ADR-0018); a corrupt timeline makes a backup partial, and `navigator.storage.persist()` is requested after the first successful save. See ADR-0012.
 - Web Locks presence is advisory and secure-context only: on a plain-HTTP origin `navigator.locks` is absent, the open-elsewhere card never appears, and the fork is the only guard (the revision compare still prevents an overwrite). Two-tab Playwright tests must open their pages from one `browser context` (shared localStorage, IndexedDB and Web Locks; `sessionStorage` stays per page, though a duplicated tab inherits a copy), and deleting a document live in another tab goes through the library's "Delete anyway" confirmation.
 - `RouterProvider` resolves the router's initial location asynchronously and
   its first render is empty: component tests that wrap components in a
@@ -77,7 +77,7 @@ Per-module detail lives in [`docs/architecture.md`](docs/architecture.md); read 
   the panel's states, but never a row. `ResultRow` is exported for that
   reason and tested directly; the virtualization itself is only observable
   in Playwright.
-- A first visit has mirror editing on, so an e2e test that types a whole text must call `writeFreely(page)` first (`replaceAll` does), and one that needs a finished palindrome calls `loadExample(page)`: `/` opens blank. Redo, Save and History sit behind the card's More button (`chooseMore`, `saveToLibrary`).
+- A first visit has mirror editing on, so an e2e test that types a whole text must call `writeFreely(page)` first (`replaceAll` does), and one that needs a finished palindrome calls `loadExample(page)`: `/` opens blank. Redo, the favorite and History sit behind the card's More button (`chooseMore`); `keepVersion` keeps a version at once through the save shortcut.
 - The slow keystroke pacing in `e2e/palindromaker.spec.ts` is needed for
   ProseMirror's selection sync to keep up with synthetic CDP input; it is
   relied upon, don't "optimize" it away.

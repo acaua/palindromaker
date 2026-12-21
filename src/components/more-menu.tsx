@@ -9,14 +9,14 @@ import { useDisclosure } from "@/hooks/use-disclosure";
 import { useI18n } from "@/hooks/use-i18n";
 
 // What a writer needs now and then, out of the way of what they need on every
-// line: redo, the Save toggle and the version history.
+// line: redo, the favorite mark and the version history.
 export default function MoreMenu({
   triggerRef: externalRef,
   canRedo,
   onRedo,
-  saved,
-  saveDisabled,
-  onSave,
+  favorite,
+  favoriteDisabled,
+  onToggleFavorite,
   historyOpen,
   onToggleHistory,
   className = "",
@@ -25,9 +25,9 @@ export default function MoreMenu({
   triggerRef?: RefObject<HTMLButtonElement | null>;
   canRedo: boolean;
   onRedo: () => void;
-  saved: boolean;
-  saveDisabled: boolean;
-  onSave: () => void;
+  favorite: boolean;
+  favoriteDisabled: boolean;
+  onToggleFavorite: () => void;
   historyOpen: boolean;
   onToggleHistory: () => void;
   className?: string;
@@ -72,21 +72,20 @@ export default function MoreMenu({
         </MenuAction>
         <MenuAction
           icon={
-            saved ? (
+            favorite ? (
               <StarIcon className="h-4 w-4 text-amber-500" />
             ) : (
               <StarIconOutline className="h-4 w-4" />
             )
           }
-          disabled={saveDisabled}
-          pressed={saved}
-          title={saved ? t("save.removeTitle") : t("save.title")}
+          disabled={favoriteDisabled}
+          title={t(favorite ? "save.unfavorite" : "save.favorite")}
           onClick={() => {
             close(true);
-            onSave();
+            onToggleFavorite();
           }}
         >
-          {saved ? t("save.saved") : t("save.label")}
+          {t(favorite ? "save.unfavorite" : "save.favorite")}
         </MenuAction>
         <MenuAction
           icon={<ClockIcon className="h-4 w-4" />}

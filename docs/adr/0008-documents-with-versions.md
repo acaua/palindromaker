@@ -4,6 +4,8 @@ status: accepted
 
 # Documents hold their own version history; the backup is a file
 
+> Amended by [ADR-0018](0018-one-library.md): the 500-document cap and the drafts/saved split are gone.
+
 > Amended by [ADR-0012](0012-stored-document-revisions.md): the stored record
 > is now schema v2 with a `revision`, saves compare-and-write it, and the
 > legacy migration/rollback path is removed. This ADR keeps the document model

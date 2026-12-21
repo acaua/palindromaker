@@ -52,7 +52,6 @@ test("New window opens a separate blank document and both windows edit independe
 
   // the library lists both documents
   await page.goto("/saved");
-  await page.getByRole("button", { name: "Drafts", exact: true }).click();
   await expect(page.getByRole("link", { name: "Level", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Noon", exact: true })).toBeVisible();
   await popup.close();
@@ -65,7 +64,6 @@ test("Open in new window reuses an existing document in a second window", async 
   const documentPath = new URL(page.url()).pathname;
 
   await page.goto("/saved");
-  await page.getByRole("button", { name: "Drafts", exact: true }).click();
   const [popup] = await Promise.all([
     page.waitForEvent("popup"),
     page.getByRole("link", { name: /^Open “.*” in a new window$/ }).click(),
@@ -90,7 +88,6 @@ test("deleting a document open in another window asks first and the live tab for
   const other = await context.newPage();
   await other.goto("/saved");
   await expect(other.getByRole("heading", { name: "Library" })).toBeVisible();
-  await other.getByRole("button", { name: "Drafts", exact: true }).click();
 
   const deleteButton = other.getByRole("button", { name: /^Delete “/ });
   await deleteButton.click();

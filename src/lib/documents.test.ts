@@ -1,10 +1,8 @@
-import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, test } from "vite-plus/test";
 
-import { openContentBackend, localBackend } from "@/lib/content-backend";
+import { localBackend } from "@/lib/content-backend";
 import {
   DOCS_INDEX_KEY,
-  MAX_DOCUMENTS,
   copyTitleOf,
   docKey,
   docTextFromJson,
@@ -246,41 +244,34 @@ describe("documentsFor", () => {
     expect(await store.readText("doc-2")).toBe("Noon");
   });
 
-  test("the document cap prunes the oldest unstarred document and its keys", async () => {
+  test("no document is ever dropped to make room for another", async () => {
     const storage = new MemoryStorage();
     const store = documentsFor(storage);
-    const models = Array.from({ length: MAX_DOCUMENTS + 2 }, (_, index) =>
-      model(index, {
-        updatedAt: new Date(2026, 0, index + 1).toISOString(),
-        starred: index === MAX_DOCUMENTS + 1,
-      }),
-    );
-
-    expect(await store.importAll(models, AT)).toBe(true);
-
-    const index = store.index().index;
-    expect(index.documents).toHaveLength(MAX_DOCUMENTS);
-    expect(index.documents.some((meta) => meta.id === "doc-0")).toBe(false);
-    expect(storage.getItem(docKey("doc-0"))).toBeNull();
-    expect(index.documents.some((meta) => meta.id === `doc-${MAX_DOCUMENTS + 1}`)).toBe(true);
-  });
-
-  test("the cap purge removes the pruned body from IndexedDB", async () => {
-    const storage = new MemoryStorage();
-    const backend = openContentBackend({ storage, factory: new IDBFactory() });
-    const store = documentsFor(storage, backend);
-    const models = Array.from({ length: MAX_DOCUMENTS + 1 }, (_, index) =>
+    const models = Array.from({ length: 600 }, (_, index) =>
       model(index, { updatedAt: new Date(2026, 0, index + 1).toISOString() }),
     );
-
     expect(await store.importAll(models, AT)).toBe(true);
-    expect(store.meta("doc-0")).toBeNull();
-    // commit() purges after the synchronous index write; give the backend a
-    // turn before asserting
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(await backend.readDoc("doc-0")).toBeNull();
-    expect(await backend.readVersions("doc-0")).toBeNull();
-    expect(await backend.readDoc("doc-1")).not.toBeNull();
+
+    const id = (await store.create({ text: "new", index: true }))!;
+    store.updateFromEditor(id, { text: "newer", isPalindrome: false });
+    store.rename(id, "Title");
+    expect(await store.setStarred(id, true)).toBe(true);
+
+    expect(store.index().index.documents).toHaveLength(601);
+    expect(store.meta("doc-0")).not.toBeNull();
+    expect(await store.readText("doc-0")).toBe("note 0");
+  });
+
+  test("an index that cannot be written is reported, not swallowed", async () => {
+    const storage = new MemoryStorage();
+    const store = documentsFor(storage);
+    const id = (await store.create({ text: "Level", index: true }))!;
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+
+    expect(store.updateFromEditor(id, { text: "Noon", isPalindrome: true })).toBe(false);
+    expect(await store.setStarred(id, true)).toBe(false);
   });
 
   test("a stale journal cannot resurrect a deleted document", async () => {
@@ -303,26 +294,6 @@ describe("documentsFor", () => {
     ).toEqual([{ id, status: "stale" }]);
     expect(store.meta(id)).toBeNull();
     expect(await backend.readDoc(id)).toContain("Level");
-  });
-
-  test("an undo never prunes the document it restores", async () => {
-    const storage = new MemoryStorage();
-    const store = documentsFor(storage);
-    const models = Array.from({ length: MAX_DOCUMENTS }, (_, index) =>
-      model(index, { updatedAt: new Date(2026, 0, index + 1).toISOString() }),
-    );
-    expect(await store.importAll(models, AT)).toBe(true);
-
-    const snapshot = await store.remove("doc-0");
-    expect(snapshot).not.toBeNull();
-    // refill the freed slot with a newer document before the undo
-    expect(await store.importAll([model(999, { updatedAt: "2026-12-01T00:00:00.000Z" })], AT)).toBe(
-      true,
-    );
-    expect(store.meta("doc-999")).not.toBeNull();
-
-    expect(await store.restore(snapshot!)).toBe(true);
-    expect(store.meta("doc-0")).not.toBeNull();
   });
 
   test("clear removes the document and version keys, even with a corrupt index", async () => {
@@ -350,22 +321,6 @@ describe("documentsFor", () => {
     expect(storage.getItem("palindromaker:prefs:v1")).not.toBeNull();
   });
 
-  test("creating a document at the cap protects the one being left", async () => {
-    const storage = new MemoryStorage();
-    const store = documentsFor(storage);
-    const models = Array.from({ length: MAX_DOCUMENTS }, (_, index) =>
-      model(index, { updatedAt: new Date(2026, 0, index + 1).toISOString() }),
-    );
-    expect(await store.importAll(models, AT)).toBe(true);
-
-    const id = (await store.create({ text: "new", index: true, protectId: "doc-0" }))!;
-
-    expect(store.meta("doc-0")).not.toBeNull();
-    expect(store.meta("doc-1")).toBeNull();
-    expect(store.meta(id)).not.toBeNull();
-    expect(store.index().index.documents).toHaveLength(MAX_DOCUMENTS);
-  });
-
   test("a corrupt index refuses writes until it is reset", async () => {
     const storage = new MemoryStorage();
     storage.setItem(DOCS_INDEX_KEY, "{broken");
@@ -373,7 +328,7 @@ describe("documentsFor", () => {
 
     expect(store.rename("doc", "x")).toBeNull();
     expect(await store.setStarred("doc", true)).toBe(false);
-    expect(store.updateFromEditor("doc", { text: "Level", isPalindrome: true })).toBeUndefined();
+    expect(store.updateFromEditor("doc", { text: "Level", isPalindrome: true })).toBe(true);
     expect(storage.getItem(DOCS_INDEX_KEY)).toBe("{broken");
 
     expect(store.reset()).toBe(true);

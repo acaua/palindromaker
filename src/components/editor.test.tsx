@@ -237,7 +237,7 @@ describe("Editor", () => {
     expect(await screen.findByText(/Mirroring waits/)).not.toBeNull();
   });
 
-  test("a document past the share cap can still be saved", async () => {
+  test("a document past the share cap can still be a favorite", async () => {
     const long = "a".repeat(2001);
     localStorage.setItem(
       docKey("test-doc"),
@@ -246,7 +246,7 @@ describe("Editor", () => {
     renderEditor(makeSession({ content: textToDoc(long) }));
 
     await openMore();
-    const save = await screen.findByRole("button", { name: "Save" });
+    const save = await screen.findByRole("button", { name: "Add to favorites" });
     expect(save.getAttribute("disabled")).toBeNull();
     fireEvent.click(save);
 
@@ -258,7 +258,7 @@ describe("Editor", () => {
     });
   });
 
-  test("a saved document can be removed from the collection", async () => {
+  test("a favorite can be removed from the favorites", async () => {
     localStorage.setItem(
       DOCS_INDEX_KEY,
       JSON.stringify({
@@ -284,15 +284,13 @@ describe("Editor", () => {
     renderEditor(makeSession({ starred: true }));
 
     await openMore();
-    const saved = await screen.findByRole("button", { name: "Saved" });
-    expect(saved.getAttribute("aria-pressed")).toBe("true");
-    expect(saved.getAttribute("title")).toBe("Remove from your library (kept versions stay)");
+    const saved = await screen.findByRole("button", { name: "Remove from favorites" });
 
     fireEvent.click(saved);
 
-    expect(await screen.findByText(/Removed from your library/)).not.toBeNull();
+    expect(await screen.findByText(/Removed from favorites/)).not.toBeNull();
     await openMore();
-    expect(screen.getByRole("button", { name: "Save" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Add to favorites" })).not.toBeNull();
     await waitFor(() => {
       const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
         documents: Array<{ id: string; starred: boolean }>;
@@ -506,7 +504,7 @@ describe("Editor", () => {
     fireEvent.keyDown(window, { key: "s", ctrlKey: true });
 
     await waitFor(() => expect(localStorage.getItem(DOCS_INDEX_KEY)).not.toBeNull());
-    expect(await screen.findByText(/^Saved to your library/)).not.toBeNull();
+    expect(await screen.findByText(/^Saved\. This version/)).not.toBeNull();
   });
 
   test("a typed title is kept on commit and hides the tagline", async () => {

@@ -27,7 +27,7 @@ import {
 import type { StoredDocument } from "@/lib/stored-document";
 import { writeStoredDocument } from "@/lib/stored-write";
 import { notifyIndexChanged } from "@/lib/store-events";
-import { emptyVersions, readVersions, versionsBytes, versionsKey } from "@/lib/versions";
+import { emptyVersions, readVersions, versionsBytes } from "@/lib/versions";
 import type { Version, VersionsState } from "@/lib/versions";
 
 // The local document model. One small index lists the documents; each
@@ -37,9 +37,6 @@ import type { Version, VersionsState } from "@/lib/versions";
 // keeps a save (and a cross-tab conflict) local to the document being edited.
 
 export const DOCS_INDEX_KEY = "palindromaker:docs:v1";
-// IndexedDB makes the cap a product choice rather than a storage limit. The
-// index itself is small enough for localStorage at this size.
-export const MAX_DOCUMENTS = 500;
 export const PREVIEW_LENGTH = 120;
 
 export { docKey };
@@ -54,6 +51,7 @@ export interface DocumentMeta {
   textLength: number;
   createdAt: string;
   updatedAt: string;
+  // a favorite: only a mark, it changes nothing about how the document is kept
   starred: boolean;
   versionCount: number;
   versionBytes: number;
@@ -235,54 +233,6 @@ export const upsertMeta = (documents: DocumentMeta[], meta: DocumentMeta): Docum
   return documents.map((entry) => (entry.id === meta.id ? meta : entry));
 };
 
-const removeOldest = (documents: DocumentMeta[], protectId?: string): DocumentMeta | null => {
-  const candidates = documents.filter((entry) => !entry.starred && entry.id !== protectId);
-  if (candidates.length === 0) return null;
-  return candidates.reduce((oldest, entry) =>
-    Date.parse(entry.updatedAt) < Date.parse(oldest.updatedAt) ||
-    (entry.updatedAt === oldest.updatedAt && entry.id < oldest.id)
-      ? entry
-      : oldest,
-  );
-};
-
-const pruneDocuments = (
-  documents: DocumentMeta[],
-  protectId?: string,
-): { documents: DocumentMeta[]; removed: DocumentMeta[] } => {
-  const kept = [...documents];
-  const removed: DocumentMeta[] = [];
-  while (kept.length > MAX_DOCUMENTS) {
-    const oldest = removeOldest(kept, protectId);
-    if (!oldest) break;
-    removed.push(oldest);
-    kept.splice(kept.indexOf(oldest), 1);
-  }
-  return { documents: kept, removed };
-};
-
-// The index to write after pruning the oldest unstarred documents, together
-// with the key removals. A saved-only library may exceed the cap rather than
-// delete something the user saved.
-const prepareIndex = (
-  index: DocumentsIndex,
-  protectId?: string,
-): {
-  index: DocumentsIndex;
-  writes: Record<string, string | null>;
-  removed: string[];
-} => {
-  const pruned = pruneDocuments(index.documents, protectId);
-  const next: DocumentsIndex = { ...index, documents: pruned.documents };
-  const writes: Record<string, string | null> = { [DOCS_INDEX_KEY]: JSON.stringify(next) };
-  for (const removed of pruned.removed) {
-    writes[docKey(removed.id)] = null;
-    writes[versionsKey(removed.id)] = null;
-    writes[docRevisionKey(removed.id)] = null;
-  }
-  return { index: next, writes, removed: pruned.removed.map((entry) => entry.id) };
-};
-
 const metaFor = ({
   id,
   text,
@@ -319,19 +269,16 @@ export interface DocumentsStore {
   // index's preview is only 120 characters
   search: (query: string) => Promise<Set<string>>;
   // the title only applies to an indexed document
-  create: (options: {
-    text: string;
-    index: boolean;
-    title?: string;
-    protectId?: string;
-  }) => Promise<string | null>;
-  // A new draft document holding an existing reading and its editor JSON,
+  create: (options: { text: string; index: boolean; title?: string }) => Promise<string | null>;
+  // A new document holding an existing reading and its editor JSON,
   // indexed with the given title: the tab that loses a save race forks here.
   createCopy: (options: CreateCopyOptions) => Promise<{ id: string; revision: string } | null>;
-  updateFromEditor: (id: string, facts: { text: string; isPalindrome: boolean }) => void;
+  // false only when the index could not be written: the text is stored, but
+  // the library cannot list it
+  updateFromEditor: (id: string, facts: { text: string; isPalindrome: boolean }) => boolean;
   // a reading that arrives from outside the editor: the palindrome verdict is
   // derived from the text here instead of trusted from the caller
-  recordReading: (id: string, text: string) => void;
+  recordReading: (id: string, text: string) => boolean;
   updateVersionMeta: (id: string, counts: { count: number; bytes: number }) => void;
   rename: (id: string, title: string, fallbackText?: string) => DocumentMeta | null;
   setStarred: (id: string, starred: boolean) => Promise<boolean>;
@@ -345,7 +292,7 @@ export interface DocumentsStore {
   // put an unindexed document back without rewriting its content
   readmit: (id: string, meta: DocumentMeta) => boolean;
   restore: (snapshot: DocumentSnapshot) => Promise<boolean>;
-  importAll: (models: readonly DocumentModel[], at: string, protectId?: string) => Promise<boolean>;
+  importAll: (models: readonly DocumentModel[], at: string) => Promise<boolean>;
   reset: () => boolean;
   clear: () => Promise<boolean>;
 }
@@ -365,29 +312,20 @@ export const documentsFor = (
   backend: ContentBackend = localBackend(storage),
 ): DocumentsStore => {
   const readText = (id: string) => readDocumentText(backend, id);
-  const commit = (
-    writes: Record<string, string | null>,
-    removed: readonly string[] = [],
-  ): boolean => {
+  const commit = (writes: Record<string, string | null>): boolean => {
     if (!storage) return false;
     const ok = applyStorageWrites(storage, writes);
-    if (ok) {
-      notifyIndexChanged();
-      if (removed.length > 0) {
-        // the index is the source of truth; once it no longer names these
-        // documents, their bodies/timelines are garbage
-        void backend
-          .writeBatch(removed.map((id) => ({ id, doc: null, versions: null })))
-          .catch(() => {});
-      }
-    }
+    if (ok) notifyIndexChanged();
     return ok;
   };
+  // Nothing is ever dropped to make room: a document leaves the library only
+  // when the writer deletes it.
+  const commitIndex = (
+    index: DocumentsIndex,
+    writes: Record<string, string | null> = {},
+  ): boolean => commit({ ...writes, [DOCS_INDEX_KEY]: JSON.stringify(index) });
   const meta = (id: string) =>
     readIndex(storage).index.documents.find((entry) => entry.id === id) ?? null;
-
-  const commitPrepared = (prepared: ReturnType<typeof prepareIndex>): boolean =>
-    commit(prepared.writes, prepared.removed);
 
   const ensureMeta = async (id: string, at: string): Promise<DocumentMeta | null> => {
     const existing = meta(id);
@@ -401,15 +339,15 @@ export const documentsFor = (
   const updateFromEditor = (
     id: string,
     { text, isPalindrome }: { text: string; isPalindrome: boolean },
-  ) => {
-    if (!storage) return;
+  ): boolean => {
+    if (!storage) return true;
     const at = new Date().toISOString();
     const { index, corrupt } = readIndex(storage);
-    if (corrupt) return;
+    if (corrupt) return true;
     const existing = index.documents.find((entry) => entry.id === id);
     // an untouched pending document (the sample, a blank New) does not join
     // the library until it has letters
-    if (!existing && letterCountOf(text) === 0) return;
+    if (!existing && letterCountOf(text) === 0) return true;
     const base = existing ?? metaFor({ id, text, at, starred: false, versions: emptyVersions() });
     const next: DocumentMeta = {
       ...base,
@@ -423,17 +361,14 @@ export const documentsFor = (
       versionCount: existing?.versionCount ?? 0,
       versionBytes: existing?.versionBytes ?? 0,
     };
-    commitPrepared(
-      prepareIndex({
-        ...index,
-        documents: upsertMeta(index.documents, next),
-      }),
-    );
+    return commitIndex({
+      ...index,
+      documents: upsertMeta(index.documents, next),
+    });
   };
 
-  const recordReading = (id: string, text: string) => {
+  const recordReading = (id: string, text: string): boolean =>
     updateFromEditor(id, { text, isPalindrome: readsBothWays(text) });
-  };
 
   // Removing a document from the library without touching its content: the
   // durable trash keeps the text and timeline, and the inline undo keeps the
@@ -526,7 +461,7 @@ export const documentsFor = (
       );
       return models.filter((model): model is DocumentModel => model !== null);
     },
-    async create({ text, index: withIndex, title = null, protectId }) {
+    async create({ text, index: withIndex, title = null }) {
       const id = localId();
       if (!storage) return id;
       const stored: StoredDocument = {
@@ -540,18 +475,13 @@ export const documentsFor = (
         const current = readIndex(storage);
         if (!current.corrupt) {
           const at = new Date().toISOString();
-          commitPrepared(
-            prepareIndex(
-              {
-                ...current.index,
-                documents: upsertMeta(current.index.documents, {
-                  ...metaFor({ id, text, at, starred: false, versions: emptyVersions() }),
-                  title,
-                }),
-              },
-              protectId,
-            ),
-          );
+          commitIndex({
+            ...current.index,
+            documents: upsertMeta(current.index.documents, {
+              ...metaFor({ id, text, at, starred: false, versions: emptyVersions() }),
+              title,
+            }),
+          });
         }
       }
       return id;
@@ -570,12 +500,10 @@ export const documentsFor = (
           ...metaFor({ id, text, at, starred, versions: emptyVersions() }),
           title: trimmed === "" ? null : trimmed,
         };
-        commitPrepared(
-          prepareIndex({
-            ...current.index,
-            documents: upsertMeta(current.index.documents, meta),
-          }),
-        );
+        commitIndex({
+          ...current.index,
+          documents: upsertMeta(current.index.documents, meta),
+        });
       }
       return { id, revision: result.stored.revision };
     },
@@ -587,16 +515,14 @@ export const documentsFor = (
       if (corrupt) return;
       const existing = index.documents.find((entry) => entry.id === id);
       if (!existing) return;
-      commitPrepared(
-        prepareIndex({
-          ...index,
-          documents: upsertMeta(index.documents, {
-            ...existing,
-            versionCount: count,
-            versionBytes: bytes,
-          }),
+      commitIndex({
+        ...index,
+        documents: upsertMeta(index.documents, {
+          ...existing,
+          versionCount: count,
+          versionBytes: bytes,
         }),
-      );
+      });
     },
     rename(id, rawTitle, fallbackText = "") {
       if (!storage) return null;
@@ -622,12 +548,10 @@ export const documentsFor = (
         title: trimmed === "" ? null : trimmed,
         updatedAt: at,
       };
-      commitPrepared(
-        prepareIndex({
-          ...index,
-          documents: upsertMeta(index.documents, next),
-        }),
-      );
+      commitIndex({
+        ...index,
+        documents: upsertMeta(index.documents, next),
+      });
       return next;
     },
     async setStarred(id, starred) {
@@ -639,13 +563,10 @@ export const documentsFor = (
         index.documents.find((entry) => entry.id === id) ?? (await ensureMeta(id, at));
       if (!existing) return false;
       if (existing.starred === starred) return true;
-      commitPrepared(
-        prepareIndex({
-          ...index,
-          documents: upsertMeta(index.documents, { ...existing, starred }),
-        }),
-      );
-      return true;
+      return commitIndex({
+        ...index,
+        documents: upsertMeta(index.documents, { ...existing, starred }),
+      });
     },
     markBackedUp(at) {
       if (!storage) return false;
@@ -668,16 +589,14 @@ export const documentsFor = (
       if (!storage) return false;
       const { index, corrupt } = readIndex(storage);
       if (corrupt) return false;
-      const prepared = prepareIndex(
+      // the restored content is a new revision for any other open tab
+      return commitIndex(
         {
           ...index,
           documents: upsertMeta(index.documents, { ...nextMeta, id }),
         },
-        id,
+        { [docRevisionKey(id)]: localId() },
       );
-      // the restored content is a new revision for any other open tab
-      prepared.writes[docRevisionKey(id)] = localId();
-      return commitPrepared(prepared);
     },
     async restore(snapshot) {
       if (!storage) return false;
@@ -686,10 +605,6 @@ export const documentsFor = (
       const documents = snapshot.meta
         ? upsertMeta(index.documents, snapshot.meta)
         : index.documents;
-      // an undo must not prune the document it is putting back
-      const prepared = prepareIndex({ ...index, documents }, snapshot.id);
-      // the restored content is a new revision for any other open tab
-      prepared.writes[docRevisionKey(snapshot.id)] = localId();
       const contentOk = await backend.writeBatch([
         {
           id: snapshot.id,
@@ -698,9 +613,10 @@ export const documentsFor = (
         },
       ]);
       if (!contentOk) return false;
-      return commitPrepared(prepared);
+      // the restored content is a new revision for any other open tab
+      return commitIndex({ ...index, documents }, { [docRevisionKey(snapshot.id)]: localId() });
     },
-    async importAll(models, at, protectId) {
+    async importAll(models, at) {
       if (!storage) return false;
       const current = readIndex(storage);
       if (current.corrupt) return false;
@@ -739,10 +655,11 @@ export const documentsFor = (
       }
       const contentOk = await backend.writeBatch(writes);
       if (!contentOk) return false;
-      const prepared = prepareIndex({ ...current.index, documents }, protectId);
       // imported content is a new revision for every imported document
-      for (const model of models) prepared.writes[docRevisionKey(model.id)] = localId();
-      return commitPrepared(prepared);
+      return commitIndex(
+        { ...current.index, documents },
+        Object.fromEntries(models.map((model) => [docRevisionKey(model.id), localId()])),
+      );
     },
     reset() {
       if (!storage) return false;

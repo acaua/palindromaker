@@ -175,7 +175,6 @@ test("a deleted challenge draft falls back to Start writing", async ({ page }) =
   await saved(page, containsText[chosen.id]);
 
   await page.goto("/saved");
-  await page.getByRole("button", { name: "Drafts", exact: true }).click();
   await page.getByRole("button", { name: /^Delete “/ }).click();
   await expect(page.getByText("Deleted.")).toBeVisible();
 
@@ -200,7 +199,6 @@ test("a stored editable challenge draft deleted in another window stops offering
   // a second window deletes the now-indexed document
   const other = await context.newPage();
   await other.goto("/saved");
-  await other.getByRole("button", { name: "Drafts", exact: true }).click();
   await other.getByRole("button", { name: /^Delete “/ }).click();
   // the draft is live in the first window, so the library asks first
   await other.getByRole("button", { name: "Delete anyway" }).click();

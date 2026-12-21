@@ -37,15 +37,21 @@ export async function writeFreely(page: Page) {
 export const loadExample = (page: Page) =>
   page.getByRole("button", { name: "Try an example" }).click();
 
-// Redo, Save and History live behind the card's More button
-export async function chooseMore(page: Page, name: "Redo" | "Save" | "Saved" | "History") {
+// Redo, the favorite and History live behind the card's More button
+export async function chooseMore(
+  page: Page,
+  name: "Redo" | "Add to favorites" | "Remove from favorites" | "History",
+) {
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name, exact: true }).click();
 }
 
-export async function saveToLibrary(page: Page) {
-  await chooseMore(page, "Save");
-  await expect(page.getByText(/^Saved to your library/)).toBeVisible();
+// the save shortcut writes at once and keeps the reading in the history,
+// without waiting for the idle timer
+export async function keepVersion(page: Page) {
+  await editor(page).focus();
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved. This version is in your history.")).toBeVisible();
 }
 
 export async function typeText(page: Page, text: string) {

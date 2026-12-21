@@ -15,20 +15,20 @@ import type { MessageKey } from "@/lib/i18n";
 // prop, so it can be tested without ProseMirror or a real location and the
 // derivation lives in editor-facts.ts.
 
-// how the last save ended; the status says it for a moment
+// how the last save or favorite ended; the status says it for a moment
 export type SaveStatus =
   | "idle"
   | "saved"
   | "savedNoVersion"
-  | "already"
-  | "removed"
+  | "favorited"
+  | "unfavorited"
   | "unavailable";
 
 const saveMessages: Record<Exclude<SaveStatus, "idle">, MessageKey> = {
   saved: "save.savedStatus",
   savedNoVersion: "save.savedNoVersion",
-  already: "save.already",
-  removed: "save.removed",
+  favorited: "save.favorited",
+  unfavorited: "save.unfavorited",
   unavailable: "save.unavailable",
 };
 
@@ -38,10 +38,10 @@ export default function StatusBar({
   finderOpen,
   onToggleFinder,
   triggerRef,
-  onSave,
-  saved,
+  onToggleFavorite,
+  favorite,
   saveStatus,
-  saveDisabled,
+  favoriteDisabled,
   historyOpen,
   onToggleHistory,
   historyTriggerRef,
@@ -56,10 +56,10 @@ export default function StatusBar({
   finderOpen: boolean;
   onToggleFinder: () => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
-  onSave: () => void;
-  saved: boolean;
+  onToggleFavorite: () => void;
+  favorite: boolean;
   saveStatus: SaveStatus;
-  saveDisabled: boolean;
+  favoriteDisabled: boolean;
   historyOpen: boolean;
   onToggleHistory: () => void;
   historyTriggerRef?: RefObject<HTMLButtonElement | null>;
@@ -102,9 +102,9 @@ export default function StatusBar({
         triggerRef={historyTriggerRef}
         canRedo={canRedo}
         onRedo={onRedo}
-        saved={saved}
-        saveDisabled={saveDisabled}
-        onSave={onSave}
+        favorite={favorite}
+        favoriteDisabled={favoriteDisabled}
+        onToggleFavorite={onToggleFavorite}
         historyOpen={historyOpen}
         onToggleHistory={onToggleHistory}
       />

@@ -393,7 +393,7 @@ test("the footer stays tappable on a phone", async ({ page }) => {
   }
   const more = page.getByRole("button", { name: "More", exact: true });
   await more.click();
-  for (const name of ["Redo", "Save", "History"]) {
+  for (const name of ["Redo", "Add to favorites", "History"]) {
     const box = await page.getByRole("button", { name, exact: true }).boundingBox();
     expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
   }

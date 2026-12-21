@@ -64,10 +64,10 @@ Putting a whole word into the document the way mirror editing puts in one letter
 ### The editor
 
 **Session**:
-A document while it is open in the editor, with the lifecycle that keeps it durable: debounced body and title saves, the star's pinned version, version capture, keeping a version before replacing the reading, and the fork into a copy when another tab saved the same document first.
+A document while it is open in the editor, with the lifecycle that keeps it durable: debounced body and title saves, the favorite mark, version capture, keeping a version before replacing the reading, and the fork into a copy when another tab saved the same document first.
 
 **Session seed**:
-What a session opens with: its initial content, the record revision, the remembered mirror-editing and finder states, and the star.
+What a session opens with: its initial content, the record revision, the remembered mirror-editing and finder states, and whether it is a favorite.
 
 **Preferences**:
 The choices remembered across visits — dictionary language, UI language, mirror editing, finder open — kept apart from the document itself.
@@ -83,7 +83,7 @@ _Avoid_: lockfile, owner
 The panel shown instead of the editor when another live tab already holds the document: **Open a copy**, **Edit here anyway**, or (once the other tab lets go) **Open in this tab**.
 
 **Fork**:
-A save that loses the Revision race writes this tab's text as a new unstarred draft (the source title plus "(copy)") and moves the tab there; the other tab's record is untouched, and the new document shows a one-time notice.
+A save that loses the Revision race writes this tab's text as a new document (the source title plus "(copy)") and moves the tab there; the other tab's record is untouched, and the new document shows a one-time notice.
 _Avoid_: conflict, merge
 
 **Sample**:
@@ -92,7 +92,7 @@ The example palindrome a blank new document offers below the card, loaded only w
 ### Documents
 
 **Document**:
-One local text being written, with its own version history. It joins the library as a draft once it has letters; the editor always edits one document.
+One local text being written, with its own version history. It saves itself and joins the library once it has letters; the editor always edits one document.
 _Avoid_: palindrome, note
 
 **Revision**:
@@ -106,29 +106,25 @@ The content backend's record for a document: its current text, TipTap JSON and r
 The one sequence that makes a reading durable: write the journal, compare-and-write the record's Revision, announce the new Revision to the other tabs, clear the journal. Recovery replays the same sequence, guarded by the record's Revision, so an interrupted save is either finished or dropped — never written over newer text.
 _Avoid_: autosave (that is the debounce, not the sequence), sync
 
-**Draft**:
-A document that is autosaved in this browser but not yet in the saved collection. Drafts are what the cap cleans up; they appear in the Drafts view.
-_Avoid_: unsaved (the draft is saved locally, just not promoted), temporary
-
 **Version**:
-A stable snapshot of a document's reading, kept in its timeline. Versions are full text and capped; restoring one appends the current text first. A **kept** version is pinned: automatic capture never rewrites it and pruning never drops it. Saving a document keeps its current reading.
+A stable snapshot of a document's reading, kept in its timeline. Versions are full text and capped; restoring one appends the current text first. They are kept automatically; the save shortcut keeps one at once.
 _Avoid_: snapshot, revision (for the timeline unit)
 
-**Kept version**:
-A pinned version, written when the document was saved. Exempt from coalescing and from the ordinary caps (up to the pin budget), and still present after the document is moved back to drafts.
-_Avoid_: starred version (the star is the document's state, not the version's)
+**Pinned version**:
+A version written by the save shortcut (or, before ADR-0018, by saving a document). Exempt from coalescing and from the ordinary caps, up to the pin budget. The interface does not tell it apart.
+_Avoid_: kept version, starred version
 
 **Recently deleted**:
 A deleted document whose content and timeline are kept for thirty days, behind a small pointer instead of the library index. Restoring puts it back in the library without rewriting its text; deleting permanently purges it.
 _Avoid_: trash can (it is a recovery window, not a second library)
 
 **Library**:
-The `/saved` page listing the saved collection and its drafts, with Saved (the default) / Drafts / Palindromes views. The star toggles whether a document is saved; saved documents are never pruned.
+The `/saved` page listing every document, newest first, with All (the default) / Favorites / Palindromes views. A document leaves it only when the writer deletes it.
 _Avoid_: archive, shelf, collection
 
-**Saved**:
-A document the user promoted from drafts with the star; it is never pruned and appears in the default Saved view. The star again removes it back to drafts.
-_Avoid_: favorite, pinned, kept
+**Favorite**:
+A document the writer marked with the star, to find it again. It changes nothing about how the document is stored (the field is `starred`).
+_Avoid_: saved (every document is), pinned, kept
 
 **Backup file**:
 The versioned JSON that carries every document and its versions out of the browser; the only durable copy.
@@ -138,7 +134,7 @@ _Avoid_: export, sync
 The document `/d/:id` edits.
 
 **Window session**:
-The per-window pointers kept in `sessionStorage`: the current document this window is editing and the pending document it created. `/` always starts a new palindrome, and a blank one offers to continue the document edited last; cleaning up a pending draft never touches another window's draft or one live in another tab (a duplicated tab inherits a copy of the pointers). Preferences stay shared.
+The per-window pointers kept in `sessionStorage`: the current document this window is editing and the pending document it created. `/` always starts a new palindrome, and a blank one offers to continue the document edited last; cleaning up a pending document never touches another window's or one live in another tab (a duplicated tab inherits a copy of the pointers). Preferences stay shared.
 
 **Share card**:
 The picture the Share menu renders from a finished palindrome: its text with the center and outermost mirror pair highlighted, a brand mark, an optional QR code linking to the `/p` link, and a clear non-colour cue for each highlighted role. The QR code is opt-in and off by default.
@@ -178,7 +174,7 @@ A linked prompt that is not today's, or any prompt other than the one that compl
 _Avoid_: replay, old challenge
 
 **Challenge attempt**:
-The day-scoped pointer from a started **Challenge** to the **Document** it opened (`palindromaker:challenge-attempt:v1`, keyed by challenge id so several prompts or languages can be tried the same day). While that document is indexed or is this window's (or the browser's) pending draft, the daily page offers **Continue writing**; a stale pointer falls back to **Start writing**, and a completed prompt keeps **Write it again**.
+The day-scoped pointer from a started **Challenge** to the **Document** it opened (`palindromaker:challenge-attempt:v1`, keyed by challenge id so several prompts or languages can be tried the same day). While that document is indexed or is this window's (or the browser's) pending document, the daily page offers **Continue writing**; a stale pointer falls back to **Start writing**, and a completed prompt keeps **Write it again**.
 
 **Streak**:
 The run of consecutive local days on which a challenge was completed; the day remembers which prompt earned it, so another language's prompt that day is practice. The longest run is kept separately. The current run stays alive through the next day and resets after a whole day is missed. Local to this browser, like the documents.

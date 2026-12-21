@@ -487,8 +487,8 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
     }
   }, [id, prefs, session.indexed, windowSession]);
 
-  // A save lost the revision race: this tab's text was written as a new draft
-  // copy. Move the tab there, carrying the window pointers, the challenge
+  // A save lost the revision race: this tab's text was written as a
+  // new copy. Move the tab there, carrying the window pointers, the challenge
   // attempt and the one-time notice; the route's search stays.
   const onForked = useCallback(
     (newId: string) => {
