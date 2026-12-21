@@ -50,7 +50,7 @@ export default function Editor({
   // null when the document was not opened from the daily challenge
   challenge?: AttachedChallenge | null;
 }) {
-  const { prefs, storage, versions } = useAppEnvironment();
+  const { prefs, storage, versions, windowSession } = useAppEnvironment();
   const { t } = useI18n();
 
   const editorExtensions = useMemo(
@@ -185,7 +185,16 @@ export default function Editor({
   }, []);
   const onPersisted = useCallback(() => {
     setRisk(null);
-  }, []);
+    // once the document is indexed its pending pointer is stale: another
+    // window deleting the document must not leave this window thinking a
+    // blank pending draft is still alive
+    if (windowSession.read().pendingDocId === session.docId) {
+      windowSession.write({ pendingDocId: "" });
+    }
+    if (prefs.read().pendingDocId === session.docId) {
+      prefs.write({ pendingDocId: "" });
+    }
+  }, [prefs, session.docId, windowSession]);
   useEffect(() => {
     if (storage === null) captureError(new Error("Site storage is unavailable"), "storage");
   }, [storage]);

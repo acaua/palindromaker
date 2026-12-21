@@ -41,6 +41,9 @@ _Avoid_: cursor mirror, caret highlight
 Typing or deleting as though the text is always a palindrome: a letter is duplicated, or removed, together with its mirror. Only meaningful while the text already reads the same both ways.
 _Avoid_: mirror typing, mirror mode, mirror toggle, or "mirror" alone for the toggle.
 
+**Highlight cue**:
+The non-colour part of a letter's role styling, so colour never carries the meaning alone: the center keeps its brackets, the gap has a wavy red underline, the pivot a solid purple underline and the mirror a dotted purple underline. The legend shows sample letters with the same cues.
+
 **Mirror word**:
 A word spelled with its letters reversed — its mirror at the word scale. A word that reverses to itself is its own mirror.
 
@@ -123,6 +126,15 @@ _Avoid_: export, sync
 **Current document**:
 The document `/` resumes (or creates) and `/d/:id` edits.
 
+**Window session**:
+The per-window pointers kept in `sessionStorage`: the **Current document** this window is editing and the pending document it created. `/` prefers this window's own current document; opening a new window (`/?new=1`) gives it a fresh blank document, and cleaning up a pending draft never touches another window's draft. Preferences stay shared.
+
+**Share card**:
+The picture the Share menu renders from a finished palindrome: its text with the center and outermost mirror pair highlighted, a brand mark, an optional QR code linking to the `/p` link, and a clear non-colour cue for each highlighted role. The QR code is opt-in and off by default.
+
+**Share card look**:
+One of the visual styles a **Share card** can be painted in — **Paper** (the default, matching the app palette), **Violet**, **Editorial** or **Ink** — each with its own typography, background and highlight rendering.
+
 ### Word finder
 
 **Dictionary language**:
@@ -153,6 +165,9 @@ The prompt the pool selects for the local day; the first one completed that day 
 **Practice challenge**:
 A linked prompt that is not today's, or any prompt other than the one that completed today's streak. It is evaluated and shown as complete, but never changes the streak and never claims "completed today".
 _Avoid_: replay, old challenge
+
+**Challenge attempt**:
+The day-scoped pointer from a started **Challenge** to the **Document** it opened (`palindromaker:challenge-attempt:v1`, keyed by challenge id so several prompts or languages can be tried the same day). While that document is indexed or is this window's (or the browser's) pending draft, the daily page offers **Continue writing**; a stale pointer falls back to **Start writing**, and a completed prompt keeps **Write it again**.
 
 **Streak**:
 The run of consecutive local days on which a challenge was completed; the day remembers which prompt earned it, so another language's prompt that day is practice. The longest run is kept separately. The current run stays alive through the next day and resets after a whole day is missed. Local to this browser, like the documents.

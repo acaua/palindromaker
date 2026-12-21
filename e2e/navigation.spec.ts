@@ -13,6 +13,32 @@ test("the header navigates to About and back to the editor", async ({ page }) =>
   await expect(page.getByRole("textbox", { name: "Palindrome editor" })).toBeVisible();
 });
 
+test("the Discover entry groups Bluesky posts and the community archive", async ({ page }) => {
+  await page.goto("/explore");
+  const discover = page.getByRole("link", { name: "Discover", exact: true });
+  await expect(discover).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Bluesky posts" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  await page.getByRole("link", { name: "Community archive" }).click();
+  await expect(page).toHaveURL(/\/community$/);
+  await expect(page.getByRole("heading", { name: "Community challenges" })).toBeVisible();
+  await expect(discover).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Community archive" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  await page.getByRole("link", { name: "Bluesky posts" }).click();
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(page.getByRole("link", { name: "Bluesky posts" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
 test("the skip link bypasses the header without touching a reader's hash", async ({ page }) => {
   const text = "Eva, can I stab bats in a cave?";
   const hash = `#t=${encodeURIComponent(text)}`;

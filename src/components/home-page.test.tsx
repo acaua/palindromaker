@@ -73,8 +73,10 @@ const setBrowserLocation = (url: string): void => {
   window.history.replaceState(null, "", url);
 };
 
-const newEnvironment = (storage = new MemoryStorage()): AppEnvironment =>
-  openAppEnvironment({ storage, detectedLanguages: ["en"] });
+const newEnvironment = (
+  storage = new MemoryStorage(),
+  windowStorage = new MemoryStorage(),
+): AppEnvironment => openAppEnvironment({ storage, detectedLanguages: ["en"], windowStorage });
 
 afterEach(() => {
   cleanup();
@@ -107,6 +109,35 @@ describe("HomePage", () => {
 
     expect((await screen.findByTestId("doc")).textContent).toBe(id);
     expect(router.state.location.pathname).toBe(`/d/${id}`);
+  });
+
+  test("prefers this window's own document over the shared last document", async () => {
+    const environment = newEnvironment();
+    const mine = await environment.documents.create({ text: "Never odd or even", index: true });
+    const other = await environment.documents.create({ text: "Level", index: true });
+    environment.prefs.write({ lastDocId: other! });
+    environment.windowSession.write({ currentDocId: mine! });
+
+    renderHome(environment);
+
+    expect((await screen.findByTestId("doc")).textContent).toBe(mine);
+  });
+
+  test("?new=1 starts a fresh blank document instead of resuming the last one", async () => {
+    const environment = newEnvironment();
+    const existing = await environment.documents.create({ text: "Level", index: true });
+    environment.prefs.write({ lastDocId: existing! });
+    setBrowserLocation("/?new=1");
+
+    const router = renderHome(environment);
+
+    const id = (await screen.findByTestId("doc")).textContent ?? "";
+    expect(id).not.toBe("");
+    expect(id).not.toBe(existing);
+    expect(router.state.location.pathname).toBe(`/d/${id}`);
+    expect(router.state.location.searchStr).toBe("");
+    expect(await environment.documents.readText(id)).toBe("");
+    expect(environment.windowSession.read().currentDocId).toBe(id);
   });
 
   test("falls back to a library document when the remembered one is gone", async () => {

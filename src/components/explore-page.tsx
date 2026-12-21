@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { ChevronDownIcon } from "@heroicons/react/24/outline";
 
 import AccountExplore from "@/components/account-explore";
 import AccountForm from "@/components/account-form";
 import BlueskyPostList from "@/components/bluesky-post-list";
 import DailyPalindrome from "@/components/daily-palindrome";
+import DiscoverTabs from "@/components/discover-tabs";
 import PageHeading from "@/components/page-heading";
 import PostLinkForm from "@/components/post-link-form";
 import PostSkeletonGrid from "@/components/post-skeleton-grid";
@@ -47,15 +49,27 @@ const ExploreSearchMode = () => {
         {t("explore.hint")}
       </p>
 
-      <div className={`mt-5 p-4 md:mt-6 ${cardClass}`}>
-        <PostLinkForm onSubmitUrl={openPost} />
-        <div aria-hidden="true" className="my-4 h-px bg-gray-100" />
-        <AccountForm
-          onSubmitAccount={(account) => {
-            void navigate({ to: "/explore", search: { account } });
-          }}
-        />
-      </div>
+      {/* Opening one post or account is secondary to the feed itself, so it
+          stays one compact disclosure above the list instead of pushing the
+          first post below the fold on a phone. */}
+      <details className="group mt-3">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-violet-700 hover:text-violet-900 max-md:min-h-11 [&::-webkit-details-marker]:hidden">
+          {t("explore.openPanel")}
+          <ChevronDownIcon
+            aria-hidden="true"
+            className="h-4 w-4 transition group-open:rotate-180"
+          />
+        </summary>
+        <div className={`mt-2 p-4 ${cardClass}`}>
+          <PostLinkForm onSubmitUrl={openPost} />
+          <div aria-hidden="true" className="my-4 h-px bg-gray-100" />
+          <AccountForm
+            onSubmitAccount={(account) => {
+              void navigate({ to: "/explore", search: { account } });
+            }}
+          />
+        </div>
+      </details>
 
       <DailyPalindrome state={dailyState} />
 
@@ -173,6 +187,7 @@ export default function ExplorePage() {
   return (
     <ReaderMain>
       <div className="mx-auto w-full max-w-3xl">
+        <DiscoverTabs />
         {account !== undefined ? <AccountExplore input={account} /> : <ExploreSearchMode />}
       </div>
     </ReaderMain>

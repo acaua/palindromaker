@@ -141,7 +141,7 @@ export default function Reader({
   };
 
   return (
-    <div ref={rootRef} className="w-full max-w-3xl md:m-auto">
+    <div ref={rootRef} className="mx-auto w-full max-w-3xl">
       <PageHeading>{title ?? t("reader.title")}</PageHeading>
       <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
         {hint ?? t("reader.hint")}
@@ -150,16 +150,6 @@ export default function Reader({
         {t("reader.normalizationHint")}
         {hasSteps && ` ${t("reader.tapHint")}`}
       </p>
-      <PalindromeStatus
-        hasLetters={analysis.hasLetters}
-        isPalindrome={analysis.isPalindrome}
-        className="mt-2"
-        labels={{
-          empty: "reader.noLetters",
-          palindrome: "status.palindrome",
-          notPalindrome: "status.notPalindrome",
-        }}
-      />
       <div className={`mt-5 overflow-hidden md:mt-8 ${raisedCardClass}`}>
         <div
           ref={surfaceRef}
@@ -184,19 +174,28 @@ export default function Reader({
           ))}
         </div>
         <footer className="flex flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2.5 md:justify-between md:px-5">
-          <CopyButton
-            label={t("reader.copyText")}
-            title={t("reader.copyText")}
-            copiedLabel={t("share.copied")}
-            failedLabel={t("share.copyFailed")}
-            className="max-md:min-h-11"
-            icon={<ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
-            getText={() => text}
+          <PalindromeStatus
+            hasLetters={analysis.hasLetters}
+            isPalindrome={analysis.isPalindrome}
+            labels={{
+              empty: "reader.noLetters",
+              palindrome: "status.palindrome",
+              notPalindrome: "status.notPalindrome",
+            }}
           />
           {/* A library read knows the source document and returns to it
               directly; a shared link has no source and the launcher creates
               a new document from the fragment. */}
           <div className="flex flex-wrap items-center gap-2">
+            <CopyButton
+              label={t("reader.copyText")}
+              title={t("reader.copyText")}
+              copiedLabel={t("share.copied")}
+              failedLabel={t("share.copyFailed")}
+              className="max-md:min-h-11"
+              icon={<ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
+              getText={() => text}
+            />
             {sourceDocId ? (
               <Link
                 to="/d/$id"

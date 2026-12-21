@@ -1,7 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { clearEditor, editor, reader, replaceAll, saved, shareUrl, typeText } from "./helpers";
+import {
+  clearEditor,
+  editor,
+  expectNoHorizontalOverflow,
+  reader,
+  replaceAll,
+  saved,
+  shareUrl,
+  typeText,
+} from "./helpers";
 import { SAMPLE_CONTENT } from "@/lib/sample";
 
 // clipboard access has to be granted for the suite to observe what the
@@ -73,6 +82,25 @@ test("share is disabled for the empty editor despite its vacuous palindrome", as
   await expect(shareButton(page)).toBeDisabled();
 });
 
+test("the image dialog stays usable on a short phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 320 });
+  await page.goto("/");
+  const dialog = await openImageDialog(page);
+
+  // footer actions stay visible and tappable without scrolling
+  const download = dialog.getByRole("button", { name: "Download PNG" });
+  await expect(download).toBeVisible();
+  const box = await download.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+  // the taller controls live inside the dialog's scrollable body
+  const look = dialog.getByLabel("Violet");
+  await look.scrollIntoViewIfNeeded();
+  await look.check();
+  await expect(look).toBeChecked();
+  await expectNoHorizontalOverflow(page);
+});
+
 test("share as image opens a card and downloads it", async ({ page }) => {
   await page.goto("/");
   const dialog = await openImageDialog(page);
@@ -80,7 +108,7 @@ test("share as image opens a card and downloads it", async ({ page }) => {
 
   await expect(canvas).toHaveAttribute("width", "1080");
   await expect(canvas).toHaveAttribute("height", "1350");
-  // the card was actually painted (text and, for the sample, a QR)
+  // the card was actually painted
   const painted = await canvas.evaluate((element) => {
     const node = element as HTMLCanvasElement;
     const context = node.getContext("2d");
@@ -93,6 +121,25 @@ test("share as image opens a card and downloads it", async ({ page }) => {
     return dark > 500;
   });
   expect(painted).toBe(true);
+
+  // QR codes are opt-in: the bottom-right QR area stays clean until asked
+  const qrInk = () =>
+    canvas.evaluate((element) => {
+      const node = element as HTMLCanvasElement;
+      const context = node.getContext("2d");
+      if (!context) return -1;
+      const { data } = context.getImageData(752, 1022, 240, 240);
+      let dark = 0;
+      for (let index = 0; index < data.length; index += 4) {
+        if (data[index] < 40 && data[index + 1] < 40 && data[index + 2] < 40) dark += 1;
+      }
+      return dark;
+    });
+  const qrToggle = dialog.getByRole("checkbox", { name: "Add QR code" });
+  await expect(qrToggle).not.toBeChecked();
+  expect(await qrInk()).toBe(0);
+  await qrToggle.check();
+  await expect.poll(qrInk).toBeGreaterThan(1000);
 
   await dialog.getByLabel("Landscape (16:9)").check();
   await expect(canvas).toHaveAttribute("width", "1200");

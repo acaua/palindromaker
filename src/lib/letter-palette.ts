@@ -13,6 +13,18 @@ export const GAP_BACKGROUND = "bg-red-300";
 export const PIVOT_BACKGROUND = "bg-purple-200";
 export const MIRROR_BACKGROUND = "bg-purple-400";
 
+// Non-colour cues: each role also has its own underline style so the
+// highlights never rely on colour alone. The centre already has brackets.
+export const GAP_CUE =
+  "underline decoration-wavy decoration-red-700 decoration-2 underline-offset-4";
+export const PIVOT_CUE = "underline decoration-purple-800 decoration-2 underline-offset-4";
+export const MIRROR_CUE =
+  "underline decoration-dotted decoration-purple-800 decoration-2 underline-offset-4";
+
+export const GAP_CLASSES = `${GAP_BACKGROUND} ${GAP_CUE}`;
+export const PIVOT_CLASSES = `${PIVOT_BACKGROUND} ${PIVOT_CUE}`;
+export const MIRROR_CLASSES = `${MIRROR_BACKGROUND} ${MIRROR_CUE}`;
+
 export interface LetterRole {
   center?: CenterHalf;
   gap?: boolean;
@@ -25,9 +37,9 @@ export const letterClasses = ({ center, gap, mirror }: LetterRole = {}): string 
   if (center === "left" || center === "both") classes.push("pm-center1");
   if (center === "right" || center === "both") classes.push("pm-center2");
   if (center !== undefined) classes.push(CENTER_BACKGROUND);
-  if (gap) classes.push(GAP_BACKGROUND);
-  if (mirror === "pivot" || mirror === "both") classes.push(PIVOT_BACKGROUND);
-  if (mirror === "mirror" || mirror === "both") classes.push(MIRROR_BACKGROUND);
+  if (gap) classes.push(GAP_BACKGROUND, GAP_CUE);
+  if (mirror === "pivot" || mirror === "both") classes.push(PIVOT_BACKGROUND, PIVOT_CUE);
+  if (mirror === "mirror" || mirror === "both") classes.push(MIRROR_BACKGROUND, MIRROR_CUE);
   return classes.join(" ");
 };
 

@@ -41,4 +41,10 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  // window-session state is per window; leave none behind for the next test
+  try {
+    sessionStorage.clear();
+  } catch {
+    // some tests install blocked storage doubles
+  }
 });

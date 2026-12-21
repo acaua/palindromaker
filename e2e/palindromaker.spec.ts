@@ -403,6 +403,15 @@ test("the footer stays tappable on a phone", async ({ page }) => {
   expect(undo).not.toBeNull();
   expect(Math.abs((undo?.y ?? 0) - (redo?.y ?? 0))).toBeLessThan(1);
   expect(Math.abs((undo?.y ?? 0) - (history?.y ?? 0))).toBeLessThan(1);
+
+  // the remaining controls pair up in two tidy rows: mirror+save, share+find
+  const box = async (name: string) => page.getByRole("button", { name, exact: true }).boundingBox();
+  const mirror = await box("Mirror editing");
+  const save = await box("Save");
+  const share = await box("Share");
+  const find = await box("Find words");
+  expect(Math.abs((mirror?.y ?? 0) - (save?.y ?? 0))).toBeLessThan(1);
+  expect(Math.abs((share?.y ?? 0) - (find?.y ?? 0))).toBeLessThan(1);
 });
 
 test("keeps working when the browser blocks site storage", async ({ page }) => {
@@ -621,7 +630,9 @@ test.describe("pt-BR browser locale", () => {
     await expect(editor(page)).toContainText(SAMPLE_CONTENT_PT);
     await expect(greenStatus(page)).toContainText("Palíndromo");
     // exact: the finder's "idioma do dicionário" select must not match too
-    await expect(page.getByRole("combobox", { name: "Idioma", exact: true })).toHaveValue("pt");
+    await expect(
+      page.getByRole("combobox", { name: "Idioma da interface", exact: true }),
+    ).toHaveValue("pt");
   });
 });
 
@@ -629,7 +640,7 @@ test("the header switch changes the language and remembers it", async ({ page })
   const html = page.locator("html");
   // exact: the finder's "dictionary language" select must not match too
   const uiLanguage = page.getByRole("combobox", {
-    name: "Language",
+    name: "Interface language",
     exact: true,
   });
   await expect(html).toHaveAttribute("lang", "en");
@@ -645,6 +656,6 @@ test("the header switch changes the language and remembers it", async ({ page })
   await expect(html).toHaveAttribute("lang", "pt-BR");
 
   // the accessible name follows the language, so re-locate in pt
-  await page.getByRole("combobox", { name: "Idioma", exact: true }).selectOption("en");
+  await page.getByRole("combobox", { name: "Idioma da interface", exact: true }).selectOption("en");
   await expect(html).toHaveAttribute("lang", "en");
 });

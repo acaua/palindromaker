@@ -83,7 +83,7 @@ async function renderLibrary() {
     routeTree: rootRoute.addChildren([savedRoute, homeRoute, docRoute, readerRoute]),
     initialEntry: "/saved",
   });
-  await screen.findByRole("heading", { name: "My palindromes" });
+  await screen.findByRole("heading", { name: "Library" });
   return view;
 }
 
@@ -104,6 +104,46 @@ describe("the library", () => {
     expect(screen.queryByRole("button", { name: "Back up" })).toBeNull();
     expect(screen.getByRole("button", { name: "New document" })).not.toBeNull();
     expect(screen.getByRole("button", { name: "Import" })).not.toBeNull();
+  });
+
+  test("explains how autosaved drafts differ from saved documents", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+    await renderLibrary();
+
+    expect(
+      screen.getByText(/Drafts save themselves and may be cleaned up; Saved documents stay/),
+    ).not.toBeNull();
+  });
+
+  test("keeps Import beside New document and puts the backup card after the documents", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+    await renderLibrary();
+
+    const document = screen.getByRole("link", { name: "Level" });
+    const backUp = screen.getByRole("button", { name: "Back up" });
+    expect(
+      document.compareDocumentPosition(backUp) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // in a non-empty library Import lives beside New document and opens the
+    // same dialog as the empty-library button
+    const imports = screen.getAllByRole("button", { name: "Import" });
+    expect(imports).toHaveLength(1);
+    fireEvent.click(imports[0]!);
+    expect(screen.getByRole("dialog")).not.toBeNull();
+  });
+
+  test("offers new-window actions for a blank document and for each row", async () => {
+    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+    await renderLibrary();
+
+    const blank = screen.getByRole("link", { name: "New window" });
+    expect(blank.getAttribute("href")).toBe("/?new=1");
+    expect(blank.getAttribute("target")).toBe("_blank");
+
+    const row = screen.getByRole("link", { name: "Open “Level” in a new window" });
+    expect(row.getAttribute("href")).toBe("/d/one");
+    expect(row.getAttribute("target")).toBe("_blank");
   });
 
   test("lists the saved collection by default, with drafts one tab away", async () => {
@@ -414,7 +454,7 @@ describe("the library", () => {
     );
 
     expect(await screen.findByText(/No documents yet/)).not.toBeNull();
-    expect(screen.getByRole("heading", { name: "My palindromes" })).toBe(document.activeElement);
+    expect(screen.getByRole("heading", { name: "Library" })).toBe(document.activeElement);
     await waitFor(() => expect(localStorage.getItem(docKey("orphan"))).toBeNull());
   });
 

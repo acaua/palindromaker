@@ -8,12 +8,7 @@ import { analyzeDoc } from "@/lib/doc-analysis";
 import type { DocAnalysis } from "@/lib/doc-analysis";
 import { centerHalves } from "@/lib/letter-space";
 import { sourceCharLengthAt } from "@/lib/mirror-edit";
-import {
-  CENTER_CLASSES,
-  GAP_BACKGROUND,
-  MIRROR_BACKGROUND,
-  PIVOT_BACKGROUND,
-} from "@/lib/letter-palette";
+import { CENTER_CLASSES, GAP_CLASSES, MIRROR_CLASSES, PIVOT_CLASSES } from "@/lib/letter-palette";
 
 interface PalindromePluginState {
   analysis: DocAnalysis;
@@ -98,7 +93,7 @@ const computeBaseDecorations = (doc: ProseMirrorNode, analysis: DocAnalysis): De
     const to = endAt ?? lastMappedPos(analysis.positions, gapStart, gapEnd);
 
     if (from !== undefined && to !== undefined) {
-      decorations.push(Decoration.inline(from, endOf(to), { class: GAP_BACKGROUND }));
+      decorations.push(Decoration.inline(from, endOf(to), { class: GAP_CLASSES }));
     }
   }
 
@@ -120,10 +115,10 @@ const computeCaretDecorations = (state: EditorState, analysis: DocAnalysis): Dec
   const pivotPos = state.selection.from;
   return [
     Decoration.inline(mirrorPos, mirrorPos + sourceCharLengthAt(state.doc, mirrorPos), {
-      class: MIRROR_BACKGROUND,
+      class: MIRROR_CLASSES,
     }),
     Decoration.inline(pivotPos, pivotPos + sourceCharLengthAt(state.doc, pivotPos), {
-      class: PIVOT_BACKGROUND,
+      class: PIVOT_CLASSES,
     }),
   ];
 };

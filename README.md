@@ -126,17 +126,38 @@ is evaluated and marked complete, but it never writes to the streak. The page
 starts in your UI language until you choose a dictionary language; from then
 on the prompt and the word finder share that choice. Prompt text is written in
 the dictionary language while the rest of the interface follows the UI
-language. Everything — prompts, streaks, documents — stays in the browser;
+language. A started prompt whose draft still exists offers **Continue
+writing** instead of creating a second document; if the draft was deleted the
+page falls back to **Start writing**, and a completed prompt keeps **Write it
+again**. Everything — prompts, streaks, documents — stays in the browser;
 there is no account and no server.
+
+## Library and multiple windows
+
+`/saved` is the **Library**: Saved, Drafts and Palindromes views, search,
+Open/Read, the Save star, delete with undo/Recently deleted, Import, and a
+backup card below the documents. Autosaved drafts stay until you delete them;
+saved documents stay in the library and keep a pinned version, and the backup
+card is the copy that survives clearing browser data.
+
+**New window** creates a fresh blank document in another browser window, and
+each Library row has **Open in new window**. Each window remembers its own
+current and pending document (per-window `sessionStorage`), so two windows can
+edit different palindromes independently while UI, dictionary and editing
+preferences stay shared. Editing the same document in two windows still
+raises the conflict notice.
 
 ## Share as image
 
-The Share menu can render a finished palindrome as a picture: a warm-paper
-card with the center and outermost mirror pair highlighted, a brand mark, and
-a QR of the `/p` link when the code stays scannable. The dialog offers a 4:5
-portrait or 16:9 landscape card, then Download PNG or Copy image (the copy
-action appears only where the clipboard accepts images). Everything is drawn
-locally on a canvas; no image leaves the browser.
+The Share menu can render a finished palindrome as a picture: a card with the
+center and outermost mirror pair highlighted and a brand mark. Pick one of
+four looks — **Paper** (default), **Violet**, **Editorial** or **Ink** — and a
+4:5 portrait or 16:9 landscape shape. A **QR code** linking to the `/p` share
+link is optional and off by default; ticking **Add QR code** draws it only
+when the code stays scannable, and the dialog explains when the link is too
+long for one. Then Download PNG or Copy image (the copy action appears only
+where the clipboard accepts images). Everything is drawn locally on a canvas;
+no image leaves the browser.
 
 ## Analytics
 

@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 
 import { MIRROR_MATCH_MARKERS, MIRROR_MATCH_ORDER } from "@/components/mirror-match-markers";
 import { useI18n } from "@/hooks/use-i18n";
-import { CENTER_BACKGROUND, GAP_BACKGROUND, MIRROR_BACKGROUND } from "@/lib/letter-palette";
+import { letterClasses } from "@/lib/letter-palette";
+import type { LetterRole } from "@/lib/letter-palette";
 
 const item = "flex items-center gap-1.5";
-const swatch = "inline-block h-3 w-3 shrink-0 rounded-sm";
+const sample = "inline-block px-1.5 py-1 font-mono text-sm leading-5 text-gray-900";
 const icon = "h-3 w-3 shrink-0";
 
 // the markers the word finder puts next to each result
@@ -29,14 +30,23 @@ export function FinderLegend() {
   );
 }
 
-const LegendRow = ({ swatchClass, children }: { swatchClass: string; children: ReactNode }) => (
+// The legend shows sample letters painted with the same role classes the
+// editor and reader use, so it teaches the underline shapes as well as the
+// colours (the sample itself is hidden from assistive tech).
+const LegendRow = ({ samples, children }: { samples: LetterRole[]; children: ReactNode }) => (
   <span className={item}>
-    <span aria-hidden="true" className={`${swatch} ${swatchClass}`} />
+    <span aria-hidden="true" className="inline-flex items-center gap-0.5">
+      {samples.map((role) => (
+        <span key={letterClasses(role)} className={`${sample} ${letterClasses(role)}`}>
+          a
+        </span>
+      ))}
+    </span>
     {children}
   </span>
 );
 
-// The colors a palindrome surface highlights characters with, listed under the
+// The colours a palindrome surface highlights characters with, listed under the
 // card (gray-500 rather than the mockup's gray-400: the legend must pass the
 // color-contrast audit on the paper background). The center and gap rows are
 // shared; only the third row's wording and aria-label differ between the editor
@@ -48,9 +58,9 @@ function ColorLegend({ ariaLabel, mirrorLabel }: { ariaLabel: string; mirrorLabe
       aria-label={ariaLabel}
       className="mt-5 flex flex-wrap items-center justify-start gap-x-4 gap-y-1 text-xs text-gray-500"
     >
-      <LegendRow swatchClass={CENTER_BACKGROUND}>{t("legend.center")}</LegendRow>
-      <LegendRow swatchClass={GAP_BACKGROUND}>{t("legend.breaks")}</LegendRow>
-      <LegendRow swatchClass={MIRROR_BACKGROUND}>{mirrorLabel}</LegendRow>
+      <LegendRow samples={[{ center: "both" }]}>{t("legend.center")}</LegendRow>
+      <LegendRow samples={[{ gap: true }]}>{t("legend.breaks")}</LegendRow>
+      <LegendRow samples={[{ mirror: "pivot" }, { mirror: "mirror" }]}>{mirrorLabel}</LegendRow>
     </footer>
   );
 }

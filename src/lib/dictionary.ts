@@ -11,12 +11,12 @@ interface LanguageInfo {
 }
 
 export const LANGUAGES: LanguageInfo[] = [
-  { code: "pt-br", label: "português", file: "/dictionary/pt-br.txt" },
-  { code: "en", label: "english", file: "/dictionary/en.txt" },
-  { code: "es", label: "español", file: "/dictionary/es.txt" },
-  { code: "de", label: "deutsch", file: "/dictionary/de.txt" },
-  { code: "fr", label: "français", file: "/dictionary/fr.txt" },
-  { code: "it", label: "italiano", file: "/dictionary/it.txt" },
+  { code: "pt-br", label: "Português (BR)", file: "/dictionary/pt-br.txt" },
+  { code: "en", label: "English", file: "/dictionary/en.txt" },
+  { code: "es", label: "Español", file: "/dictionary/es.txt" },
+  { code: "de", label: "Deutsch", file: "/dictionary/de.txt" },
+  { code: "fr", label: "Français", file: "/dictionary/fr.txt" },
+  { code: "it", label: "Italiano", file: "/dictionary/it.txt" },
 ];
 
 export type SearchMode = "starts" | "ends" | "contains";

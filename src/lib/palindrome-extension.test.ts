@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import type { DecorationSet } from "@tiptap/pm/view";
 
+import { GAP_CLASSES, MIRROR_CLASSES, PIVOT_CLASSES } from "@/lib/letter-palette";
 import { buildDoc } from "@/test/schema";
 import { analyzeDoc } from "./doc-analysis";
 import { createPalindromePlugin, palindromePluginKey } from "./palindrome-extension";
@@ -70,7 +71,7 @@ describe("palindrome plugin", () => {
     const summaries = decorationSummaries(pluginState!.decorations);
     // nothing matched, so there is no center: the whole text is the gap
     expect(summaries.filter((deco) => deco.class.includes("pm-center"))).toEqual([]);
-    expect(summaries).toContainEqual({ from: 1, to: 12, class: "bg-red-300" });
+    expect(summaries).toContainEqual({ from: 1, to: 12, class: GAP_CLASSES });
   });
 
   test("marks the gap across paragraphs", () => {
@@ -80,7 +81,7 @@ describe("palindrome plugin", () => {
       deco.class.includes("bg-red-300"),
     );
     // "a" and "d" disagree: the gap spans the block separator
-    expect(gap).toEqual({ from: 1, to: 7, class: "bg-red-300" });
+    expect(gap).toEqual({ from: 1, to: 7, class: GAP_CLASSES });
   });
 
   test("keeps the gap when a source character decomposes past the end", () => {
@@ -91,7 +92,7 @@ describe("palindrome plugin", () => {
     const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
       deco.class.includes("bg-red-300"),
     );
-    expect(gap).toEqual({ from: 1, to: 3, class: "bg-red-300" });
+    expect(gap).toEqual({ from: 1, to: 3, class: GAP_CLASSES });
   });
 
   test("covers a whole astral center character, never half a surrogate pair", () => {
@@ -113,8 +114,8 @@ describe("palindrome plugin", () => {
 
     expect(summaries).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ from: 1, to: 3, class: "bg-purple-200" }),
-        expect.objectContaining({ from: 4, to: 6, class: "bg-purple-400" }),
+        expect.objectContaining({ from: 1, to: 3, class: PIVOT_CLASSES }),
+        expect.objectContaining({ from: 4, to: 6, class: MIRROR_CLASSES }),
       ]),
     );
   });
@@ -126,7 +127,7 @@ describe("palindrome plugin", () => {
       deco.class.includes("bg-red-300"),
     );
     // the gap covers the first 𐐀 (1-3), x (3-4), and the second 𐐁 (4-6)
-    expect(gap).toEqual({ from: 1, to: 6, class: "bg-red-300" });
+    expect(gap).toEqual({ from: 1, to: 6, class: GAP_CLASSES });
   });
 
   test("highlights the mirrored character of the caret position", () => {
@@ -137,8 +138,8 @@ describe("palindrome plugin", () => {
     // the caret on the first "a" is mirrored by the last "a"
     expect(summaries).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ from: 3, to: 4, class: "bg-purple-400" }),
-        expect.objectContaining({ from: 1, to: 2, class: "bg-purple-200" }),
+        expect.objectContaining({ from: 3, to: 4, class: MIRROR_CLASSES }),
+        expect.objectContaining({ from: 1, to: 2, class: PIVOT_CLASSES }),
       ]),
     );
   });
@@ -163,7 +164,7 @@ describe("analysis caching", () => {
     expect(after?.analysis).toBe(before?.analysis);
     // the caret highlight still follows the new selection
     expect(decorationSummaries(after!.decorations)).toEqual(
-      expect.arrayContaining([expect.objectContaining({ from: 2, to: 3, class: "bg-purple-400" })]),
+      expect.arrayContaining([expect.objectContaining({ from: 2, to: 3, class: MIRROR_CLASSES })]),
     );
   });
 

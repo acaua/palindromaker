@@ -16,7 +16,7 @@ describe("LanguageSwitcher", () => {
     renderWithQuery(<LanguageSwitcher />);
 
     const select = screen.getByRole("combobox", {
-      name: "Language",
+      name: "Interface language",
     }) as HTMLSelectElement;
     expect([...select.options].map((option) => option.value)).toEqual([...UI_LANGUAGES]);
     expect([...select.options].map((option) => option.textContent)).toEqual(
@@ -25,12 +25,20 @@ describe("LanguageSwitcher", () => {
     expect(select.value).toBe(getUiLanguage());
   });
 
+  test("can show its visible interface-language label", () => {
+    renderWithQuery(<LanguageSwitcher showLabel />);
+
+    expect(screen.getByText("Interface language")).not.toBeNull();
+    expect(screen.getByRole("combobox", { name: "Interface language" })).not.toBeNull();
+  });
+
   test("choosing a language switches the UI and is remembered", () => {
     renderWithQuery(<LanguageSwitcher />);
     // hold the element: switching the language changes its accessible
-    // name ("Language" becomes "Idioma"), so re-querying would miss it
+    // name ("Interface language" becomes "Idioma da interface"), so
+    // re-querying would miss it
     const select = screen.getByRole("combobox", {
-      name: "Language",
+      name: "Interface language",
     }) as HTMLSelectElement;
 
     fireEvent.change(select, { target: { value: "pt" } });

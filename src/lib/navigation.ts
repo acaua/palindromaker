@@ -18,8 +18,12 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     activeWhen: (pathname) => pathname === "/" || pathname.startsWith("/d/"),
   },
   { path: "/daily", labelKey: "nav.daily" },
-  { path: "/community", labelKey: "nav.community" },
-  { path: "/explore", labelKey: "nav.explore" },
+  {
+    path: "/explore",
+    labelKey: "nav.discover",
+    // the community archive is the second section behind Discover
+    activeWhen: (pathname) => pathname === "/explore" || pathname === "/community",
+  },
   { path: "/saved", labelKey: "nav.saved" },
   { path: "/about", labelKey: "nav.about" },
 ];

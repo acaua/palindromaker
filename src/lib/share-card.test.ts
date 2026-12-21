@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { CARD_FORMATS, buildShareCard } from "@/lib/share-card";
+import { CARD_FORMATS, CARD_LOOKS, buildShareCard, cardSpecFor } from "@/lib/share-card";
 import type { CardFill, CardQrInput, ShareCardModel } from "@/lib/share-card";
 
 // a deterministic stand-in for the canvas measureText: 0.6em per code point
@@ -41,6 +41,25 @@ describe("buildShareCard", () => {
     const split = buildShareCard({ text: "ab\n\nba", format: "portrait", measure });
     expect(split.lines).toHaveLength(2);
     expect(split.lines[1].y - split.lines[0].y).toBeGreaterThan(split.lineHeight);
+  });
+
+  test("offers four looks and lays the editorial look out left-aligned", () => {
+    for (const look of CARD_LOOKS) {
+      const model = buildShareCard({ text: "A grama é amarga", format: "portrait", look, measure });
+      expect(model.look).toBe(look);
+      expect([model.width, model.height]).toEqual([1080, 1350]);
+    }
+
+    const editorial = buildShareCard({
+      text: "A grama é amarga",
+      format: "portrait",
+      look: "editorial",
+      measure,
+    });
+    const spec = cardSpecFor("portrait", "editorial");
+    expect(spec.padX).toBe(96);
+    expect(editorial.lines[0].runs[0].x).toBe(spec.padX);
+    expect(editorial.fontSize).toBeLessThanOrEqual(spec.maxFont);
   });
 
   test("paints the center and the outermost pair", () => {

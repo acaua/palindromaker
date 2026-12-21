@@ -21,4 +21,14 @@ describe("navigation table", () => {
       expect(path.startsWith("/")).toBe(true);
     }
   });
+
+  test("Discover owns both its sections", () => {
+    const discover = NAV_ENTRIES.find((entry) => entry.path === "/explore");
+    expect(discover?.labelKey).toBe("nav.discover");
+    expect(discover?.activeWhen?.("/explore")).toBe(true);
+    expect(discover?.activeWhen?.("/community")).toBe(true);
+    expect(discover?.activeWhen?.("/saved")).toBe(false);
+    // the community archive is a section inside Discover, not its own entry
+    expect(NAV_ENTRIES.some((entry) => entry.path === "/community")).toBe(false);
+  });
 });

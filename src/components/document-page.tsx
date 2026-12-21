@@ -177,7 +177,7 @@ function DocumentView({ id }: { id: string }) {
 }
 
 function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
-  const { prefs, storage } = useAppEnvironment();
+  const { prefs, storage, windowSession } = useAppEnvironment();
   const { challenge: challengeId } = useSearch({ from: "/d/$id" });
   const today = dayKey(useToday());
   const challenge = useMemo<AttachedChallenge | null>(() => {
@@ -199,8 +199,14 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
   const docked = useDockedFinder();
 
   useEffect(() => {
+    windowSession.write({ currentDocId: id });
     prefs.write({ lastDocId: id });
-  }, [id, prefs]);
+    // a document already in the library is not pending anymore
+    if (session.indexed) {
+      if (windowSession.read().pendingDocId === id) windowSession.write({ pendingDocId: "" });
+      if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
+    }
+  }, [id, prefs, session.indexed, windowSession]);
 
   const setFinder = useCallback(
     (open: boolean) => {

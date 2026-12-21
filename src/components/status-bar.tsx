@@ -81,14 +81,21 @@ export default function StatusBar({
   onRedo: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2.5 md:justify-between md:px-5">
-      <PalindromeStatus hasLetters={facts.hasLetters} isPalindrome={facts.isPalindrome} />
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+    <div className="flex flex-wrap items-center justify-start gap-x-2 gap-y-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2.5 md:justify-between md:gap-x-4 md:px-5">
+      <PalindromeStatus
+        hasLetters={facts.hasLetters}
+        isPalindrome={facts.isPalindrome}
+        className="max-md:order-1"
+      />
+      {/* on phones the wrapper dissolves so the controls reflow into three
+          tidy rows (status+time, mirror+save, share+find words) instead of
+          four; from md up it stays one inline cluster */}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 max-md:contents">
         <MirrorSwitch enabled={facts.mirrorEnabled} onToggle={onToggleMirror} />
         <span aria-hidden="true" className="h-4 w-px bg-gray-200 max-md:hidden" />
         <SaveButton status={saveStatus} saved={saved} disabled={saveDisabled} onSave={onSave} />
         {/* the time controls wrap as one unit, so Undo/Redo can never split */}
-        <span className="inline-flex shrink-0 items-center gap-0.5">
+        <span className="inline-flex shrink-0 items-center gap-0.5 max-md:order-2">
           <UndoRedoButton kind="undo" enabled={canUndo} onClick={onUndo} />
           <UndoRedoButton kind="redo" enabled={canRedo} onClick={onRedo} />
           <span aria-hidden="true" className="mx-1 hidden h-4 w-px bg-gray-200 md:block" />
@@ -192,7 +199,7 @@ const ShareMenu = ({
   const { copied, failed, copy } = useCopyFeedback();
   const { open, toggle, close, triggerRef, panelRef, panelId } = useDisclosure();
   const reasonId = useId();
-  const { raw, shareable, overLimit } = facts;
+  const { raw, shareable, overLimit, hasLetters } = facts;
   const [imageOpen, setImageOpen] = useState(false);
   // built here, not in the facts: it needs a grapheme count, and the post is
   // only worth planning once the text is shareable. The origin arrives as a
@@ -232,9 +239,11 @@ const ShareMenu = ({
 
   const triggerTitle = shareable
     ? t("share.title")
-    : overLimit
-      ? t("share.tooLong")
-      : t("share.disabled");
+    : !hasLetters
+      ? t("share.empty")
+      : overLimit
+        ? t("share.tooLong")
+        : t("share.disabled");
   // when the menu is open, shareable is true, so a missing URL means too long
   const postDisabled = blueskyUrl === null;
   const triggerLabel = failed
@@ -256,14 +265,17 @@ const ShareMenu = ({
         disabled={!shareable}
         title={triggerTitle}
         onClick={toggle}
-        className={buttonClass({ variant: "ghost", size: "sm" })}
+        className={`${buttonClass({ variant: "ghost", size: "sm" })} max-md:order-5`}
       >
         <LinkIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
         {triggerLabel}
         <ChevronDownIcon aria-hidden="true" className="h-3 w-3 text-gray-400" />
       </button>
+      {/* the status badge above already says why sharing is unavailable;
+          keep the full reason as the button's accessible description so it
+          never adds a stray line to the toolbar or shifts the layout */}
       {!shareable && (
-        <span id={reasonId} className="text-xs text-gray-500">
+        <span id={reasonId} className="sr-only">
           {triggerTitle}
         </span>
       )}
@@ -375,7 +387,7 @@ const SaveButton = ({
         aria-pressed={isSaved}
         title={isSaved ? t("save.removeTitle") : t("save.title")}
         onClick={onSave}
-        className={buttonClass({ variant: "ghost", size: "sm" })}
+        className={`${buttonClass({ variant: "ghost", size: "sm" })} max-md:order-4`}
       >
         {isSaved ? (
           <StarIcon aria-hidden="true" className="h-4 w-4 text-amber-500" />
@@ -437,7 +449,7 @@ const FindWordsTrigger = ({
       onClick={onToggle}
       // at xl the finder is the permanent sidebar; this toggle is only for
       // the in-flow panel below that breakpoint
-      className={`${buttonClass({ variant: "ghost", size: "sm" })} xl:hidden`}
+      className={`${buttonClass({ variant: "ghost", size: "sm" })} max-md:order-6 xl:hidden`}
     >
       <MagnifyingGlassIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
       {t("findWords")}
@@ -456,7 +468,7 @@ const MirrorSwitch = ({ enabled, onToggle }: { enabled: boolean; onToggle: () =>
       // keep the editor focus (and caret) when toggling
       onMouseDown={(event) => event.preventDefault()}
       title={enabled ? t("mirror.on") : t("mirror.off")}
-      className="flex cursor-pointer items-center gap-2 max-md:min-h-11"
+      className="flex cursor-pointer items-center gap-2 max-md:order-3 max-md:min-h-11"
     >
       <span
         aria-hidden="true"

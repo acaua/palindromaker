@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowDownTrayIcon,
-  ArrowUpTrayIcon,
+  ClipboardDocumentIcon,
   PlusIcon,
   StarIcon,
   TrashIcon,
@@ -63,7 +63,7 @@ const ACTION = buttonClass({ variant: "link", size: "sm" });
 // this is the one page that lists data which exists nowhere else.
 export default function SavedPage() {
   const environment = useAppEnvironment();
-  const { storage, documents, prefs } = environment;
+  const { storage, documents, prefs, windowSession } = environment;
   const { lang, t } = useI18n();
   const navigate = useNavigate();
   const view = useDocuments();
@@ -312,6 +312,9 @@ export default function SavedPage() {
     clearConflictCopy(storage, id);
     if (prefs.read().lastDocId === id) prefs.write({ lastDocId: "" });
     if (prefs.read().pendingDocId === id) prefs.write({ pendingDocId: "" });
+    const session = windowSession.read();
+    if (session.currentDocId === id) windowSession.write({ currentDocId: "" });
+    if (session.pendingDocId === id) windowSession.write({ pendingDocId: "" });
     setRemoved((previous) => [...previous, snapshot]);
     setTrashEntries(trash.list());
     // drain any pointer the ten-entry cap pushed out; the just-deleted one is
@@ -410,12 +413,38 @@ export default function SavedPage() {
                 {t("save.savedNoVersion")}
               </p>
             )}
+            {report && (
+              <p role="status" className="mt-2 text-sm text-green-800">
+                {report}
+              </p>
+            )}
           </div>
           {!libraryEmpty && (
-            <button type="button" onClick={() => void newDocument()} className={buttonClass()}>
-              <PlusIcon aria-hidden="true" className="h-4 w-4" />
-              {t("saved.new")}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => void newDocument()} className={buttonClass()}>
+                <PlusIcon aria-hidden="true" className="h-4 w-4" />
+                {t("saved.new")}
+              </button>
+              <a
+                href="/?new=1"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonClass({ variant: "secondary" })}
+              >
+                {t("saved.newWindow")}
+              </a>
+              <button
+                ref={importRef}
+                type="button"
+                onClick={() => {
+                  setImportOpen(true);
+                  setReport(null);
+                }}
+                className={buttonClass({ variant: "secondary" })}
+              >
+                {t("saved.import")}
+              </button>
+            </div>
           )}
         </div>
 
@@ -491,6 +520,14 @@ export default function SavedPage() {
                     <PlusIcon aria-hidden="true" className="h-4 w-4" />
                     {t("saved.new")}
                   </button>
+                  <a
+                    href="/?new=1"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonClass({ variant: "secondary" })}
+                  >
+                    {t("saved.newWindow")}
+                  </a>
                   <button
                     ref={importRef}
                     type="button"
@@ -506,94 +543,6 @@ export default function SavedPage() {
               </section>
             ) : (
               <>
-                <section className={`mt-5 p-4 ${cardClass}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm text-gray-700">{backupLine}</p>
-                      <p className="mt-0.5 text-xs text-gray-500">{t("saved.backupHint")}</p>
-                      {nudge && (
-                        <p className="mt-0.5 text-xs text-violet-700">
-                          {t(
-                            nudge === "stale" ? "saved.backupNudgeStale" : "saved.backupNudgeGrown",
-                          )}
-                        </p>
-                      )}
-                      {storageEstimate && (
-                        <p className="mt-0.5 text-xs text-gray-500">
-                          {interpolate(
-                            t(
-                              storageEstimate.quota > 0
-                                ? "saved.storageUsage"
-                                : "saved.storageUsageNoQuota",
-                            ),
-                            {
-                              used: formatBytes(storageEstimate.usage, UI_LANGUAGE_LOCALES[lang]),
-                              quota: formatBytes(storageEstimate.quota, UI_LANGUAGE_LOCALES[lang]),
-                            },
-                          )}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" onClick={() => void backUp()} className={buttonClass()}>
-                        <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4" />
-                        {t("saved.backup")}
-                      </button>
-                      <CopyButton
-                        label={t("saved.copyBackup")}
-                        title={copyTooLarge ? t("saved.copyTooLarge") : t("saved.copyBackup")}
-                        copiedLabel={t("share.copied")}
-                        failedLabel={t("share.copyFailed")}
-                        getText={copyBackup}
-                        onCopied={markBackedUp}
-                        disabled={copyTooLarge}
-                        icon={
-                          <ArrowUpTrayIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
-                        }
-                        className="max-md:min-h-11"
-                      />
-                      <button
-                        ref={importRef}
-                        type="button"
-                        onClick={() => {
-                          setImportOpen(true);
-                          setReport(null);
-                        }}
-                        className={ACTION}
-                      >
-                        {t("saved.import")}
-                      </button>
-                    </div>
-                  </div>
-                  {unreadable > 0 && (
-                    <p role="alert" className="mt-2 text-sm text-amber-800">
-                      {interpolate(
-                        t(
-                          unreadable === 1
-                            ? "saved.unreadableBackupOne"
-                            : "saved.unreadableBackupMany",
-                        ),
-                        { count: formatCount(lang, unreadable) },
-                      )}
-                    </p>
-                  )}
-                  {backupTooLarge && (
-                    <p role="alert" className="mt-2 text-sm text-amber-800">
-                      {t("saved.backupTooLarge")}
-                    </p>
-                  )}
-                  {report && (
-                    <p role="status" className="mt-2 text-sm text-green-800">
-                      {report}
-                    </p>
-                  )}
-                  {fullOfSaved && (
-                    <p role="status" className="mt-2 text-sm text-amber-800">
-                      {t("saved.fullNotice")}
-                    </p>
-                  )}
-                </section>
-
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                   <div
                     role="group"
@@ -748,6 +697,18 @@ export default function SavedPage() {
                               {t("saved.read")}
                             </button>
                           )}
+                          <a
+                            href={`/d/${meta.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={interpolate(t("saved.openWindowDoc"), {
+                              title: titleOf(meta),
+                            })}
+                            title={interpolate(t("saved.openWindowDoc"), { title: titleOf(meta) })}
+                            className={ACTION}
+                          >
+                            {t("saved.newWindow")}
+                          </a>
                           <button
                             type="button"
                             aria-label={interpolate(t("saved.deleteDoc"), {
@@ -833,6 +794,87 @@ export default function SavedPage() {
                     </li>
                   ))}
                 </ul>
+              </section>
+            )}
+
+            {/* Backup and storage live below the documents: they matter when
+                something could be lost, not before the writing itself. */}
+            {!libraryEmpty && (
+              <section aria-label={t("saved.backup")} className={`mt-6 p-4 ${cardClass}`}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm text-gray-700">{backupLine}</p>
+                    <p className="mt-0.5 text-xs text-gray-500">{t("saved.backupHint")}</p>
+                    {nudge && (
+                      <p className="mt-0.5 text-xs text-violet-700">
+                        {t(nudge === "stale" ? "saved.backupNudgeStale" : "saved.backupNudgeGrown")}
+                      </p>
+                    )}
+                    {storageEstimate && (
+                      <p className="mt-0.5 text-xs text-gray-500">
+                        {interpolate(
+                          t(
+                            storageEstimate.quota > 0
+                              ? "saved.storageUsage"
+                              : "saved.storageUsageNoQuota",
+                          ),
+                          {
+                            used: formatBytes(storageEstimate.usage, UI_LANGUAGE_LOCALES[lang]),
+                            quota: formatBytes(storageEstimate.quota, UI_LANGUAGE_LOCALES[lang]),
+                          },
+                        )}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void backUp()}
+                      className={buttonClass({ variant: "secondary" })}
+                    >
+                      <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
+                      {t("saved.backup")}
+                    </button>
+                    <CopyButton
+                      label={t("saved.copyBackup")}
+                      title={copyTooLarge ? t("saved.copyTooLarge") : t("saved.copyBackup")}
+                      copiedLabel={t("share.copied")}
+                      failedLabel={t("share.copyFailed")}
+                      getText={copyBackup}
+                      onCopied={markBackedUp}
+                      disabled={copyTooLarge}
+                      icon={
+                        <ClipboardDocumentIcon
+                          aria-hidden="true"
+                          className="h-4 w-4 text-gray-500"
+                        />
+                      }
+                      className="max-md:min-h-11"
+                    />
+                  </div>
+                </div>
+                {unreadable > 0 && (
+                  <p role="alert" className="mt-2 text-sm text-amber-800">
+                    {interpolate(
+                      t(
+                        unreadable === 1
+                          ? "saved.unreadableBackupOne"
+                          : "saved.unreadableBackupMany",
+                      ),
+                      { count: formatCount(lang, unreadable) },
+                    )}
+                  </p>
+                )}
+                {backupTooLarge && (
+                  <p role="alert" className="mt-2 text-sm text-amber-800">
+                    {t("saved.backupTooLarge")}
+                  </p>
+                )}
+                {fullOfSaved && (
+                  <p role="status" className="mt-2 text-sm text-amber-800">
+                    {t("saved.fullNotice")}
+                  </p>
+                )}
               </section>
             )}
           </>

@@ -7,8 +7,9 @@ import { buttonClass, eyebrowClass, iconButtonClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { copyImage, imageClipboardOrNull } from "@/lib/clipboard";
 import { interpolate } from "@/lib/i18n";
-import { CARD_FORMATS, buildShareCard } from "@/lib/share-card";
-import type { CardFormat } from "@/lib/share-card";
+import { CARD_LOOKS, CARD_FORMATS, buildShareCard } from "@/lib/share-card";
+import type { CardFormat, CardLook } from "@/lib/share-card";
+import type { MessageKey } from "@/lib/i18n";
 import {
   CARD_FILE_NAME,
   downloadBlob,
@@ -21,6 +22,20 @@ import { buildShareUrl } from "@/lib/share-link";
 type CopyState = "idle" | "copied" | "failed";
 
 const COPY_FEEDBACK_MS = 2200;
+
+const LOOK_LABELS: Record<CardLook, MessageKey> = {
+  paper: "share.lookPaper",
+  violet: "share.lookViolet",
+  editorial: "share.lookEditorial",
+  ink: "share.lookInk",
+};
+
+const optionClass = (selected: boolean): string =>
+  `flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition max-md:min-h-11 ${
+    selected
+      ? "border-violet-600 bg-violet-50 text-violet-700"
+      : "border-gray-200 text-gray-700 hover:bg-gray-50"
+  }`;
 
 // getContext("2d") can throw as well as return null; either way the dialog
 // falls into its failed state instead of crashing the render
@@ -52,10 +67,14 @@ export default function ShareCardDialog({
 }) {
   const { t } = useI18n();
   const titleId = useId();
+  const qrHintId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [format, setFormat] = useState<CardFormat>("portrait");
+  const [look, setLook] = useState<CardLook>("paper");
+  const [qrEnabled, setQrEnabled] = useState(false);
+  const [qrUnavailable, setQrUnavailable] = useState(false);
   const [failed, setFailed] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -95,10 +114,13 @@ export default function ShareCardDialog({
       setFailed(true);
       return;
     }
-    const qr = buildCardQr(buildShareUrl(text, origin), spec.qrBox);
+    // QR codes are opt-in: encode only when the user asks for one
+    const qr = qrEnabled ? buildCardQr(buildShareUrl(text, origin), spec.qrBox) : null;
+    setQrUnavailable(qrEnabled && qr === null);
     const model = buildShareCard({
       text,
       format,
+      look,
       qr,
       // measure with the same context the painter draws with, so the line
       // breaks and the glyphs cannot disagree
@@ -109,7 +131,7 @@ export default function ShareCardDialog({
     });
     setFailed(false);
     paintShareCard(ctx, model, colors);
-  }, [colors, format, origin, text]);
+  }, [colors, format, look, origin, qrEnabled, text]);
 
   // the "Image copied!" label lasts a beat; a later copy restarts the beat
   // instead of inheriting the first one's remaining time
@@ -199,8 +221,33 @@ export default function ShareCardDialog({
             ref={canvasRef}
             role="img"
             aria-label={interpolate(t("share.imageAlt"), { text })}
-            className="mx-auto block h-auto max-h-[58dvh] w-auto max-w-full rounded-lg shadow-[0_1px_3px_rgba(0,0,0,0.08),0_18px_40px_-18px_rgba(0,0,0,0.3)]"
+            className="mx-auto block h-auto max-h-[50dvh] w-auto max-w-full rounded-lg shadow-[0_1px_3px_rgba(0,0,0,0.08),0_18px_40px_-18px_rgba(0,0,0,0.3)]"
           />
+
+          <fieldset className="mt-4">
+            <legend className={`${eyebrowClass} text-gray-500`}>{t("share.imageLook")}</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {CARD_LOOKS.map((value) => {
+                const selected = look === value;
+                return (
+                  <label key={value} className={optionClass(selected)}>
+                    <input
+                      type="radio"
+                      name="share-card-look"
+                      value={value}
+                      checked={selected}
+                      onChange={() => {
+                        resetCopy();
+                        setLook(value);
+                      }}
+                      className="accent-violet-600"
+                    />
+                    {t(LOOK_LABELS[value])}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
 
           <fieldset className="mt-4">
             <legend className={`${eyebrowClass} text-gray-500`}>{t("share.imageRatio")}</legend>
@@ -208,14 +255,7 @@ export default function ShareCardDialog({
               {(["portrait", "landscape"] as const).map((value) => {
                 const selected = format === value;
                 return (
-                  <label
-                    key={value}
-                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition max-md:min-h-11 ${
-                      selected
-                        ? "border-violet-600 bg-violet-50 text-violet-700"
-                        : "border-gray-200 text-gray-700 hover:bg-gray-50"
-                    }`}
-                  >
+                  <label key={value} className={optionClass(selected)}>
                     <input
                       type="radio"
                       name="share-card-ratio"
@@ -233,6 +273,30 @@ export default function ShareCardDialog({
               })}
             </div>
           </fieldset>
+
+          <div className="mt-4">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700 max-md:min-h-11">
+              <input
+                type="checkbox"
+                aria-describedby={qrHintId}
+                checked={qrEnabled}
+                onChange={(event) => {
+                  resetCopy();
+                  setQrEnabled(event.target.checked);
+                }}
+                className="h-4 w-4 accent-violet-600"
+              />
+              {t("share.qr")}
+            </label>
+            <p id={qrHintId} className="mt-0.5 pl-6 text-xs text-gray-500">
+              {t("share.qrHint")}
+            </p>
+            {qrUnavailable && (
+              <p role="status" className="mt-1 pl-6 text-xs text-amber-700">
+                {t("share.qrUnavailable")}
+              </p>
+            )}
+          </div>
 
           {failed && (
             <p role="alert" className="mt-3 text-sm font-medium text-red-700">

@@ -41,20 +41,25 @@ describe("Reader", () => {
     expect(region(view.container)?.textContent).toContain("A b, b a");
     // the shared content is always a palindrome when produced by the share
     // button, so both center halves stay marked
-    expect(view.container.querySelectorAll("span.pm-center1.bg-blue-200")).toHaveLength(1);
-    expect(view.container.querySelectorAll("span.pm-center2.bg-blue-200")).toHaveLength(1);
+    expect(region(view.container)?.querySelectorAll("span.pm-center1.bg-blue-200")).toHaveLength(1);
+    expect(region(view.container)?.querySelectorAll("span.pm-center2.bg-blue-200")).toHaveLength(1);
     expect(region(view.container)?.querySelectorAll("p")).toHaveLength(1);
   });
 
   test("states the palindrome verdict", async () => {
     await renderRouted(<Reader text="A b, b a" />);
     await screen.findByText("Copy text");
-    expect(screen.getByRole("status").textContent).toBe("Palindrome");
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("Palindrome");
+    // the verdict shares the card footer with the actions, as in the editor
+    expect(status.closest("footer")).not.toBeNull();
     cleanup();
 
     await renderRouted(<Reader text="hello world" />);
     await screen.findByText("Copy text");
     expect(screen.getByRole("status").textContent).toBe("Not a palindrome");
+    const gap = document.querySelector(".bg-red-300");
+    expect(gap?.className).toContain("decoration-wavy");
   });
 
   test("tapping a letter lights its mirror pair", async () => {
@@ -67,6 +72,8 @@ describe("Reader", () => {
 
     expect(purplePivot(view.container)).toHaveLength(1);
     expect(purpleMirror(view.container)).toHaveLength(1);
+    expect(purplePivot(view.container)[0]?.className).not.toContain("decoration-dotted");
+    expect(purpleMirror(view.container)[0]?.className).toContain("decoration-dotted");
   });
 
   test("does not pivot while text is selected", async () => {
