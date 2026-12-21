@@ -279,7 +279,7 @@ describe("WordFinder", () => {
     unmount();
 
     renderPanel({ insertMode: "paused" });
-    expect(screen.getByText(/Mirror editing returns/)).toBeTruthy();
+    expect(screen.getByText(/Mirroring returns/)).toBeTruthy();
   });
 
   // Rows come from a virtualizer, which measures its scroll container:

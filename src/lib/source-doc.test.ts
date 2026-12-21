@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { readDocParam, readFromParam } from "@/lib/source-doc";
+import { readByParam, readDocParam, readFromParam, validateHomeSearch } from "@/lib/source-doc";
 
 describe("readFromParam", () => {
   test("reads a reasonable document id", () => {
@@ -21,4 +21,21 @@ describe("readFromParam", () => {
     expect(readDocParam("?doc=")).toBeNull();
     expect(readDocParam("")).toBeNull();
   });
+});
+
+describe("readByParam", () => {
+  test("reads a Bluesky handle", () => {
+    expect(readByParam("?by=ana.bsky.social")).toBe("ana.bsky.social");
+  });
+
+  test("ignores anything that is not a handle", () => {
+    expect(readByParam("")).toBeNull();
+    expect(readByParam("?by=ana")).toBeNull();
+    expect(readByParam("?by=win%20a%20prize.com")).toBeNull();
+    expect(readByParam(`?by=${"x".repeat(200)}.com`)).toBeNull();
+  });
+});
+
+test("the home route keeps only its own params", () => {
+  expect(validateHomeSearch({ from: "doc-1", by: 3, other: "x" })).toEqual({ from: "doc-1" });
 });

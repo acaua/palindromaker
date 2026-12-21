@@ -5,6 +5,7 @@ import {
   createRoute,
   createRouter,
   Outlet,
+  redirect,
   useRouterState,
 } from "@tanstack/react-router";
 import type { RouterHistory } from "@tanstack/react-router";
@@ -18,9 +19,9 @@ import { useRouteTitle } from "@/hooks/use-route-title";
 import { setErrorRoute } from "@/lib/error-reporting";
 import { countRoute } from "@/lib/goatcounter";
 import { validateDailySearch, validateDocumentSearch } from "@/lib/challenge-search";
-import { validateCommunitySearch } from "@/lib/community/search";
 import { validateExploreSearch } from "@/lib/explore-search";
 import { resetPageView } from "@/lib/page-focus";
+import { validateHomeSearch } from "@/lib/source-doc";
 
 type PageModule = { default: ComponentType };
 type Page = LazyExoticComponent<ComponentType> & { preload: () => Promise<PageModule> };
@@ -33,7 +34,6 @@ const lazyPage = (load: () => Promise<PageModule>): Page =>
 
 const HomePage = lazyPage(() => import("@/components/home-page"));
 const DailyChallengePage = lazyPage(() => import("@/components/daily-challenge-page"));
-const CommunityPage = lazyPage(() => import("@/components/community-page"));
 const DocumentPage = lazyPage(() => import("@/components/document-page"));
 const ReaderPage = lazyPage(() => import("@/components/reader-page"));
 const AboutPage = lazyPage(() => import("@/components/about-page"));
@@ -96,6 +96,7 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   component: withFocus(HomePage),
+  validateSearch: validateHomeSearch,
 });
 
 const dailyRoute = createRoute({
@@ -105,11 +106,13 @@ const dailyRoute = createRoute({
   validateSearch: validateDailySearch,
 });
 
+// the community archive moved onto the Challenge page
 const communityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/community",
-  component: withFocus(CommunityPage),
-  validateSearch: validateCommunitySearch,
+  beforeLoad: () => {
+    throw redirect({ to: "/daily", replace: true });
+  },
 });
 
 const documentRoute = createRoute({

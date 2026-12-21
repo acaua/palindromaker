@@ -1,7 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { expectNoHorizontalOverflow, reader, replaceAll, scrollToEnd } from "./helpers";
+import {
+  expectNoHorizontalOverflow,
+  loadExample,
+  reader,
+  replaceAll,
+  scrollToEnd,
+} from "./helpers";
 import {
   DID,
   RKEY,
@@ -28,6 +34,18 @@ test("a #b= link embeds the post and shows only its palindrome", async ({ page }
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
+});
+
+test("a post's palindrome opens in the editor, credited to its author", async ({ page }) => {
+  await stubBluesky(page);
+  await page.goto(`/p#b=${encodeURIComponent(URI)}`);
+  await page.getByRole("link", { name: "Open in editor" }).click();
+
+  await expect(page).toHaveURL(/\/d\/[^/?#]+$/);
+  await expect(page.getByRole("textbox", { name: "Palindrome editor" })).toContainText(
+    "A man, a plan, a canal: Panama",
+  );
+  await expect(page.locator(`[value="Based on @${post.author.handle}"]`)).toBeVisible();
 });
 
 test("Explore cards wrap long tokens instead of overflowing a phone", async ({ page }) => {
@@ -339,6 +357,7 @@ test("the editor posts the palindrome to Bluesky", async ({ page }) => {
     }) as typeof window.open;
   });
   await page.goto("/");
+  await loadExample(page);
 
   const trigger = page.getByRole("button", { name: "Share" });
   await expect(trigger).toBeEnabled();

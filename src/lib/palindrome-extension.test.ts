@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import type { DecorationSet } from "@tiptap/pm/view";
 
-import { GAP_CLASSES, MIRROR_CLASSES, PIVOT_CLASSES } from "@/lib/letter-palette";
+import { OPEN_GAP_CLASSES, MIRROR_CLASSES, PIVOT_CLASSES } from "@/lib/letter-palette";
 import { buildDoc } from "@/test/schema";
 import { analyzeDoc } from "./doc-analysis";
 import { createPalindromePlugin, palindromePluginKey } from "./palindrome-extension";
@@ -56,7 +56,7 @@ describe("palindrome plugin", () => {
 
     expect(pluginState?.analysis.reading.isPalindrome).toBe(false);
     const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
-      deco.class.includes("bg-red-300"),
+      deco.class.includes("bg-amber-100"),
     );
     // the gap covers "bc" between the outer "a" pair, stopping at the
     // last unpaired letter rather than running into the trailing space
@@ -71,17 +71,17 @@ describe("palindrome plugin", () => {
     const summaries = decorationSummaries(pluginState!.decorations);
     // nothing matched, so there is no center: the whole text is the gap
     expect(summaries.filter((deco) => deco.class.includes("pm-center"))).toEqual([]);
-    expect(summaries).toContainEqual({ from: 1, to: 12, class: GAP_CLASSES });
+    expect(summaries).toContainEqual({ from: 1, to: 12, class: OPEN_GAP_CLASSES });
   });
 
   test("marks the gap across paragraphs", () => {
     const pluginState = palindromePluginKey.getState(createState("ab\ncd"));
 
     const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
-      deco.class.includes("bg-red-300"),
+      deco.class.includes("bg-amber-100"),
     );
     // "a" and "d" disagree: the gap spans the block separator
-    expect(gap).toEqual({ from: 1, to: 7, class: GAP_CLASSES });
+    expect(gap).toEqual({ from: 1, to: 7, class: OPEN_GAP_CLASSES });
   });
 
   test("keeps the gap when a source character decomposes past the end", () => {
@@ -90,9 +90,9 @@ describe("palindrome plugin", () => {
     const pluginState = palindromePluginKey.getState(createState("a각"));
 
     const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
-      deco.class.includes("bg-red-300"),
+      deco.class.includes("bg-amber-100"),
     );
-    expect(gap).toEqual({ from: 1, to: 3, class: GAP_CLASSES });
+    expect(gap).toEqual({ from: 1, to: 3, class: OPEN_GAP_CLASSES });
   });
 
   test("covers a whole astral center character, never half a surrogate pair", () => {
@@ -124,10 +124,10 @@ describe("palindrome plugin", () => {
     const pluginState = palindromePluginKey.getState(createState("𐐀x𐐁"));
 
     const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
-      deco.class.includes("bg-red-300"),
+      deco.class.includes("bg-amber-100"),
     );
     // the gap covers the first 𐐀 (1-3), x (3-4), and the second 𐐁 (4-6)
-    expect(gap).toEqual({ from: 1, to: 6, class: GAP_CLASSES });
+    expect(gap).toEqual({ from: 1, to: 6, class: OPEN_GAP_CLASSES });
   });
 
   test("highlights the mirrored character of the caret position", () => {

@@ -3,12 +3,12 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { editor, replaceAll, saved } from "./helpers";
+import { chooseMore, editor, keepVersion, replaceAll, saved } from "./helpers";
 
 const PALINDROME = "A man, a plan, a canal: Panama";
 
 const openHistory = async (page: Page) => {
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await chooseMore(page, "History");
   const panel = page.getByRole("region", { name: "Version history" });
   await expect(panel).toBeVisible();
   return panel;
@@ -43,27 +43,15 @@ const seedStoredDocument = async (page: Page, id: string, raw: string) => {
   );
 };
 
-test("a history row can be kept and unkept across a reload", async ({ page }) => {
+test("a version kept with the save shortcut survives a reload", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "guitar solo");
-  await saved(page, "guitar solo");
-
-  const panel = await openHistory(page);
-  await panel.getByRole("button", { name: "Keep version" }).click();
-  await expect(panel.getByText("guitar solo")).toBeVisible();
-
-  // "Keep" is the row control; "Keep version" is the toolbar capture
-  await panel.getByRole("button", { name: "Keep", exact: true }).click();
-  await expect(panel.getByText("Kept", { exact: true })).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Unkeep", exact: true })).toBeVisible();
+  await keepVersion(page);
 
   await page.reload();
   await expect(editor(page)).toContainText("guitar solo");
-  const reloaded = await openHistory(page);
-  await expect(reloaded.getByText("Kept", { exact: true })).toBeVisible();
-  await reloaded.getByRole("button", { name: "Unkeep", exact: true }).click();
-  await expect(reloaded.getByText("Kept", { exact: true })).toHaveCount(0);
-  await expect(reloaded.getByRole("button", { name: "Keep", exact: true })).toBeVisible();
+  const panel = await openHistory(page);
+  await expect(panel.getByRole("button", { name: "Restore" })).toHaveCount(1);
 });
 
 test("breaking a palindrome offers the kept version and restores it", async ({ page }) => {
@@ -71,10 +59,7 @@ test("breaking a palindrome offers the kept version and restores it", async ({ p
   await replaceAll(page, PALINDROME);
   await saved(page, PALINDROME);
 
-  const panel = await openHistory(page);
-  await panel.getByRole("button", { name: "Keep version" }).click();
-  await expect(panel.getByText(PALINDROME)).toBeVisible();
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await keepVersion(page);
 
   await editor(page).click();
   await page.keyboard.press("End");
@@ -91,10 +76,7 @@ test("dismissing the palindrome restore strip keeps it hidden", async ({ page })
   await replaceAll(page, PALINDROME);
   await saved(page, PALINDROME);
 
-  const panel = await openHistory(page);
-  await panel.getByRole("button", { name: "Keep version" }).click();
-  await expect(panel.getByText(PALINDROME)).toBeVisible();
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await keepVersion(page);
 
   await editor(page).click();
   await page.keyboard.press("End");

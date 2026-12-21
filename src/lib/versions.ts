@@ -9,7 +9,7 @@ import { localId } from "@/lib/local-id";
 // not diffs: simple, restorable and bounded by a small cap.
 //
 // Two guarantees make the timeline safe to rely on:
-// - a pinned version (the star's snapshot) is never rewritten by coalescing
+// - a pinned version (the save shortcut's snapshot) is never rewritten by coalescing
 //   and never dropped by the normal caps;
 // - a palindromic version is never rewritten either. Mirror editing keeps the
 //   text a palindrome while it is deleted, so "palindrome in, non-palindrome
@@ -173,7 +173,7 @@ export interface AppendVersionOptions {
   text: string;
   at: string;
   kind: VersionKind;
-  // a pin is the star's snapshot: it may be shorter than the capture floor
+  // a pin is the save shortcut's snapshot: it may be shorter than the capture floor
   pinned?: boolean;
 }
 
@@ -198,7 +198,7 @@ export const appendVersion = (
 
   const last = state.entries[state.entries.length - 1];
   if (last && last.text === text) {
-    // the text is already safe; a star turns the existing entry into the pin
+    // the text is already safe; a save turns the existing entry into the pin
     if (pinned && !last.pinned) {
       const entries = [...state.entries];
       entries[entries.length - 1] = { ...last, pinned: true };
@@ -292,30 +292,18 @@ export const appendOutcome = (result: VersionAppend): AppendOutcome => {
   return "skipped";
 };
 
-export interface VersionPin {
-  ok: boolean;
-  count: number;
-  bytes: number;
-  // whether the requested version is pinned after the budget is applied; a
-  // pin that released itself at the cap reports false
-  pinned: boolean;
-}
-
 export interface VersionsStore {
   read: (id: string) => Promise<VersionsRead>;
-  pin: (id: string, versionId: string, pinned: boolean) => Promise<VersionPin>;
   append: (
     id: string,
     entry: { text: string; at?: string; kind: VersionKind; pinned?: boolean },
   ) => Promise<VersionAppend>;
   replace: (id: string, state: VersionsState) => Promise<boolean>;
   clear: (id: string) => Promise<boolean>;
-  // the drawer's ordinary Clear: kept readings are not the user's to lose
-  clearUnpinned: (id: string) => Promise<boolean>;
 }
 
 export const versionsFor = (backend: ContentBackend): VersionsStore => {
-  // Same-tab appends (the idle timer, Save version, the unmount flush) are
+  // Same-tab appends (the idle timer, the save shortcut, the unmount flush) are
   // read-modify-write; serialize them per document so one cannot overwrite
   // another. Cross-tab appends remain best effort.
   const tails = new Map<string, Promise<void>>();
@@ -335,30 +323,6 @@ export const versionsFor = (backend: ContentBackend): VersionsStore => {
 
   return {
     read: (id) => readVersions(backend, id),
-    pin(id, versionId, pinned) {
-      return serialized(id, async () => {
-        const { state, corrupt } = await readVersions(backend, id);
-        const fail = (): VersionPin => ({
-          ok: false,
-          count: state.entries.length,
-          bytes: versionsBytes(state),
-          pinned: false,
-        });
-        if (corrupt) return fail();
-        const index = state.entries.findIndex((entry) => entry.id === versionId);
-        if (index === -1) return fail();
-        const entries = [...state.entries];
-        entries[index] = { ...entries[index], pinned };
-        const next = prune(entries);
-        if (!(await writeVersions(backend, id, { version: 1, entries: next }))) return fail();
-        return {
-          ok: true,
-          count: next.length,
-          bytes: versionsBytes({ version: 1, entries: next }),
-          pinned: next.find((entry) => entry.id === versionId)?.pinned === true,
-        };
-      });
-    },
     append(id, { text, at = new Date().toISOString(), kind, pinned = false }) {
       return serialized(id, async () => {
         const { state, corrupt } = await readVersions(backend, id);
@@ -409,14 +373,6 @@ export const versionsFor = (backend: ContentBackend): VersionsStore => {
     },
     clear(id) {
       return serialized(id, () => writeVersions(backend, id, emptyVersions()));
-    },
-    clearUnpinned(id) {
-      return serialized(id, async () => {
-        const { state, corrupt } = await readVersions(backend, id);
-        if (corrupt) return false;
-        const kept = state.entries.filter((entry) => entry.pinned);
-        return writeVersions(backend, id, { version: 1, entries: kept });
-      });
     },
   };
 };

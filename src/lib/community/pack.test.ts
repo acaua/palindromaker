@@ -51,7 +51,6 @@ describe("seed pack", () => {
     expect(validateCommunityPack(COMMUNITY_PACK)).toEqual([]);
     expect(COMMUNITY_PACK.version).toBe(1);
     expect(COMMUNITY_PACK.lastUpdated).toBe("2026-12-21");
-    expect(COMMUNITY_PACK.nextExpected).toBe("2026-12-27");
     const numbers = COMMUNITY_PACK.challenges.map((challenge) => challenge.number);
     expect(new Set(numbers).size).toBe(numbers.length);
     expect(numbers).toEqual([36, 44, 87, 123, 137, 165, 293, 294]);
@@ -230,9 +229,6 @@ describe("validateCommunityPack", () => {
     );
     expect(validateCommunityPack({ ...COMMUNITY_PACK, lastUpdated: "14/12/2026" })).toContain(
       "pack.lastUpdated must be a YYYY-MM-DD date",
-    );
-    expect(validateCommunityPack({ ...COMMUNITY_PACK, nextExpected: "soon" })).toContain(
-      "pack.nextExpected must be a YYYY-MM-DD date",
     );
     expect(validateCommunityPack(null)).toEqual(["pack must be an object"]);
     expect(validateCommunityPack({ ...COMMUNITY_PACK, challenges: "none" })).toContain(

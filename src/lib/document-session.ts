@@ -15,16 +15,15 @@ import { MAX_VERSION_TEXT, appendOutcome } from "@/lib/versions";
 import type { AppendOutcome, VersionKind, VersionsStore } from "@/lib/versions";
 
 // One open document's session: the rules that keep a reading durable while it
-// is being edited. It owns the debounced body and title saves, the star's
-// pinned version, version capture and snapshot-before-replace — behind one
+// is being edited. It owns the debounced body and title saves, the
+// favorite mark, version capture and snapshot-before-replace — behind one
 // small interface, free of React and TipTap. The editor binds a
-// DocumentAdapter and the React hook; the library shares the same save
-// command.
+// DocumentAdapter and the React hook.
 //
 // A session is a strict single writer: it never adopts another tab's text,
 // and it only ever advances its own revision. When its save loses the
 // revision compare-and-write, another tab advanced the record first; this
-// tab forks its text into a brand-new draft copy and reports the new id
+// tab forks its text into a brand-new copy and reports the new id
 // through onForked, so the caller can move the tab there. Nothing is frozen
 // and nothing overwrites the other tab's reading.
 //
@@ -79,40 +78,9 @@ export const browserSessionLifecycle = (): SessionLifecycle => ({
   },
 });
 
-export interface SaveDocumentResult {
-  starred: boolean;
-  kept: AppendOutcome;
-}
-
-// The one "saving a document keeps its current reading" command: the star
-// lands first and the pinned version follows, so a pin failure never costs
-// the star. The editor's session and the library both use this.
-export const saveDocument = async (
-  { documents, versions }: { documents: DocumentsStore; versions: VersionsStore },
-  { id, text }: { id: string; text?: string },
-): Promise<SaveDocumentResult> => {
-  const starred = await documents.setStarred(id, true);
-  // the editor passes its live text; the library lets the stored copy speak
-  const current = text ?? (await documents.readText(id));
-  let kept: AppendOutcome = "skipped";
-  if (starred && current !== null) {
-    const result = await versions.append(id, { text: current, kind: "manual", pinned: true });
-    kept = appendOutcome(result);
-    if (result.appended) {
-      documents.updateVersionMeta(id, { count: result.count, bytes: result.bytes });
-    }
-  }
-  return { starred, kept };
-};
-
 export type CaptureOutcome = AppendOutcome;
 
 export type ReplaceOutcome = "replaced" | "failed" | "too_long";
-
-export type SetSavedOutcome =
-  | { status: "unavailable" }
-  | { status: "removed" }
-  | { status: "saved"; kept: AppendOutcome; alreadyStarred: boolean };
 
 export interface TitleSaveResult {
   ok: boolean;
@@ -132,7 +100,7 @@ export interface SessionCallbacks {
   onCaptured?: (kind: VersionKind) => void;
   onFailed?: () => void;
   // a save lost the revision race and this tab's text was written as a new
-  // draft copy with this id; the caller moves the tab there
+  // copy with this id; the caller moves the tab there
   onForked?: (newDocId: string) => void;
 }
 
@@ -176,9 +144,11 @@ export interface DocumentSession {
   noteText: (raw: string) => void;
   setTitle: (value: string) => void;
   flushTitle: () => TitleSaveResult;
-  setSaved: (next: boolean) => Promise<SetSavedOutcome>;
+  // the favorite mark; false when it could not be written
+  setFavorite: (next: boolean) => Promise<boolean>;
   captureNow: (kind: VersionKind) => Promise<CaptureOutcome>;
-  saveVersion: () => Promise<CaptureOutcome>;
+  // the save shortcut: write the text now and keep it as a pinned version
+  saveNow: () => Promise<CaptureOutcome>;
   replaceReading: (reading: { text: string; content?: JSONContent }) => Promise<ReplaceOutcome>;
 }
 
@@ -339,8 +309,8 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
         }
         syncedWith = result.stored.revision;
         // the index meta follows the reading that actually landed
-        documents.recordReading(docId, result.stored.text);
-        callbacks.onSaved?.();
+        if (documents.recordReading(docId, result.stored.text)) callbacks.onSaved?.();
+        else callbacks.onSaveError?.();
         if (queued) {
           queued = false;
           save();
@@ -469,7 +439,13 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
   };
 
   const captureNow = (kind: VersionKind) => appendReading(latestText, kind);
-  const saveVersion = () => captureNow("manual");
+  const saveNow = (): Promise<CaptureOutcome> => {
+    const text = adapter.getText();
+    // a seeded document nobody has typed in yet is stored but not listed
+    if (!leaving() && !documents.meta(docId)) documents.recordReading(docId, text);
+    flushBody();
+    return appendReading(text, "manual", true);
+  };
 
   const replaceReading = async (reading: {
     text: string;
@@ -487,36 +463,13 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     return "replaced";
   };
 
-  // --- save / collection ---------------------------------------------------
-
-  const setSaved = async (next: boolean): Promise<SetSavedOutcome> => {
-    if (leaving()) return { status: "unavailable" };
-    if (!next) {
-      const ok = await documents.setStarred(docId, false);
-      if (!ok) return { status: "unavailable" };
-      if (starred) {
-        starred = false;
-        emit();
-      }
-      return { status: "removed" };
-    }
-    const alreadyStarred = starred;
-    const saved = await saveDocument(
-      { documents, versions },
-      { id: docId, text: adapter.getText() },
-    );
-    if (!saved.starred) return { status: "unavailable" };
-    if (!starred) {
-      starred = true;
+  const setFavorite = async (next: boolean): Promise<boolean> => {
+    if (leaving() || !(await documents.setStarred(docId, next))) return false;
+    if (starred !== next) {
+      starred = next;
       emit();
     }
-    if (saved.kept === "saved") {
-      versionRevision += 1;
-      emit();
-      callbacks.onCaptured?.("manual");
-    }
-    if (saved.kept === "failed" || saved.kept === "too_long") callbacks.onFailed?.();
-    return { status: "saved", kept: saved.kept, alreadyStarred };
+    return true;
   };
 
   // --- lifecycle -----------------------------------------------------------
@@ -579,9 +532,9 @@ export const createDocumentSession = (options: DocumentSessionOptions): Document
     noteText,
     setTitle,
     flushTitle,
-    setSaved,
+    setFavorite,
     captureNow,
-    saveVersion,
+    saveNow,
     replaceReading,
   };
 };

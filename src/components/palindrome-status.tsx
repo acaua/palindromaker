@@ -3,9 +3,9 @@ import { CheckCircleIcon, XCircleIcon } from "@heroicons/react/24/solid";
 import { useI18n } from "@/hooks/use-i18n";
 import type { MessageKey } from "@/lib/i18n";
 
-// The one "what is this text now" badge. The editor footer and the reader used
-// to say the same thing in two shapes (icon + colour vs plain coloured text);
-// `labels` lets the reader keep its own no-letters wording.
+// The reader's "what is this text" badge: a verdict on a finished text. The
+// editor has its own, writing-status.tsx, because an unfinished text is not a
+// failed one. `labels` carries the no-letters wording.
 export default function PalindromeStatus({
   hasLetters,
   isPalindrome,

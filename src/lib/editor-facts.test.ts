@@ -40,6 +40,7 @@ describe("editorFacts", () => {
     expect(editorFacts(createState("abc"))).toMatchObject({
       hasLetters: true,
       isPalindrome: false,
+      lettersLeft: 2,
       shareable: false,
     });
   });

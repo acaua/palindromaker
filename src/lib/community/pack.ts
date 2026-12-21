@@ -8,7 +8,7 @@ import type {
 const SOURCES: readonly CommunitySource[] = ["bluesky", "x-resgate", "community-export"];
 const STATUSES: readonly CommunityStatus[] = ["upcoming", "open", "closed"];
 
-const PACK_KEYS = new Set(["version", "lastUpdated", "nextExpected", "challenges"]);
+const PACK_KEYS = new Set(["version", "lastUpdated", "challenges"]);
 const CHALLENGE_KEYS = new Set([
   "number",
   "date",
@@ -99,9 +99,6 @@ export const validateCommunityPack = (pack: unknown): string[] => {
   }
   if (pack.version !== 1) errors.push("pack.version must be 1");
   if (!isDay(pack.lastUpdated)) errors.push("pack.lastUpdated must be a YYYY-MM-DD date");
-  if (pack.nextExpected !== undefined && !isDay(pack.nextExpected)) {
-    errors.push("pack.nextExpected must be a YYYY-MM-DD date");
-  }
   if (!Array.isArray(pack.challenges)) {
     errors.push("pack.challenges must be an array");
     return errors;

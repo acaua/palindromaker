@@ -97,7 +97,7 @@ const parsePack = () => {
   let cursor = 0;
 
   while (cursor < lines.length && (lines[cursor].startsWith("#") || lines[cursor].trim() === "")) {
-    const match = /^#\s*(version|lastUpdated|nextExpected)=(.*)$/.exec(lines[cursor].trim());
+    const match = /^#\s*(version|lastUpdated)=(.*)$/.exec(lines[cursor].trim());
     if (match) {
       if (metadata[match[1]] !== undefined) fail(`duplicate metadata "${match[1]}"`);
       metadata[match[1]] = match[2].trim();
@@ -114,9 +114,6 @@ const parsePack = () => {
   if (metadata.version !== "1") fail('metadata must include "# version=1"');
   if (!isDay(metadata.lastUpdated ?? "")) {
     fail('metadata must include "# lastUpdated=YYYY-MM-DD"');
-  }
-  if (metadata.nextExpected !== undefined && !isDay(metadata.nextExpected)) {
-    fail('metadata "# nextExpected=" must be a YYYY-MM-DD date');
   }
 
   const challenges = [];
@@ -204,7 +201,6 @@ const parsePack = () => {
   return {
     version: 1,
     lastUpdated: metadata.lastUpdated,
-    ...(metadata.nextExpected !== undefined ? { nextExpected: metadata.nextExpected } : {}),
     challenges,
   };
 };
@@ -238,9 +234,6 @@ const renderPack = (pack) => {
     `  version: ${pack.version},`,
     `  lastUpdated: ${quote(pack.lastUpdated)},`,
   ];
-  if (pack.nextExpected !== undefined) {
-    lines.push(`  nextExpected: ${quote(pack.nextExpected)},`);
-  }
   lines.push("  challenges: [");
   for (const challenge of pack.challenges) lines.push(`${renderChallenge(challenge)},`);
   lines.push("  ],", "};", "");

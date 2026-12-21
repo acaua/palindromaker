@@ -110,13 +110,11 @@ describe("the library", () => {
     expect(screen.getByRole("button", { name: "Import" })).not.toBeNull();
   });
 
-  test("explains how autosaved drafts differ from saved documents", async () => {
-    seed([meta("one", "Level", { starred: true })], { one: "Level" });
+  test("explains that everything is saved on its own", async () => {
+    seed([meta("one", "Level")], { one: "Level" });
     await renderLibrary();
 
-    expect(
-      screen.getByText(/Drafts save themselves and may be cleaned up; Saved documents stay/),
-    ).not.toBeNull();
+    expect(screen.getByText(/Everything you write is saved here automatically/)).not.toBeNull();
   });
 
   test("keeps Import beside New document and puts the backup card after the documents", async () => {
@@ -150,54 +148,39 @@ describe("the library", () => {
     expect(row.getAttribute("target")).toBe("_blank");
   });
 
-  test("lists the saved collection by default, with drafts one tab away", async () => {
+  test("lists every document newest first, favorite or not", async () => {
     seed(
       [
-        meta("one", "Level", {
-          title: "My level",
-          starred: true,
-          updatedAt: LATER,
-          versionCount: 2,
-        }),
-        meta("two", "spoon", { updatedAt: AT }),
+        meta("one", "Level", { title: "My level", starred: true, versionCount: 2 }),
+        meta("two", "spoon", { updatedAt: LATER }),
       ],
       { one: "Level", two: "spoon" },
     );
     await renderLibrary();
 
-    // Saved is the default view
-    expect(screen.getByText("1 document")).not.toBeNull();
-    expect(screen.getByText("My level")).not.toBeNull();
-    expect(screen.queryByText("spoon")).toBeNull();
+    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("2 documents")).not.toBeNull();
+    const first = screen.getByRole("link", { name: "spoon" });
+    const second = screen.getByRole("link", { name: "My level" });
+    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(second.getAttribute("href")).toBe("/d/one");
     expect(screen.getByText("palindrome")).not.toBeNull();
-    // "draft" is a collection, not a text-status badge
-    expect(screen.queryByText("draft")).toBeNull();
     expect(screen.getByText("2 versions")).not.toBeNull();
-    expect(screen.getByRole("link", { name: "My level" }).getAttribute("href")).toBe("/d/one");
-
-    fireEvent.click(screen.getByRole("button", { name: "Drafts" }));
-    expect(screen.getByText("1 document")).not.toBeNull();
-    expect(screen.getByText("spoon")).not.toBeNull();
-    expect(screen.queryByText("Level")).toBeNull();
   });
 
-  test("filters by saved and palindromes, and searches the current view", async () => {
-    seed([meta("one", "Level", { starred: true }), meta("two", "spoon")], {
+  test("filters by favorites and palindromes, and searches the current view", async () => {
+    seed([meta("one", "Level"), meta("two", "spoon", { starred: true }), meta("three", "guitar")], {
       one: "Level",
       two: "spoon",
+      three: "guitar",
     });
     await renderLibrary();
 
-    // Saved is the default, so the draft is only under Drafts
-    expect(screen.getByText("Level")).not.toBeNull();
-    expect(screen.queryByText("spoon")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Drafts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Favorites" }));
     expect(screen.getByText("spoon")).not.toBeNull();
     expect(screen.queryByText("Level")).toBeNull();
 
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "spoo" } });
-    expect(screen.getByText("spoon")).not.toBeNull();
     expect(screen.getByText("1 match")).not.toBeNull();
 
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
@@ -216,64 +199,43 @@ describe("the library", () => {
     expect(await screen.findByRole("link", { name: previewOf(text) })).not.toBeNull();
   });
 
-  test("a library with only drafts opens on Drafts", async () => {
+  test("the star marks a favorite and leaves the row where it is", async () => {
     seed([meta("one", "Level")], { one: "Level" });
     await renderLibrary();
 
-    expect(screen.getByRole("button", { name: "Drafts" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
-    expect(screen.getByRole("link", { name: "Level" })).not.toBeNull();
-  });
-
-  test("the empty Saved view points at the drafts, where Save writes through", async () => {
-    seed([meta("one", "Level")], { one: "Level" });
-    await renderLibrary();
-
-    fireEvent.click(screen.getByRole("button", { name: "Saved" }));
-    expect(screen.getByText(/Nothing saved yet/)).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Favorites" }));
+    expect(screen.getByText(/No favorites yet/)).not.toBeNull();
     // an empty tab has nothing to search or count
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByText("0 documents")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "View drafts" }));
 
-    fireEvent.click(screen.getByRole("button", { name: /^Save “Level”$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add “Level” to favorites" }));
 
-    await waitFor(() => {
-      const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
-        documents: DocumentMeta[];
-      };
-      expect(index.documents[0]?.starred).toBe(true);
-    });
-    // the row moved out of Drafts into Saved
-    await waitFor(() => expect(screen.queryByText("Level")).toBeNull());
-    // and the page says so, with focus on the way there
-    expect(screen.getByText("Moved to Saved.")).not.toBeNull();
-    const viewSaved = screen.getByRole("button", { name: "View saved" });
-    expect(document.activeElement).toBe(viewSaved);
-    fireEvent.click(viewSaved);
-    expect(screen.queryByText("Moved to Saved.")).toBeNull();
     expect(
-      await screen.findByRole("button", { name: /^Remove “Level” from saved$/ }),
+      await screen.findByRole("button", { name: "Remove “Level” from favorites" }),
     ).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Level" })).not.toBeNull();
+    const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
+      documents: DocumentMeta[];
+    };
+    expect(index.documents[0]?.starred).toBe(true);
+    // only a mark: no version is written for it
+    expect(localStorage.getItem(versionsKey("one"))).toBeNull();
   });
 
-  test("unstarring moves a document to drafts and can be undone", async () => {
+  test("removing a favorite from the Favorites view keeps the focus on the page", async () => {
     seed([meta("one", "Level", { starred: true })], { one: "Level" });
     await renderLibrary();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Remove “Level” from saved$/ }));
-    expect(await screen.findByText("Moved to drafts.")).not.toBeNull();
-    await waitFor(() => expect(screen.queryByText("Level")).toBeNull());
+    const favorites = screen.getByRole("button", { name: "Favorites" });
+    fireEvent.click(favorites);
+    fireEvent.click(screen.getByRole("button", { name: "Remove “Level” from favorites" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(await screen.findByText("Level")).not.toBeNull();
-    await waitFor(() => {
-      const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
-        documents: DocumentMeta[];
-      };
-      expect(index.documents[0]?.starred).toBe(true);
-    });
+    expect(await screen.findByText(/No favorites yet/)).not.toBeNull();
+    expect(document.activeElement).toBe(favorites);
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByRole("link", { name: "Level" })).not.toBeNull();
   });
 
   test("deleting twice keeps both documents undoable", async () => {
@@ -344,26 +306,20 @@ describe("the library", () => {
     expect(screen.queryByText("Recently deleted")).toBeNull();
   });
 
-  test("restoring a draft from the trash brings the Drafts view back", async () => {
+  test("restoring from the trash shows the document whatever the filter was", async () => {
     seed([meta("one", "Level", { starred: true }), meta("two", "Noon")], {
       one: "Level",
       two: "Noon",
     });
     await renderLibrary();
 
-    fireEvent.click(screen.getByRole("button", { name: "Drafts" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Delete “/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete “Noon”" }));
     expect(await screen.findByText("Recently deleted")).not.toBeNull();
-
-    // restores from the Saved view, where the draft would otherwise vanish
-    fireEvent.click(screen.getByRole("button", { name: "Saved" }));
+    fireEvent.click(screen.getByRole("button", { name: "Favorites" }));
     fireEvent.click(screen.getByRole("button", { name: /^Restore “/ }));
 
-    expect(await screen.findByText("Restored to drafts.")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Drafts" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
     expect(await screen.findByRole("link", { name: "Noon" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   test("Read opens the reader with the document's text and its source id", async () => {

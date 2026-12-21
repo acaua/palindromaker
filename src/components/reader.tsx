@@ -34,6 +34,7 @@ export default function Reader({
   extraFooter,
   hint,
   sourceDocId,
+  author,
   title,
 }: {
   text: string;
@@ -44,6 +45,8 @@ export default function Reader({
   // when the reader was opened from the library, Edit this returns to that
   // document instead of creating a duplicate from the fragment
   sourceDocId?: string;
+  // the Bluesky author, credited in the title of a copy opened in the editor
+  author?: string;
   // the local document reader uses its own heading; a shared link keeps the
   // default "A shared palindrome"
   title?: string;
@@ -208,9 +211,10 @@ export default function Reader({
               <Link
                 to="/"
                 hash={textHash(text)}
+                search={author === undefined ? {} : { by: author }}
                 className={buttonClass({ variant: "link", size: "sm" })}
               >
-                {t("reader.edit")}
+                {t(author === undefined ? "reader.edit" : "reader.openInEditor")}
               </Link>
             )}
             {extraFooter}
@@ -219,6 +223,13 @@ export default function Reader({
       </div>
       {hasSteps && <ReaderStepper steps={analysis.steps} active={active} onStep={stepTo} />}
       <ReaderLegend />
+      {!sourceDocId && (
+        <p className="mt-6">
+          <Link to="/" className={buttonClass({ size: "lg" })}>
+            {t("reader.back")}
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

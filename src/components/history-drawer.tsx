@@ -8,21 +8,20 @@ import type { ReplaceOutcome } from "@/lib/document-session";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { textChange, truncateChange } from "@/lib/version-diff";
 import { versionsBytes } from "@/lib/versions";
-import type { AppendOutcome, VersionsRead } from "@/lib/versions";
+import type { VersionsRead } from "@/lib/versions";
 
 // The open document's timeline: an inline panel under the card, the same
 // disclosure shape as the word finder, so it never collides with the fixed
 // finder on desktop. Restore keeps the current text as a version first — and
 // refuses to restore when that snapshot could not be written, because the
 // current reading would otherwise be replaced with no copy. The timeline is in
-// IndexedDB, so it is read when the panel opens and after every explicit
-// save/restore/clear; `revision` catches an automatic capture too.
+// IndexedDB, so it is read when the panel opens and after every
+// restore or reset; `revision` catches an automatic capture too.
 export default function HistoryDrawer({
   docId,
   open,
   onClose,
   currentText,
-  onSaveVersion,
   onRestore,
   revision = 0,
 }: {
@@ -30,7 +29,6 @@ export default function HistoryDrawer({
   open: boolean;
   onClose: () => void;
   currentText: string;
-  onSaveVersion: () => Promise<AppendOutcome>;
   onRestore: (text: string) => Promise<ReplaceOutcome> | ReplaceOutcome;
   revision?: number;
 }) {
@@ -39,18 +37,13 @@ export default function HistoryDrawer({
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
-  const clearTriggerRef = useRef<HTMLButtonElement>(null);
-  const clearConfirmRef = useRef<HTMLButtonElement>(null);
   const resetTriggerRef = useRef<HTMLButtonElement>(null);
   const resetConfirmRef = useRef<HTMLButtonElement>(null);
-  const wasConfirmClearRef = useRef(false);
   const wasConfirmResetRef = useRef(false);
   const [loaded, setLoaded] = useState<{ key: string; read: VersionsRead } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [confirmClear, setConfirmClear] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
-  const [problem, setProblem] = useState<"restore" | "save" | "pin" | "pinBudget" | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
   const readKey = `${docId}|${revision}|${reloadKey}`;
 
   useEffect(() => {
@@ -73,12 +66,6 @@ export default function HistoryDrawer({
   // Replacing the trigger with a confirm step unmounts the focused control;
   // move focus to the action, and back to the trigger when the step closes.
   useEffect(() => {
-    if (confirmClear) clearConfirmRef.current?.focus();
-    else if (wasConfirmClearRef.current) clearTriggerRef.current?.focus();
-    wasConfirmClearRef.current = confirmClear;
-  }, [confirmClear]);
-
-  useEffect(() => {
     if (confirmResetAll) resetConfirmRef.current?.focus();
     else if (wasConfirmResetRef.current) resetTriggerRef.current?.focus();
     wasConfirmResetRef.current = confirmResetAll;
@@ -93,7 +80,6 @@ export default function HistoryDrawer({
   const rows = timeline
     .map((entry, index) => ({ entry, newer: timeline[index + 1]?.text ?? currentText }))
     .reverse();
-  const hasUnpinned = rows.some(({ entry }) => !entry.pinned);
 
   const refreshMeta = async () => {
     const next = await versions.read(docId);
@@ -103,58 +89,17 @@ export default function HistoryDrawer({
     });
   };
 
-  const save = () => {
-    void (async () => {
-      const outcome = await onSaveVersion();
-      setProblem(outcome === "failed" || outcome === "too_long" ? "save" : null);
-      setReloadKey((value) => value + 1);
-    })();
-  };
-
   const restore = (text: string) => {
     void (async () => {
       // the session keeps the current reading as a version first and refuses
       // when that copy cannot be kept
       const outcome = await onRestore(text);
       if (outcome === "failed" || outcome === "too_long") {
-        setProblem("restore");
+        setRefused(true);
         return;
       }
-      setProblem(null);
+      setRefused(false);
       setReloadKey((value) => value + 1);
-    })();
-  };
-
-  const togglePin = (entryId: string, next: boolean) => {
-    if (busyId) return;
-    setBusyId(entryId);
-    void (async () => {
-      const result = await versions.pin(docId, entryId, next);
-      setBusyId(null);
-      if (!result.ok) {
-        setProblem("pin");
-        return;
-      }
-      if (next && !result.pinned) {
-        setProblem("pinBudget");
-      } else {
-        setProblem(null);
-      }
-      documents.updateVersionMeta(docId, { count: result.count, bytes: result.bytes });
-      setReloadKey((value) => value + 1);
-    })();
-  };
-
-  const clearUnpinned = () => {
-    void (async () => {
-      if (await versions.clearUnpinned(docId)) {
-        await refreshMeta();
-        setReloadKey((value) => value + 1);
-        // the trigger can disappear with the cleared rows; keep focus in the
-        // panel instead of dropping it to the body
-        headingRef.current?.focus();
-      }
-      setConfirmClear(false);
     })();
   };
 
@@ -196,55 +141,11 @@ export default function HistoryDrawer({
         </button>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-gray-600">{t("history.hint")}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={save} className={buttonClass()}>
-            {t("history.save")}
-          </button>
-          {read && !read.corrupt && hasUnpinned && (
-            <button
-              ref={clearTriggerRef}
-              type="button"
-              onClick={() => setConfirmClear(true)}
-              className={buttonClass({ variant: "link", size: "sm" })}
-            >
-              {t("history.clear")}
-            </button>
-          )}
-        </div>
-      </div>
+      <p className="mt-2 text-sm text-gray-600">{t("history.hint")}</p>
 
-      {confirmClear && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-2">
-          <p className="text-sm text-amber-900">{t("history.clearConfirm")}</p>
-          <button
-            ref={clearConfirmRef}
-            type="button"
-            onClick={clearUnpinned}
-            className="rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
-          >
-            {t("history.clearConfirmAction")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmClear(false)}
-            className={buttonClass({ variant: "link", size: "sm" })}
-          >
-            {t("saved.cancel")}
-          </button>
-        </div>
-      )}
-
-      {problem && (
+      {refused && (
         <p role="alert" className="mt-2 text-sm text-amber-900">
-          {problem === "restore"
-            ? t("history.restoreFailed")
-            : problem === "pin"
-              ? t("history.pinFailed")
-              : problem === "pinBudget"
-                ? t("history.pinBudget")
-                : t("history.saveFailed")}
+          {t("history.restoreFailed")}
         </p>
       )}
 
@@ -311,31 +212,16 @@ export default function HistoryDrawer({
                   </p>
                 )}
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                  <span className="text-xs text-gray-500">
                     {formatRelativeTime(entry.at, lang)}
-                    {entry.pinned && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
-                        {t("history.kept")}
-                      </span>
-                    )}
                   </span>
-                  <span className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busyId === entry.id}
-                      onClick={() => togglePin(entry.id, !entry.pinned)}
-                      className={buttonClass({ variant: "link", size: "sm" })}
-                    >
-                      {entry.pinned ? t("history.unkeep") : t("history.keep")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => restore(entry.text)}
-                      className={buttonClass({ variant: "link", size: "sm" })}
-                    >
-                      {t("history.restore")}
-                    </button>
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => restore(entry.text)}
+                    className={buttonClass({ variant: "link", size: "sm" })}
+                  >
+                    {t("history.restore")}
+                  </button>
                 </div>
               </li>
             );

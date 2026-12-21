@@ -31,7 +31,6 @@ import {
   estimateBackupChars,
   mergeDocuments,
   parseBackup,
-  pruneModels,
   serializeBackup,
   MAX_BACKUP_CHARS,
   MAX_COPY_BACKUP_CHARS,
@@ -39,26 +38,28 @@ import {
 import { normalizeText } from "@/lib/check-palindrome";
 import { TRASH_KEY } from "@/lib/content-keys";
 import { dayKey } from "@/lib/daily-palindrome";
-import { MAX_DOCUMENTS } from "@/lib/documents";
 import type { DocumentMeta, DocumentSnapshot } from "@/lib/documents";
 import { downloadBlob } from "@/lib/download";
 import { formatBytes } from "@/lib/format-bytes";
 import { formatCount, interpolate, UI_LANGUAGE_LOCALES } from "@/lib/i18n";
 import { startNewDocument } from "@/lib/open-document";
 import { formatRelativeTime } from "@/lib/relative-time";
-import { saveDocument } from "@/lib/document-session";
 import { trashFor } from "@/lib/trash";
 
-// The library has two collections: drafts (autosaved, cleaned up at the cap)
-// and saved (the permanent collection). Palindrome status cuts across both.
-type Filter = "saved" | "drafts" | "palindromes";
+type Filter = "all" | "favorites" | "palindromes";
+
+const FILTERS = [
+  ["all", "saved.filterAll"],
+  ["favorites", "saved.filterFavorites"],
+  ["palindromes", "saved.filterPalindromes"],
+] as const;
 
 const PAGE_SIZE = 50;
 
 const ACTION = buttonClass({ variant: "link", size: "sm" });
 
-// The library: the saved collection by default, the drafts beside it, and the
-// finished palindromes across both. The backup controls live here because
+// The library: every document, newest first. Everything is saved the same way;
+// a favorite is only a mark to filter by. The backup controls live here because
 // this is the one page that lists data which exists nowhere else.
 export default function SavedPage() {
   const environment = useAppEnvironment();
@@ -70,13 +71,7 @@ export default function SavedPage() {
   const trash = useMemo(() => trashFor(storage, documents), [storage, documents]);
   const [trashEntries, setTrashEntries] = useState(() => trash.list());
   const [trashStatus, setTrashStatus] = useState<string | null>(null);
-  // Saved is the default view, but a writer with only drafts would land on an
-  // empty list right after writing; open on Drafts until something is saved.
-  const [filter, setFilter] = useState<Filter>(() =>
-    view.index.documents.length > 0 && !view.index.documents.some((meta) => meta.starred)
-      ? "drafts"
-      : "saved",
-  );
+  const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [searchMatches, setSearchMatches] = useState<{
@@ -84,15 +79,11 @@ export default function SavedPage() {
     ids: Set<string>;
   } | null>(null);
   const [removed, setRemoved] = useState<DocumentSnapshot[]>([]);
-  const [unstarred, setUnstarred] = useState<DocumentMeta | null>(null);
-  // a save from Drafts takes the row away; this says where it went
-  const [movedToSaved, setMovedToSaved] = useState<DocumentMeta | null>(null);
   const [unreadable, setUnreadable] = useState(0);
   const [importOpen, setImportOpen] = useState(false);
   const [report, setReport] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [backupTooLarge, setBackupTooLarge] = useState(false);
-  const [pinWarning, setPinWarning] = useState(false);
   // the row asking "open in another tab — delete anyway?"
   const [liveDelete, setLiveDelete] = useState<DocumentMeta | null>(null);
   const missingRef = useRef(0);
@@ -100,8 +91,7 @@ export default function SavedPage() {
   const liveConfirmRef = useRef<HTMLButtonElement>(null);
   const liveTriggerRef = useRef<HTMLButtonElement | null>(null);
   const wasLiveDeleteRef = useRef(false);
-  const unstarRef = useRef<HTMLButtonElement>(null);
-  const viewSavedRef = useRef<HTMLButtonElement>(null);
+  const favoritesRef = useRef<HTMLButtonElement>(null);
   const importRef = useRef<HTMLButtonElement>(null);
   const resetTriggerRef = useRef<HTMLButtonElement>(null);
   const resetConfirmRef = useRef<HTMLButtonElement>(null);
@@ -151,8 +141,7 @@ export default function SavedPage() {
     () =>
       [...view.index.documents]
         .filter((meta) => {
-          if (filter === "saved" && !meta.starred) return false;
-          if (filter === "drafts" && meta.starred) return false;
+          if (filter === "favorites" && !meta.starred) return false;
           if (filter === "palindromes" && !meta.isPalindrome) return false;
           if (needle === "") return true;
           const title = meta.title ?? "";
@@ -178,14 +167,9 @@ export default function SavedPage() {
       : interpolate(t(filtering ? "saved.matchMany" : "saved.docMany"), {
           count: formatCount(lang, documentsList.length),
         });
-  const draftsCount = view.index.documents.filter((meta) => !meta.starred).length;
   const copyTooLarge = estimateBackupChars(view.index.documents) > MAX_COPY_BACKUP_CHARS;
   const visibleDocuments = documentsList.slice(0, visible);
   const libraryEmpty = view.index.documents.length === 0;
-
-  const fullOfSaved =
-    view.index.documents.length >= MAX_DOCUMENTS &&
-    view.index.documents.every((meta) => meta.starred);
 
   const changes = view.index.lastBackupAt
     ? view.index.documents.filter(
@@ -264,11 +248,7 @@ export default function SavedPage() {
     if (view.corrupt) return { ok: false, message: t("saved.importInvalid") };
     const current = await documents.listModels();
     const merged = mergeDocuments(current, parsed.value);
-    const pruned = pruneModels(merged.documents);
-    const prunedCount = merged.documents.length - pruned.length;
-    // an import can add a document while the page is at the cap; keep the
-    // document the user is about to return to
-    if (!(await documents.importAll(pruned, new Date().toISOString(), prefs.read().lastDocId))) {
+    if (!(await documents.importAll(merged.documents, new Date().toISOString()))) {
       return { ok: false, message: t("saved.importInvalid") };
     }
     view.refresh();
@@ -277,40 +257,16 @@ export default function SavedPage() {
         added: formatCount(lang, merged.added),
         updated: formatCount(lang, merged.updated),
         skipped: formatCount(lang, merged.skipped),
-      }) +
-        (prunedCount > 0
-          ? ` ${interpolate(
-              t(prunedCount === 1 ? "saved.importPrunedOne" : "saved.importPrunedMany"),
-              { count: formatCount(lang, prunedCount) },
-            )}`
-          : ""),
+      }),
     );
     return { ok: true, message: "" };
   };
 
   const toggleStar = async (meta: DocumentMeta) => {
-    if (meta.starred) {
-      if (!(await documents.setStarred(meta.id, false))) return;
-      setMovedToSaved(null);
-      setUnstarred(meta);
-      view.refresh();
-      return;
-    }
-    // Saving keeps the reading as a pinned version first; the star still
-    // lands when the snapshot could not, and says so.
-    const result = await saveDocument(environment, { id: meta.id });
-    if (!result.starred) return;
-    setUnstarred(null);
-    setMovedToSaved(filter === "drafts" ? meta : null);
-    setPinWarning(result.kept === "failed" || result.kept === "too_long");
+    if (!(await documents.setStarred(meta.id, !meta.starred))) return;
     view.refresh();
-  };
-
-  const undoUnstar = async () => {
-    if (!unstarred) return;
-    if (!(await documents.setStarred(unstarred.id, true))) return;
-    setUnstarred(null);
-    view.refresh();
+    // the row leaves the favorites with its button; keep focus on the page
+    if (filter === "favorites") favoritesRef.current?.focus();
   };
 
   const remove = async (id: string) => {
@@ -349,7 +305,6 @@ export default function SavedPage() {
   };
 
   const restoreFromTrash = async (id: string) => {
-    const entry = trashEntries.find((item) => item.id === id);
     if (!(await trash.restore(id))) {
       // the pointer may already be gone (content evicted); refresh so the
       // stale row does not sit there looking clickable
@@ -358,12 +313,9 @@ export default function SavedPage() {
       return;
     }
     prefs.write({ lastDocId: id });
-    if (entry && !entry.meta.starred) {
-      setFilter("drafts");
-      setTrashStatus(t("saved.restoredToDrafts"));
-    } else {
-      setTrashStatus(t("saved.restored"));
-    }
+    // it may not match the filter on screen
+    setFilter("all");
+    setTrashStatus(t("saved.restored"));
     setTrashEntries(trash.list());
     view.refresh();
   };
@@ -373,13 +325,6 @@ export default function SavedPage() {
   useEffect(() => {
     if (removedCount > 0) undoRef.current?.focus();
   }, [removedCount]);
-  useEffect(() => {
-    if (unstarred) unstarRef.current?.focus();
-  }, [unstarred]);
-  useEffect(() => {
-    if (movedToSaved) viewSavedRef.current?.focus();
-  }, [movedToSaved]);
-
   // The reset trigger is replaced by its confirmation; keep keyboard focus
   // on the action and return it when the step closes.
   useEffect(() => {
@@ -407,7 +352,7 @@ export default function SavedPage() {
   };
 
   const newDocument = async () => {
-    const id = await startNewDocument(environment, lang);
+    const id = await startNewDocument(environment);
     if (id) void navigate({ to: "/d/$id", params: { id } });
   };
 
@@ -434,11 +379,7 @@ export default function SavedPage() {
     ? t("saved.searching")
     : needle !== ""
       ? t("saved.emptySearch")
-      : filter === "palindromes"
-        ? t("saved.emptyPalindromes")
-        : filter === "saved"
-          ? t("saved.emptySavedWithDrafts")
-          : t("saved.emptyDrafts");
+      : t(filter === "favorites" ? "saved.emptyFavorites" : "saved.emptyPalindromes");
 
   // a live document owns its content: the 60-second settle window must not
   // show it as "Recently deleted"
@@ -453,11 +394,6 @@ export default function SavedPage() {
             {!libraryEmpty && (
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 md:text-base md:leading-7">
                 {t("saved.hint")}
-              </p>
-            )}
-            {pinWarning && (
-              <p role="alert" className="mt-2 text-sm text-amber-800">
-                {t("save.savedNoVersion")}
               </p>
             )}
             {report && (
@@ -600,23 +536,19 @@ export default function SavedPage() {
                     aria-label={t("saved.filterAria")}
                     className={segmentedTrackClass}
                   >
-                    {(["saved", "drafts", "palindromes"] as const).map((option) => (
+                    {FILTERS.map(([option, labelKey]) => (
                       <button
                         key={option}
+                        ref={option === "favorites" ? favoritesRef : undefined}
                         type="button"
                         aria-pressed={filter === option}
                         onClick={() => {
                           setFilter(option);
-                          setMovedToSaved(null);
                           setVisible(PAGE_SIZE);
                         }}
                         className={segmentedItemClass(filter === option)}
                       >
-                        {option === "saved"
-                          ? t("saved.filterSaved")
-                          : option === "drafts"
-                            ? t("saved.filterDrafts")
-                            : t("saved.filterPalindromes")}
+                        {t(labelKey)}
                       </button>
                     ))}
                   </div>
@@ -649,62 +581,10 @@ export default function SavedPage() {
                   </p>
                 )}
 
-                {unstarred && (
-                  <p
-                    role="status"
-                    className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
-                  >
-                    {t("saved.movedToDrafts")}
-                    <button
-                      ref={unstarRef}
-                      type="button"
-                      onClick={() => void undoUnstar()}
-                      className={ACTION}
-                    >
-                      {t("saved.undo")}
-                    </button>
-                  </p>
-                )}
-
-                {movedToSaved && (
-                  <p
-                    role="status"
-                    className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
-                  >
-                    {t("saved.movedToSaved")}
-                    <button
-                      ref={viewSavedRef}
-                      type="button"
-                      onClick={() => {
-                        setFilter("saved");
-                        setMovedToSaved(null);
-                        setVisible(PAGE_SIZE);
-                      }}
-                      className={ACTION}
-                    >
-                      {t("saved.viewSaved")}
-                    </button>
-                  </p>
-                )}
-
                 {documentsList.length === 0 ? (
-                  <div className="mt-6">
-                    <p role="status" className="text-sm text-gray-500">
-                      {emptyMessage}
-                    </p>
-                    {filter === "saved" && draftsCount > 0 && needle === "" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFilter("drafts");
-                          setVisible(PAGE_SIZE);
-                        }}
-                        className={`mt-2 ${ACTION}`}
-                      >
-                        {t("saved.viewDrafts")}
-                      </button>
-                    )}
-                  </div>
+                  <p role="status" className="mt-6 text-sm text-gray-500">
+                    {emptyMessage}
+                  </p>
                 ) : (
                   <ul className="mt-3 list-none space-y-2 p-0">
                     {visibleDocuments.map((meta) => (
@@ -743,7 +623,6 @@ export default function SavedPage() {
                           </div>
                           <button
                             type="button"
-                            aria-pressed={meta.starred}
                             aria-label={interpolate(
                               t(meta.starred ? "saved.unstarDoc" : "saved.starDoc"),
                               { title: titleOf(meta) },
@@ -969,11 +848,6 @@ export default function SavedPage() {
                 {backupTooLarge && (
                   <p role="alert" className="mt-2 text-sm text-amber-800">
                     {t("saved.backupTooLarge")}
-                  </p>
-                )}
-                {fullOfSaved && (
-                  <p role="status" className="mt-2 text-sm text-amber-800">
-                    {t("saved.fullNotice")}
                   </p>
                 )}
               </section>

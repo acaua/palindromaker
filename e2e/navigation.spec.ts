@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 test("the header navigates to About and back to the editor", async ({ page }) => {
   await page.goto("/");
 
+  await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("link", { name: "About" }).click();
   await expect(page.getByRole("heading", { name: "About Palindromaker" })).toBeVisible();
   await expect(page).toHaveURL(/\/about$/);
@@ -13,30 +14,14 @@ test("the header navigates to About and back to the editor", async ({ page }) =>
   await expect(page.getByRole("textbox", { name: "Palindrome editor" })).toBeVisible();
 });
 
-test("the Discover entry groups Bluesky posts and the community archive", async ({ page }) => {
-  await page.goto("/explore");
-  const discover = page.getByRole("link", { name: "Discover", exact: true });
-  await expect(discover).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("link", { name: "Bluesky posts" })).toHaveAttribute(
+test("the old community address lands on the Challenge page", async ({ page }) => {
+  await page.goto("/community?community=293");
+  await expect(page).toHaveURL(/\/daily$/);
+  await expect(page.getByRole("link", { name: "Challenge", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );
-
-  await page.getByRole("link", { name: "Community archive" }).click();
-  await expect(page).toHaveURL(/\/community$/);
-  await expect(page.getByRole("heading", { name: "Community challenges" })).toBeVisible();
-  await expect(discover).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("link", { name: "Community archive" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-
-  await page.getByRole("link", { name: "Bluesky posts" }).click();
-  await expect(page).toHaveURL(/\/explore$/);
-  await expect(page.getByRole("link", { name: "Bluesky posts" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(page.getByRole("heading", { name: "Liga Ágil’s weekly challenge" })).toBeVisible();
 });
 
 test("serves robots.txt as a valid plain-text file, not the app shell", async ({ request }) => {
@@ -128,8 +113,6 @@ test("the mobile menu navigates and closes", async ({ page }) => {
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
 
-  // the desktop row is display:none at this width, so the panel's link is
-  // the one "About" in the accessibility tree
   await page.getByRole("link", { name: "About" }).click();
 
   await expect(page.getByRole("heading", { name: "About Palindromaker" })).toBeVisible();

@@ -12,6 +12,14 @@ entries from those reads would silently miss weeks, invent numbering, and
 turn a link archive into a fragile network dependency. There is also no
 weekly owner yet, so "today's challenge" cannot be assumed to update itself.
 
+> **Amended 2026-12-21.** The `/community` page, its detail view and embed, the
+> computed statuses, the stale notice and `nextExpected` are gone. Nobody can
+> be relied on to update the pack every week, so the app no longer says which
+> challenge is open: the Challenge page always links to Liga Ágil on Bluesky
+> and lists the pack as past challenges. The pack itself is still static,
+> link-only and maintainer-owned; the decisions below about freshness, status
+> and the archive page are history.
+
 ## Decisions
 
 - **The pack is static, maintainer-owned, and link-only.** The maintainer edits

@@ -1,5 +1,4 @@
-import { lazy, Suspense, useId, useLayoutEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import {
   ChevronDownIcon,
   ClipboardDocumentIcon,
@@ -8,8 +7,10 @@ import {
 } from "@heroicons/react/24/solid";
 
 import { CopyStatus } from "@/components/copy-button";
+import MenuAction, { menuPanelClass } from "@/components/menu-action";
 import { buttonClass } from "@/components/ui";
 import type { ButtonVariant } from "@/components/ui";
+import { useAnchoredPanel } from "@/hooks/use-anchored-panel";
 import { useCopyFeedback } from "@/hooks/use-copy-feedback";
 import { useDisclosure } from "@/hooks/use-disclosure";
 import { useI18n } from "@/hooks/use-i18n";
@@ -29,43 +30,9 @@ const BlueskyIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-// one row inside the share menu
-const MenuAction = ({
-  icon,
-  onClick,
-  disabled = false,
-  title,
-  children,
-}: {
-  icon: ReactNode;
-  onClick: () => void;
-  disabled?: boolean;
-  title: string;
-  children: string;
-}) => (
-  <button
-    type="button"
-    disabled={disabled}
-    title={title}
-    onClick={onClick}
-    className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium max-md:min-h-11 ${
-      disabled
-        ? "cursor-not-allowed text-gray-400"
-        : "cursor-pointer text-gray-700 hover:bg-gray-50"
-    }`}
-  >
-    <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
-      {icon}
-    </span>
-    {children}
-  </button>
-);
-
 // The Share control, in the card's footer and in a completed challenge's
 // banner: one disclosure that copies the text, copies the /p
-// link, or opens Bluesky's composer. It is position:fixed so the card's
-// overflow-hidden cannot clip it; it follows the trigger on scroll and
-// flips below when there is no room above.
+// link, or opens Bluesky's composer.
 export default function ShareMenu({
   facts,
   origin,
@@ -93,42 +60,7 @@ export default function ShareMenu({
   // prop so the component stays free of the location global.
   const blueskyUrl = shareable ? (planBlueskyShare(raw, origin)?.composeUrl ?? null) : null;
 
-  // Place the fixed panel above the trigger, or below when it would not fit,
-  // and keep it anchored on scroll. Written straight to the node: the
-  // position is layout, not state.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const panel = panelRef.current;
-    const trigger = triggerRef.current;
-    if (!panel || !trigger) return;
-    const place = () => {
-      const rect = trigger.getBoundingClientRect();
-      const margin = 8;
-      // right-aligned to the trigger, but never past either screen edge: the
-      // challenge banner's trigger sits at the left of a phone
-      const right = Math.min(
-        window.innerWidth - rect.right,
-        window.innerWidth - panel.getBoundingClientRect().width - margin,
-      );
-      panel.style.right = `${Math.max(margin, right)}px`;
-      const fitsAbove = rect.top >= panel.getBoundingClientRect().height + margin;
-      if (fitsAbove) {
-        panel.style.bottom = `${window.innerHeight - rect.top + margin}px`;
-        panel.style.top = "";
-      } else {
-        panel.style.top = `${rect.bottom + margin}px`;
-        panel.style.bottom = "";
-      }
-      panel.style.visibility = "visible";
-    };
-    place();
-    window.addEventListener("resize", place);
-    document.addEventListener("scroll", place, true);
-    return () => {
-      window.removeEventListener("resize", place);
-      document.removeEventListener("scroll", place, true);
-    };
-  }, [open, panelRef, triggerRef]);
+  useAnchoredPanel(open, triggerRef, panelRef);
 
   const triggerTitle = shareable
     ? t("share.title")
@@ -183,7 +115,7 @@ export default function ShareMenu({
         ref={panelRef}
         hidden={!open}
         style={{ position: "fixed", visibility: "hidden" }}
-        className="z-30 w-48 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-1 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.3)]"
+        className={menuPanelClass}
       >
         <MenuAction
           icon={<ClipboardDocumentIcon className="h-4 w-4 text-gray-500" />}

@@ -17,6 +17,7 @@ const origin = "https://example.test";
 const facts = (overrides: Partial<EditorFacts> = {}): EditorFacts => ({
   hasLetters: true,
   isPalindrome: true,
+  lettersLeft: 0,
   mirrorEnabled: false,
   raw,
   overLimit: false,
@@ -28,10 +29,10 @@ const facts = (overrides: Partial<EditorFacts> = {}): EditorFacts => ({
 // test needs no ProseMirror harness
 const Harness = ({
   value,
-  onSave = () => {},
-  saved = false,
+  onToggleFavorite = () => {},
+  favorite = false,
   saveStatus = "idle",
-  saveDisabled = false,
+  favoriteDisabled = false,
   historyOpen = false,
   onToggleHistory = () => {},
   onShared = () => {},
@@ -41,10 +42,10 @@ const Harness = ({
   onRedo = () => {},
 }: {
   value: EditorFacts;
-  onSave?: () => void;
-  saved?: boolean;
-  saveStatus?: "idle" | "saved" | "savedNoVersion" | "already" | "removed" | "unavailable";
-  saveDisabled?: boolean;
+  onToggleFavorite?: () => void;
+  favorite?: boolean;
+  saveStatus?: "idle" | "saved" | "savedNoVersion" | "favorited" | "unfavorited" | "unavailable";
+  favoriteDisabled?: boolean;
   historyOpen?: boolean;
   onToggleHistory?: () => void;
   onShared?: () => void;
@@ -58,14 +59,13 @@ const Harness = ({
     <StatusBar
       facts={value}
       origin={origin}
-      onToggleMirror={() => {}}
       finderOpen={false}
       onToggleFinder={() => {}}
       triggerRef={triggerRef}
-      onSave={onSave}
-      saved={saved}
+      onToggleFavorite={onToggleFavorite}
+      favorite={favorite}
       saveStatus={saveStatus}
-      saveDisabled={saveDisabled}
+      favoriteDisabled={favoriteDisabled}
       historyOpen={historyOpen}
       onToggleHistory={onToggleHistory}
       onShared={onShared}
@@ -77,6 +77,8 @@ const Harness = ({
   );
 };
 
+const openMore = () => fireEvent.click(screen.getByRole("button", { name: "More" }));
+
 const shareTrigger = () => screen.getByRole("button", { name: "Share" });
 
 const openMenu = async () => {
@@ -87,28 +89,41 @@ const openMenu = async () => {
   return trigger;
 };
 
-describe("StatusBar save", () => {
-  test("the Save button saves the current document", () => {
-    const onSave = vi.fn();
-    render(<Harness value={facts()} onSave={onSave} />);
+describe("StatusBar menu", () => {
+  test("the menu adds the document to the favorites", () => {
+    const onToggleFavorite = vi.fn();
+    render(<Harness value={facts()} onToggleFavorite={onToggleFavorite} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    openMore();
+    fireEvent.click(screen.getByRole("button", { name: "Add to favorites" }));
 
-    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onToggleFavorite).toHaveBeenCalledTimes(1);
   });
 
-  test("disabled when there is nothing savable", () => {
-    render(<Harness value={facts({ hasLetters: false })} saveDisabled />);
+  test("the favorite is disabled when there is no text", () => {
+    render(<Harness value={facts({ hasLetters: false })} favoriteDisabled />);
 
-    expect(screen.getByRole("button", { name: "Save" }).getAttribute("disabled")).toBe("");
+    openMore();
+    expect(screen.getByRole("button", { name: "Add to favorites" }).getAttribute("disabled")).toBe(
+      "",
+    );
   });
 
-  test("a saved text swaps the label and announces it", () => {
-    const { container } = render(<Harness value={facts()} saved saveStatus="saved" />);
+  test("a save says so in place of the status", () => {
+    const { container } = render(<Harness value={facts()} saveStatus="saved" />);
 
-    expect(screen.getByRole("button", { name: "Saved" })).not.toBeNull();
-    expect(container.querySelector('span[role="status"].sr-only')?.textContent).toContain(
-      "Saved to your library — a version was kept.",
+    expect(container.querySelector('span[role="status"]')?.textContent).toContain(
+      "Saved. This version is in your history.",
+    );
+  });
+
+  test("a favorite offers its removal and is confirmed", () => {
+    const { container } = render(<Harness value={facts()} favorite saveStatus="favorited" />);
+
+    openMore();
+    expect(screen.getByRole("button", { name: "Remove from favorites" })).not.toBeNull();
+    expect(container.querySelector('span[role="status"]')?.textContent).toContain(
+      "Added to favorites",
     );
   });
 
@@ -119,14 +134,15 @@ describe("StatusBar save", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(onUndo).toHaveBeenCalledTimes(1);
+    openMore();
     expect(screen.getByRole("button", { name: "Redo" }).getAttribute("disabled")).toBe("");
   });
 
   test("a save without a kept version still says the document was saved", () => {
-    const { container } = render(<Harness value={facts()} saved saveStatus="savedNoVersion" />);
+    const { container } = render(<Harness value={facts()} saveStatus="savedNoVersion" />);
 
-    expect(container.querySelector('span[role="status"].sr-only')?.textContent).toContain(
-      "Saved to your library, but a version couldn’t be kept.",
+    expect(container.querySelector('span[role="status"]')?.textContent).toContain(
+      "Saved, but this version couldn’t be added to your history.",
     );
   });
 
@@ -134,19 +150,21 @@ describe("StatusBar save", () => {
     render(<Harness value={facts()} saveStatus="unavailable" />);
 
     const messages = screen.getAllByRole("status").map((node) => node.textContent ?? "");
-    expect(messages.some((text) => text.includes("This document can’t be saved"))).toBe(true);
+    expect(messages.some((text) => text.includes("This browser couldn’t save that"))).toBe(true);
   });
 
   test("the History button toggles the timeline", () => {
     const onToggleHistory = vi.fn();
     render(<Harness value={facts()} onToggleHistory={onToggleHistory} />);
 
+    openMore();
     fireEvent.click(screen.getByRole("button", { name: "History" }));
 
     expect(onToggleHistory).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "History" }).getAttribute("aria-expanded")).toBe(
-      "false",
-    );
+    // the menu closes and the focus returns to it, where the drawer will too
+    const more = screen.getByRole("button", { name: "More" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(more);
   });
 });
 

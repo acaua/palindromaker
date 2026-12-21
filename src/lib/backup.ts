@@ -1,4 +1,3 @@
-import { MAX_DOCUMENTS } from "@/lib/documents";
 import type { DocumentModel } from "@/lib/documents";
 import { asRecord, asString } from "@/lib/json";
 import { letterKeyOf } from "@/lib/letters";
@@ -12,11 +11,12 @@ import type { Version } from "@/lib/versions";
 
 export const BACKUP_FORMAT = "palindromaker-documents";
 export const BACKUP_VERSION = 1;
-// The import guard must cover the app's own library: 500 documents with a
-// 200k timeline each is ~100M of text before JSON overhead. Copying a backup
+// The import guard must cover the app's own library, which has no document
+// limit: the text size is the real bound, and the document count only stops a
+// file that is not a library. Copying a backup
 // is separate: the clipboard is only comfortable with a few megabytes.
 export const MAX_BACKUP_CHARS = 150_000_000;
-export const MAX_BACKUP_DOCUMENTS = 2_000;
+export const MAX_BACKUP_DOCUMENTS = 20_000;
 export const MAX_COPY_BACKUP_CHARS = 5_000_000;
 
 // A cheap render-time estimate from the index metadata (no document reads);
@@ -221,19 +221,6 @@ export const mergeDocuments = (
     updated,
     skipped,
   };
-};
-
-export const pruneModels = (documents: DocumentModel[]): DocumentModel[] => {
-  const kept = [...documents];
-  while (kept.length > MAX_DOCUMENTS) {
-    const candidates = kept.filter((doc) => !doc.starred);
-    if (candidates.length === 0) break;
-    const oldest = candidates.reduce((left, right) =>
-      Date.parse(left.updatedAt) < Date.parse(right.updatedAt) ? left : right,
-    );
-    kept.splice(kept.indexOf(oldest), 1);
-  }
-  return kept;
 };
 
 // The library's gentle reminder that the only durable copy is getting stale.

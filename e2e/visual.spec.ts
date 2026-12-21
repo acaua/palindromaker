@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { SAMPLE_CONTENT } from "@/lib/sample";
-import { editor } from "./helpers";
+import { editor, loadExample } from "./helpers";
 
 // Visual regression for the app shell at the four breakpoints
 // e2e/shoot-app.mjs screenshots by hand. Baselines are rendered inside the
@@ -35,6 +35,7 @@ for (const { name, width, height } of breakpoints) {
     test("matches the committed screenshots", async ({ page }) => {
       await page.goto("/");
       const editable = editor(page);
+      await loadExample(page);
       await expect(editable).toContainText(SAMPLE_CONTENT);
 
       await settle(page);

@@ -26,8 +26,5 @@ export interface CommunityPack {
   version: number;
   // YYYY-MM-DD, the day the pack was last edited by the maintainer
   lastUpdated: string;
-  // YYYY-MM-DD, the day the next weekly challenge is expected; the later UI
-  // shows a stale notice and links to Bluesky once this day has passed
-  nextExpected?: string;
   challenges: readonly CommunityChallenge[];
 }

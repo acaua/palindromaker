@@ -5,7 +5,6 @@ import type { CommunityPack } from "@/lib/community/types";
 export const COMMUNITY_PACK: CommunityPack = {
   version: 1,
   lastUpdated: "2026-12-21",
-  nextExpected: "2026-12-27",
   challenges: [
     {
       number: 36,

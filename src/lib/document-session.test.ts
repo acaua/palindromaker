@@ -4,7 +4,7 @@ import type { JSONContent } from "@tiptap/core";
 import { localBackend } from "@/lib/content-backend";
 import { docKey, docRevisionKey, journalKey } from "@/lib/content-keys";
 import { documentsFor } from "@/lib/documents";
-import { createDocumentSession, saveDocument } from "@/lib/document-session";
+import { createDocumentSession } from "@/lib/document-session";
 import type {
   DocumentAdapter,
   DocumentSessionOptions,
@@ -438,9 +438,9 @@ describe("body persistence", () => {
 
     // the fork is pending: title, versions, star and restore all stay off the
     // old record; only the draft changes
-    expect(await session.saveVersion()).toBe("skipped");
+    expect(await session.captureNow("manual")).toBe("skipped");
     expect(await session.captureNow("share")).toBe("skipped");
-    expect(await session.setSaved(true)).toEqual({ status: "unavailable" });
+    expect(await session.setFavorite(true)).toBe(false);
     expect(await session.replaceReading({ text: "Replaced" })).toBe("failed");
     session.setTitle("Renamed");
     expect(session.flushTitle()).toEqual({ ok: true, title: "" });
@@ -598,204 +598,75 @@ describe("body persistence", () => {
   });
 });
 
-describe("saveDocument", () => {
-  const setup = async () => {
-    const storage = new MemoryStorage();
-    const backend = localBackend(storage);
-    const documents = documentsFor(storage, backend);
-    const versions = versionsFor(backend);
-    const id = await documents.create({ text: "Level", index: true });
-    if (!id) throw new Error("document was not created");
-    return { storage, backend, documents, versions, id };
-  };
-
-  test("starring keeps the reading as a pin and updates the version count", async () => {
-    const { documents, versions, id } = await setup();
-
-    expect(await saveDocument({ documents, versions }, { id })).toEqual({
-      starred: true,
-      kept: "saved",
-    });
-
-    expect((await versions.read(id)).state.entries).toMatchObject([
-      { text: "Level", kind: "manual", pinned: true, palindromic: true },
-    ]);
-    expect(documents.meta(id)).toMatchObject({ starred: true, versionCount: 1 });
-  });
-
-  test("saving again is a no-op, not a duplicate version", async () => {
-    const { documents, versions, id } = await setup();
-    await saveDocument({ documents, versions }, { id });
-
-    expect(await saveDocument({ documents, versions }, { id })).toEqual({
-      starred: true,
-      kept: "present",
-    });
-    expect((await versions.read(id)).state.entries).toHaveLength(1);
-  });
-
-  test("the editor's live text is used when it is passed", async () => {
-    const { documents, versions, id } = await setup();
-
-    await saveDocument({ documents, versions }, { id, text: "Noon" });
-    expect((await versions.read(id)).state.entries[0]?.text).toBe("Noon");
-  });
-
-  test("a pin failure still saves the document", async () => {
-    const { documents, versions, id } = await setup();
-    const failing = {
-      ...versions,
-      append: async () => ({
-        appended: false,
-        count: 0,
-        bytes: 0,
-        failed: true,
-        reason: "failed" as const,
-      }),
-    };
-
-    expect(await saveDocument({ documents, versions: failing }, { id })).toEqual({
-      starred: true,
-      kept: "failed",
-    });
-    expect(documents.meta(id)?.starred).toBe(true);
-  });
-
-  test("a two-letter palindrome is kept", async () => {
-    const { documents, versions, id } = await setup();
-    await saveDocument({ documents, versions }, { id, text: "aa" });
-
-    expect((await versions.read(id)).state.entries[0]).toMatchObject({
-      text: "aa",
-      pinned: true,
-    });
-  });
-
-  test("a document that cannot be read is not starred or kept", async () => {
-    const { documents, versions } = await setup();
-
-    expect(await saveDocument({ documents, versions }, { id: "missing" })).toEqual({
-      starred: false,
-      kept: "skipped",
-    });
-  });
-});
-
-describe("setSaved", () => {
+describe("favorites and the save shortcut", () => {
   const seedStored = (storage: MemoryStorage, text = "Ab, ba", revision = "rev-1") => {
     storage.setItem(KEY, JSON.stringify({ version: 2, revision, text, doc: docWith(text) }));
   };
 
-  test("saving stars the document and pins the live reading", async () => {
+  test("a favorite is only a mark: it adds no version", async () => {
     const storage = new MemoryStorage();
     seedStored(storage);
-    const doc = new FakeDocument();
-    const onCaptured = vi.fn();
+    const { session, documents, versions } = makeSession(storage);
+
+    expect(await session.setFavorite(true)).toBe(true);
+    expect(session.getSnapshot().starred).toBe(true);
+    expect(documents.meta(DOC_ID)?.starred).toBe(true);
+    expect(await entriesOf(versions)).toHaveLength(0);
+
+    expect(await session.setFavorite(false)).toBe(true);
+    expect(session.getSnapshot().starred).toBe(false);
+    expect(documents.meta(DOC_ID)?.starred).toBe(false);
+  });
+
+  test("a favorite that cannot be written leaves the mark as it was", async () => {
+    const storage = new MemoryStorage();
+    seedStored(storage);
+    const { documents } = makeSession(storage);
+    const { session } = makeSession(storage, {
+      documents: { ...documents, setStarred: async () => false },
+    });
+
+    expect(await session.setFavorite(true)).toBe(false);
+    expect(session.getSnapshot().starred).toBe(false);
+  });
+
+  test("saving now lists the document and pins the reading, without a favorite", async () => {
+    const storage = new MemoryStorage();
+    seedStored(storage);
     const { session, documents, versions } = makeSession(storage, {
-      document: doc,
-      onCaptured,
+      document: new FakeDocument(),
       baseline: false,
     });
 
-    expect(await session.setSaved(true)).toMatchObject({
-      status: "saved",
-      kept: "saved",
-      alreadyStarred: false,
-    });
-    expect(session.getSnapshot().starred).toBe(true);
-    expect(session.getSnapshot().versionRevision).toBe(1);
-    expect(onCaptured).toHaveBeenCalledWith("manual");
+    expect(await session.saveNow()).toBe("saved");
     expect((await entriesOf(versions))[0]).toMatchObject({
       text: "Ab, ba",
       kind: "manual",
       pinned: true,
     });
-    expect(documents.meta(DOC_ID)).toMatchObject({ starred: true, versionCount: 1 });
-  });
-
-  test("saving again reports already starred and a present pin", async () => {
-    const storage = new MemoryStorage();
-    seedStored(storage);
-    const { session, versions } = makeSession(storage);
-
-    await session.setSaved(true);
-    expect(await session.setSaved(true)).toMatchObject({
-      status: "saved",
-      kept: "present",
-      alreadyStarred: true,
-    });
+    expect(documents.meta(DOC_ID)).toMatchObject({ starred: false, versionCount: 1 });
+    expect(await session.saveNow()).toBe("present");
     expect(await entriesOf(versions)).toHaveLength(1);
-    expect(session.getSnapshot().versionRevision).toBe(1);
   });
 
-  test("unsaving removes the star from the collection", async () => {
+  test("a two-letter palindrome is kept when saved now", async () => {
     const storage = new MemoryStorage();
-    seedStored(storage);
-    const { session, documents } = makeSession(storage, { starred: false });
+    seedStored(storage, "aa");
+    const doc = new FakeDocument();
+    doc.text = "aa";
+    const { session, versions } = makeSession(storage, { document: doc });
 
-    await session.setSaved(true);
-    expect(await session.setSaved(false)).toEqual({ status: "removed" });
-    expect(session.getSnapshot().starred).toBe(false);
-    expect(documents.meta(DOC_ID)?.starred).toBe(false);
+    expect(await session.saveNow()).toBe("saved");
+    expect((await entriesOf(versions))[0]).toMatchObject({ text: "aa", pinned: true });
   });
 
-  test("a failed star write is unavailable", async () => {
-    const storage = new MemoryStorage();
-    seedStored(storage);
-    const { session, documents } = makeSession(storage);
-    const failing = { ...documents, setStarred: async () => false };
-
-    const failingSession = makeSession(storage, {
-      documents: failing,
-    }).session;
-
-    expect(await failingSession.setSaved(true)).toEqual({ status: "unavailable" });
-    expect(await failingSession.setSaved(false)).toEqual({ status: "unavailable" });
-    expect(session.getSnapshot().starred).toBe(false);
-  });
-
-  test("a pin failure still saves and raises the version warning", async () => {
-    const storage = new MemoryStorage();
-    seedStored(storage);
-    const onFailed = vi.fn();
-    const { session, versions } = makeSession(storage, { onFailed });
-    const failing = {
-      ...versions,
-      append: async () => ({
-        appended: false,
-        count: 0,
-        bytes: 0,
-        failed: true,
-        reason: "failed" as const,
-      }),
-    };
-
-    const failingSession = makeSession(storage, { versions: failing, onFailed }).session;
-
-    expect(await failingSession.setSaved(true)).toMatchObject({
-      status: "saved",
-      kept: "failed",
-    });
-    expect(failingSession.getSnapshot().starred).toBe(true);
-    expect(onFailed).toHaveBeenCalledTimes(1);
-    expect(session.getSnapshot().starred).toBe(false);
-  });
-
-  test("a reading too long to pin still saves and raises the version warning", async () => {
+  test("a reading too long for the history is reported", async () => {
     const storage = new MemoryStorage();
     const doc = new FakeDocument();
-    const long = "a".repeat(MAX_VERSION_TEXT + 1);
-    doc.text = long;
-    const onFailed = vi.fn();
-    const { session, documents } = makeSession(storage, { document: doc, onFailed });
-    documents.updateFromEditor(DOC_ID, { text: long, isPalindrome: false });
+    doc.text = "a".repeat(MAX_VERSION_TEXT + 1);
+    const { session } = makeSession(storage, { document: doc });
 
-    expect(await session.setSaved(true)).toMatchObject({
-      status: "saved",
-      kept: "too_long",
-    });
-    expect(onFailed).toHaveBeenCalledTimes(1);
-    expect(session.getSnapshot().starred).toBe(true);
+    expect(await session.saveNow()).toBe("too_long");
   });
 });
 
@@ -871,14 +742,14 @@ describe("version capture", () => {
     expect(entries[0]?.kind).toBe("share");
   });
 
-  test("Save version records the current text and reports a duplicate as present", async () => {
+  test("saving now records the current text and reports a duplicate as present", async () => {
     const { versions, session } = makeCapture("");
     session.noteText("piano");
 
-    expect(await session.saveVersion()).toBe("saved");
+    expect(await session.captureNow("manual")).toBe("saved");
     expect((await entriesOf(versions)).map((entry) => entry.text)).toEqual(["piano"]);
     expect((await entriesOf(versions))[0]?.kind).toBe("manual");
-    expect(await session.saveVersion()).toBe("present");
+    expect(await session.captureNow("manual")).toBe("present");
   });
 
   test("replacing the document keeps the text that was there", async () => {
@@ -922,7 +793,7 @@ describe("version capture", () => {
     session.noteText("guitar");
     vi.advanceTimersByTime(5000);
     await settle();
-    await session.saveVersion();
+    await session.captureNow("manual");
 
     expect(await entriesOf(versions)).toHaveLength(1);
   });
@@ -942,7 +813,7 @@ describe("version capture", () => {
     };
     const { session } = makeCapture("piano", { versions: failing, onFailed });
 
-    expect(await session.saveVersion()).toBe("failed");
+    expect(await session.captureNow("manual")).toBe("failed");
     expect(onFailed).toHaveBeenCalledTimes(1);
   });
 });
@@ -1099,7 +970,7 @@ describe("observable snapshot", () => {
     doc.emit("update");
     session.setTitle("Title");
     session.flushTitle();
-    await session.saveVersion();
+    await session.captureNow("manual");
 
     expect(handler).toHaveBeenCalled();
     const snapshots = handler.mock.calls.map(() => session.getSnapshot());

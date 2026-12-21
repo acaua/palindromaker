@@ -2,8 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import {
-  clearEditor,
   editor,
+  loadExample,
   expectNoHorizontalOverflow,
   reader,
   replaceAll,
@@ -44,6 +44,7 @@ const clipboard = (page: Page) =>
 
 test("share copies a /p link for the current palindrome", async ({ page }) => {
   await page.goto("/");
+  await loadExample(page);
 
   await shareButton(page).click();
   await page.getByRole("button", { name: "Copy link" }).click();
@@ -60,6 +61,7 @@ test("share copies a /p link for the current palindrome", async ({ page }) => {
 
 test("the share menu passes the accessibility audit", async ({ page }) => {
   await page.goto("/");
+  await loadExample(page);
   await shareButton(page).click();
   await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
 
@@ -77,7 +79,7 @@ test("share is disabled while the text is not a palindrome", async ({ page }) =>
 
 test("share is disabled for the empty editor despite its vacuous palindrome", async ({ page }) => {
   await page.goto("/");
-  await clearEditor(page);
+  await expect(editor(page)).toHaveText("");
 
   await expect(shareButton(page)).toBeDisabled();
 });
@@ -85,6 +87,7 @@ test("share is disabled for the empty editor despite its vacuous palindrome", as
 test("the image dialog stays usable on a short phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 320 });
   await page.goto("/");
+  await loadExample(page);
   const dialog = await openImageDialog(page);
 
   // footer actions stay visible and tappable without scrolling
@@ -103,6 +106,7 @@ test("the image dialog stays usable on a short phone", async ({ page }) => {
 
 test("share as image opens a card and downloads it", async ({ page }) => {
   await page.goto("/");
+  await loadExample(page);
   const dialog = await openImageDialog(page);
   const canvas = dialog.locator("canvas");
 
@@ -160,6 +164,7 @@ test("share as image opens a card and downloads it", async ({ page }) => {
 
 test("copy image reports a completed write", async ({ page }) => {
   await page.goto("/");
+  await loadExample(page);
   const dialog = await openImageDialog(page);
 
   await dialog.getByRole("button", { name: "Copy image" }).click();
@@ -170,6 +175,7 @@ test("copy image reports a completed write", async ({ page }) => {
 
 test("Escape closes the image dialog and returns focus to Share", async ({ page }) => {
   await page.goto("/");
+  await loadExample(page);
   const dialog = await openImageDialog(page);
 
   await page.keyboard.press("Escape");
@@ -180,6 +186,7 @@ test("Escape closes the image dialog and returns focus to Share", async ({ page 
 
 test("clicking the backdrop closes the image dialog", async ({ page }) => {
   await page.goto("/");
+  await loadExample(page);
   const dialog = await openImageDialog(page);
 
   await page.mouse.click(8, 8);

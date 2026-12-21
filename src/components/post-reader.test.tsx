@@ -127,7 +127,12 @@ describe("PostReader", () => {
       "A man, a plan, a canal: Panama",
     );
     // the reader footer carries all four share actions
-    expect(screen.getByRole("link", { name: "Edit this" })).not.toBeNull();
+    // a copy opened in the editor credits the author
+    const open = screen.getByRole("link", { name: "Open in editor" });
+    expect(open.getAttribute("href")).toMatch(/^\/\?by=a\.bsky\.social#t=A%20man/);
+    expect(
+      screen.getByRole("link", { name: "Make your own palindrome" }).getAttribute("href"),
+    ).toBe("/");
     expect(screen.getByRole("button", { name: "Copy link" })).not.toBeNull();
     const moreBy = screen.getByRole("link", { name: "More by @a.bsky.social" });
     expect(moreBy.getAttribute("href")).toBe(`/explore?account=${encodeURIComponent(BSKY_DID)}`);

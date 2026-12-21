@@ -25,8 +25,8 @@ describe("LanguageSwitcher", () => {
     expect(select.value).toBe(getUiLanguage());
   });
 
-  test("can show its visible interface-language label", () => {
-    renderWithQuery(<LanguageSwitcher showLabel />);
+  test("shows its visible interface-language label", () => {
+    renderWithQuery(<LanguageSwitcher />);
 
     expect(screen.getByText("Interface language")).not.toBeNull();
     expect(screen.getByRole("combobox", { name: "Interface language" })).not.toBeNull();

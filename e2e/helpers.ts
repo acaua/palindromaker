@@ -25,11 +25,41 @@ export async function clearEditor(page: Page) {
   }
 }
 
+// A first visit mirrors what is typed; a test that types a whole text itself
+// switches that off first. By attribute, since the label follows the language.
+export async function writeFreely(page: Page) {
+  const free = page.locator('[data-writing-mode="free"]');
+  await free.click();
+  await expect(free).toHaveAttribute("aria-pressed", "true");
+}
+
+// a blank page's example, for tests that need some finished palindrome
+export const loadExample = (page: Page) =>
+  page.getByRole("button", { name: "Try an example" }).click();
+
+// Redo, the favorite and History live behind the card's More button
+export async function chooseMore(
+  page: Page,
+  name: "Redo" | "Add to favorites" | "Remove from favorites" | "History",
+) {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
+// the save shortcut writes at once and keeps the reading in the history,
+// without waiting for the idle timer
+export async function keepVersion(page: Page) {
+  await editor(page).focus();
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved. This version is in your history.")).toBeVisible();
+}
+
 export async function typeText(page: Page, text: string) {
   await page.keyboard.type(text, { delay: 30 });
 }
 
 export async function replaceAll(page: Page, text: string) {
+  await writeFreely(page);
   await clearEditor(page);
   await typeText(page, text);
 }

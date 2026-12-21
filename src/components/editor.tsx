@@ -23,15 +23,19 @@ import { countEvent } from "@/lib/goatcounter";
 import type { SessionSeed } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
+import { NO_HIGHLIGHTS, highlightsIn } from "@/lib/palindrome-extension";
+import { isSample, sampleContent } from "@/lib/sample";
+import { textToDoc } from "@/lib/share-link";
 import type { Version, VersionKind } from "@/lib/versions";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { editorDocumentAdapter, useDocumentSession } from "@/hooks/use-document-session";
 import { EditorLegend } from "@/components/legend";
-import { raisedCardClass, taglineClass } from "@/components/ui";
+import { buttonClass, raisedCardClass, taglineClass } from "@/components/ui";
 import ShareMenu from "@/components/share-menu";
 import StatusBar from "@/components/status-bar";
 import type { SaveStatus } from "@/components/status-bar";
 import WordFinder from "@/components/word-finder";
+import WritingMode from "@/components/writing-mode";
 import WorkAtRisk from "@/components/work-at-risk";
 
 export interface FinderHandle {
@@ -62,7 +66,7 @@ export default function Editor({
   onContinue?: (docId: string) => void;
 }) {
   const { prefs, storage, versions, windowSession } = useAppEnvironment();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   const editorExtensions = useMemo(
     () =>
@@ -117,6 +121,12 @@ export default function Editor({
     selector: ({ editor }) => (editor ? editorFacts(editor.state) : EMPTY_FACTS),
   });
   const currentFacts = facts ?? (editor ? editorFacts(editor.state) : EMPTY_FACTS);
+
+  // which colors are on screen, for the legend
+  const highlights = useEditorState({
+    editor,
+    selector: ({ editor }) => (editor ? highlightsIn(editor.state) : NO_HIGHLIGHTS),
+  });
 
   // primitives, so a keystroke that does not change availability never
   // re-renders the footer because of the selectors themselves
@@ -269,7 +279,10 @@ export default function Editor({
       if (restoreLookupRef.current !== run || read.corrupt) return;
       const match = [...read.state.entries]
         .reverse()
-        .find((entry) => entry.palindromic === true && entry.text !== rawRef.current);
+        .find(
+          (entry) =>
+            entry.palindromic === true && entry.text !== rawRef.current && !isSample(entry.text),
+        );
       if (match) {
         setPalindromeRestore(match);
         setRestoreProblem(false);
@@ -307,8 +320,8 @@ export default function Editor({
     })();
   };
 
-  // the star is the document's "saved" state; the confirmation is tied to the
-  // text it was about, so editing hides it without an effect
+  // the confirmation is tied to the text it was about, so editing hides it
+  // without an effect
   const [saveFeedback, setSaveFeedback] = useState<{
     raw: string;
     status: SaveStatus;
@@ -316,36 +329,40 @@ export default function Editor({
   const saveStatus: SaveStatus =
     saveFeedback && saveFeedback.raw === currentFacts.raw ? saveFeedback.status : "idle";
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const setStarred = useCallback(
-    async (next: boolean) => {
-      // the shortcut can fire while the document is empty; it must not index it
-      if (!doc || !currentFacts.hasLetters) return;
-      const outcome = await doc.setSaved(next);
-      if (next && outcome.status === "saved" && !outcome.alreadyStarred) countEvent("save");
-      const status: SaveStatus =
-        outcome.status === "unavailable"
-          ? "unavailable"
-          : outcome.status === "removed"
-            ? "removed"
-            : outcome.kept === "saved"
-              ? "saved"
-              : outcome.kept === "present" || outcome.alreadyStarred
-                ? "already"
-                : "savedNoVersion";
+  const showSaveStatus = useCallback(
+    (status: SaveStatus) => {
       setSaveFeedback({ raw: currentFacts.raw, status });
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => setSaveFeedback(null), FEEDBACK_MS);
     },
-    [doc, currentFacts.raw, currentFacts.hasLetters],
+    [currentFacts.raw],
   );
-  // The button is the collection toggle; the shortcut only ever saves, so a
-  // stray ⌘/Ctrl+S can never remove a document from the library.
-  const toggleSaved = useCallback(() => {
-    void setStarred(!snapshot.starred);
-  }, [setStarred, snapshot.starred]);
+  const toggleFavorite = () => {
+    const next = !snapshot.starred;
+    void doc?.setFavorite(next).then((ok) => {
+      if (ok && next) countEvent("favorite");
+      showSaveStatus(!ok ? "unavailable" : next ? "favorited" : "unfavorited");
+    });
+  };
+  // Everything saves itself; the shortcut answers the habit, writes the text
+  // now and keeps this reading in the history.
   const saveShortcut = useCallback(() => {
-    void setStarred(true);
-  }, [setStarred]);
+    // it can fire while the document is empty, which must not index it
+    if (!doc || !currentFacts.hasLetters) return;
+    if (storage === null) {
+      showSaveStatus("unavailable");
+      return;
+    }
+    void doc.saveNow().then((kept) => {
+      showSaveStatus(
+        kept === "saved" || kept === "present"
+          ? "saved"
+          : kept === "skipped"
+            ? "unavailable"
+            : "savedNoVersion",
+      );
+    });
+  }, [doc, currentFacts.hasLetters, showSaveStatus, storage]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyRef = useRef<HTMLButtonElement>(null);
@@ -392,6 +409,15 @@ export default function Editor({
     editor.commands.toggleMirrorEditing();
   }, [editor]);
 
+  // an ordinary edit, so Undo brings the blank page back
+  const loadExample = () => {
+    editor
+      ?.chain()
+      .setContent(textToDoc(sampleContent(lang)), { emitUpdate: true })
+      .focus("end")
+      .run();
+  };
+
   const onUndo = useCallback(() => {
     editor?.chain().focus().undo().run();
   }, [editor]);
@@ -407,8 +433,7 @@ export default function Editor({
   const onShared = () => void doc.captureNow("share");
   // only a document that opened blank and has never been in the library: one
   // the user just emptied is not a new start
-  const offerContinue =
-    onContinue !== undefined && challenge === null && !session.indexed && !currentFacts.hasLetters;
+  const freshPage = challenge === null && !session.indexed && !currentFacts.hasLetters;
   const showTagline = snapshot.savedTitle.trim() === "";
 
   return (
@@ -484,18 +509,22 @@ export default function Editor({
           challenge ? "mt-3 md:mt-4" : "mt-5 md:mt-8"
         }`}
       >
+        <WritingMode
+          mirror={currentFacts.mirrorEnabled}
+          insertMode={insertMode ?? DEFAULT_WORD_INSERT_MODE}
+          onChange={onToggleMirror}
+        />
         <EditorContent editor={editor} />
         <StatusBar
           facts={currentFacts}
           origin={window.location.origin}
-          onToggleMirror={onToggleMirror}
           finderOpen={finder.open}
           onToggleFinder={finder.toggle}
           triggerRef={finder.triggerRef}
-          onSave={toggleSaved}
-          saved={snapshot.starred}
+          onToggleFavorite={toggleFavorite}
+          favorite={snapshot.starred}
           saveStatus={saveStatus}
-          saveDisabled={storage === null || !currentFacts.hasLetters}
+          favoriteDisabled={storage === null || !currentFacts.hasLetters}
           historyOpen={historyOpen}
           onToggleHistory={toggleHistory}
           historyTriggerRef={historyRef}
@@ -507,7 +536,19 @@ export default function Editor({
         />
       </div>
 
-      {offerContinue && <ContinueLast docId={session.docId} onContinue={onContinue} />}
+      {/* below the card, so they can leave without moving the text */}
+      {freshPage && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {onContinue && <ContinueLast docId={session.docId} onContinue={onContinue} />}
+          <button
+            type="button"
+            onClick={loadExample}
+            className={buttonClass({ variant: "secondary" })}
+          >
+            {t("example.try")}
+          </button>
+        </div>
+      )}
 
       {hintVisible && (
         <p
@@ -541,12 +582,11 @@ export default function Editor({
           historyRef.current?.focus();
         }}
         currentText={currentFacts.raw}
-        onSaveVersion={doc.saveVersion}
         revision={snapshot.versionRevision}
         onRestore={restoreReading}
       />
 
-      <EditorLegend />
+      <EditorLegend show={highlights ?? NO_HIGHLIGHTS} />
       <WordFinder
         open={finder.open}
         onClose={finder.close}

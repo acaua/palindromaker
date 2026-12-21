@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { challengeForDay } from "@/lib/challenge";
 import { CHALLENGES } from "@/lib/challenges";
 import { dayKey } from "@/lib/local-day";
-import { editor, expectNoHorizontalOverflow, saved, typeText } from "./helpers";
+import { editor, expectNoHorizontalOverflow, saved, typeText, writeFreely } from "./helpers";
 
 // Pin the calendar so "today's challenge" is the same in the test and in the
 // app; setFixedTime fixes Date without freezing timers (autosave, debounce).
@@ -85,6 +85,7 @@ test("a practice challenge completes in the editor without touching the streak",
     "page",
   );
 
+  await writeFreely(page);
   await editor(page).click();
   await typeText(page, containsText[chosen.id]);
 
@@ -107,6 +108,7 @@ test("today's challenge completes, records the streak and returns as completed",
   await expect(page.getByText("Today’s challenge")).toBeVisible();
 
   const seed = today.kind === "complete" ? today.seed : "";
+  await writeFreely(page);
   await editor(page).click();
   await page.keyboard.press("End");
   await typeText(page, seed ? solution.slice(seed.length) : solution);
@@ -167,12 +169,12 @@ test("a deleted challenge draft falls back to Start writing", async ({ page }) =
   await page.goto(`/daily?c=${chosen.id}`);
   await page.getByRole("button", { name: "Start writing" }).click();
   await expect(editor(page)).toBeVisible();
+  await writeFreely(page);
   await editor(page).click();
   await typeText(page, containsText[chosen.id]);
   await saved(page, containsText[chosen.id]);
 
   await page.goto("/saved");
-  await page.getByRole("button", { name: "Drafts", exact: true }).click();
   await page.getByRole("button", { name: /^Delete “/ }).click();
   await expect(page.getByText("Deleted.")).toBeVisible();
 
@@ -189,6 +191,7 @@ test("a stored editable challenge draft deleted in another window stops offering
   await page.goto(`/daily?c=${chosen.id}`);
   await page.getByRole("button", { name: "Start writing" }).click();
   await expect(editor(page)).toBeVisible();
+  await writeFreely(page);
   await editor(page).click();
   await typeText(page, containsText[chosen.id]);
   await saved(page, containsText[chosen.id]);
@@ -196,7 +199,6 @@ test("a stored editable challenge draft deleted in another window stops offering
   // a second window deletes the now-indexed document
   const other = await context.newPage();
   await other.goto("/saved");
-  await other.getByRole("button", { name: "Drafts", exact: true }).click();
   await other.getByRole("button", { name: /^Delete “/ }).click();
   // the draft is live in the first window, so the library asks first
   await other.getByRole("button", { name: "Delete anyway" }).click();
@@ -217,6 +219,7 @@ test("the daily page and the challenge banner pass the accessibility audit", asy
   await expect(page.getByText("Practice challenge")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
+  await writeFreely(page);
   await editor(page).click();
   await typeText(page, containsText[chosen.id]);
   await expect(page.getByRole("button", { name: "Share this palindrome" })).toBeVisible();
@@ -238,6 +241,7 @@ test("the challenge banner fits a phone without horizontal overflow", async ({ p
   await expectNoHorizontalOverflow(page);
 
   // the completed banner's menu opens from the left of the screen
+  await writeFreely(page);
   await editor(page).click();
   await typeText(page, containsText[chosen.id]);
   await page.getByRole("button", { name: "Share this palindrome" }).click();

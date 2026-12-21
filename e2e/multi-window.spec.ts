@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { editor, replaceAll, saved } from "./helpers";
+import { editor, replaceAll, saved, writeFreely } from "./helpers";
 
 const openNewWindow = async (page: Page) => {
   const [popup] = await Promise.all([
@@ -16,8 +16,6 @@ const openNewWindow = async (page: Page) => {
 test("New window opens a separate blank document and both windows edit independently", async ({
   page,
 }) => {
-  // an existing document in this window means the new window starts blank
-  // instead of taking the first-run sample
   await page.goto("/");
   await expect(editor(page)).toBeVisible();
   await page.goto("/saved");
@@ -26,6 +24,7 @@ test("New window opens a separate blank document and both windows edit independe
 
   // the new window starts blank, not on the first window's document
   await expect(editor(popup)).toHaveText("");
+  await writeFreely(popup);
   await popup.locator('[contenteditable="true"]').click();
   await popup.keyboard.type("Level", { delay: 20 });
   await saved(popup, "Level");
@@ -53,7 +52,6 @@ test("New window opens a separate blank document and both windows edit independe
 
   // the library lists both documents
   await page.goto("/saved");
-  await page.getByRole("button", { name: "Drafts", exact: true }).click();
   await expect(page.getByRole("link", { name: "Level", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Noon", exact: true })).toBeVisible();
   await popup.close();
@@ -66,7 +64,6 @@ test("Open in new window reuses an existing document in a second window", async 
   const documentPath = new URL(page.url()).pathname;
 
   await page.goto("/saved");
-  await page.getByRole("button", { name: "Drafts", exact: true }).click();
   const [popup] = await Promise.all([
     page.waitForEvent("popup"),
     page.getByRole("link", { name: /^Open “.*” in a new window$/ }).click(),
@@ -91,7 +88,6 @@ test("deleting a document open in another window asks first and the live tab for
   const other = await context.newPage();
   await other.goto("/saved");
   await expect(other.getByRole("heading", { name: "Library" })).toBeVisible();
-  await other.getByRole("button", { name: "Drafts", exact: true }).click();
 
   const deleteButton = other.getByRole("button", { name: /^Delete “/ });
   await deleteButton.click();

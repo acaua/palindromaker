@@ -4,6 +4,9 @@ import { MIRROR_MATCH_MARKERS, MIRROR_MATCH_ORDER } from "@/components/mirror-ma
 import { useI18n } from "@/hooks/use-i18n";
 import { letterClasses } from "@/lib/letter-palette";
 import type { LetterRole } from "@/lib/letter-palette";
+import type { Highlights } from "@/lib/palindrome-extension";
+
+const ALL: Highlights = { center: true, gap: true, mirror: true };
 
 const item = "flex items-center gap-1.5";
 const sample = "inline-block px-1.5 py-1 font-mono text-sm leading-5 text-gray-900";
@@ -48,33 +51,63 @@ const LegendRow = ({ samples, children }: { samples: LetterRole[]; children: Rea
 
 // The colours a palindrome surface highlights characters with, listed under the
 // card (gray-500 rather than the mockup's gray-400: the legend must pass the
-// color-contrast audit on the paper background). The center and gap rows are
-// shared; only the third row's wording and aria-label differ between the editor
-// and the reader.
-function ColorLegend({ ariaLabel, mirrorLabel }: { ariaLabel: string; mirrorLabel: string }) {
+// color-contrast audit on the paper background). The center row is
+// shared; the editor's gap is what is left to match, the reader's is what
+// breaks the symmetry, and each names its own purple row.
+function ColorLegend({
+  ariaLabel,
+  gap,
+  gapLabel,
+  mirrorLabel,
+  show = ALL,
+}: {
+  ariaLabel: string;
+  gap: LetterRole["gap"];
+  gapLabel: string;
+  mirrorLabel: string;
+  show?: Highlights;
+}) {
   const { t } = useI18n();
   return (
     <footer
       aria-label={ariaLabel}
-      // phones stack the three rows: wrapping left one row stranded on a line
-      // of its own, at a different place in every language
-      className="mt-5 flex flex-wrap items-center justify-start gap-x-4 gap-y-1 text-xs text-gray-500 max-md:flex-col max-md:items-start"
+      // the editor's rows come and go with the colors, the caret's last so the
+      // others never move; the reserved height keeps the finder below still
+      className="mt-5 flex min-h-7 flex-wrap content-start items-center justify-start gap-x-4 gap-y-1 text-xs text-gray-500 max-md:min-h-15"
     >
-      <LegendRow samples={[{ center: "both" }]}>{t("legend.center")}</LegendRow>
-      <LegendRow samples={[{ gap: true }]}>{t("legend.breaks")}</LegendRow>
-      <LegendRow samples={[{ mirror: "pivot" }, { mirror: "mirror" }]}>{mirrorLabel}</LegendRow>
+      {show.center && <LegendRow samples={[{ center: "both" }]}>{t("legend.center")}</LegendRow>}
+      {show.gap && <LegendRow samples={[{ gap }]}>{gapLabel}</LegendRow>}
+      {show.mirror && (
+        <LegendRow samples={[{ mirror: "pivot" }, { mirror: "mirror" }]}>{mirrorLabel}</LegendRow>
+      )}
     </footer>
   );
 }
 
-export function EditorLegend() {
+// only the colors on screen: a blank page has nothing to explain
+export function EditorLegend({ show }: { show: Highlights }) {
   const { t } = useI18n();
-  return <ColorLegend ariaLabel={t("legend.editorAria")} mirrorLabel={t("legend.caretMirror")} />;
+  return (
+    <ColorLegend
+      ariaLabel={t("legend.editorAria")}
+      gap="open"
+      gapLabel={t("legend.toMatch")}
+      mirrorLabel={t("legend.caretMirror")}
+      show={show}
+    />
+  );
 }
 
 // the reader's legend: the purple row is a tap-selected mirror pair, not a
 // caret — there is no caret in the reader
 export function ReaderLegend() {
   const { t } = useI18n();
-  return <ColorLegend ariaLabel={t("reader.legendAria")} mirrorLabel={t("reader.legendMirror")} />;
+  return (
+    <ColorLegend
+      ariaLabel={t("reader.legendAria")}
+      gap
+      gapLabel={t("legend.breaks")}
+      mirrorLabel={t("reader.legendMirror")}
+    />
+  );
 }

@@ -30,7 +30,7 @@ const COUNT_SCRIPT_SRC = "https://gc.zgo.at/count.js";
 // Closed set of feature actions: names and labels are static, so no document
 // text, title or local id can ever ride along with an event.
 const EVENTS = {
-  save: "Save",
+  favorite: "Favorite",
   "finder-insert": "Finder insert",
   "share-text": "Share: copy text",
   "share-link": "Share: copy link",
