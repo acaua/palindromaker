@@ -78,10 +78,13 @@ describe("CommunityView", () => {
 
     const closed = cardFor("Challenge #293");
     expect(within(closed).getByText("Closed")).not.toBeNull();
-    expect(within(closed).getByText("Practice only")).not.toBeNull();
+    // the page-level note explains practice once; the card only says Closed
+    expect(within(closed).queryByText("Practice only")).toBeNull();
     expect(within(closed).queryByText("#desafiopalindromo293")).toBeNull();
     expect(
-      screen.getAllByText("Closed challenges are practice only; the numbered tag is not used."),
+      screen.getAllByText(
+        "Closed challenges are still open for practice, but don’t post with their numbered tag.",
+      ),
     ).toHaveLength(1);
   });
 

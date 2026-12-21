@@ -33,6 +33,43 @@ const insertHintKeys: Record<WordInsertMode, MessageKey> = {
 // the one muted note style the panel uses for its loading, idle and
 // no-match lines; every one is a live region so the panel speaks while its
 // results change
+// A few starting points per dictionary, so the empty panel shows what a search
+// does. Most are words whose mirror is also a word (live/evil, amor/roma) or
+// palindromes, the two things the result badges mark.
+const EXAMPLE_SEARCHES: Record<Language, readonly string[]> = {
+  en: ["live", "star", "level"],
+  "pt-br": ["amor", "ovo", "socorram"],
+  es: ["amor", "ojo", "reconocer"],
+  de: ["lager", "neben", "nie"],
+  fr: ["radar", "non", "été"],
+  it: ["amor", "otto", "ala"],
+};
+
+const ExampleSearches = ({
+  language,
+  onPick,
+}: {
+  language: Language;
+  onPick: (word: string) => void;
+}) => {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-4 pb-4 text-sm text-gray-500">
+      <span>{t("finder.examples")}</span>
+      {EXAMPLE_SEARCHES[language].map((word) => (
+        <button
+          key={word}
+          type="button"
+          onClick={() => onPick(word)}
+          className="cursor-pointer rounded-full bg-gray-100 px-3 py-1 font-mono text-gray-700 transition hover:bg-violet-50 hover:text-violet-700 max-md:min-h-11"
+        >
+          {word}
+        </button>
+      ))}
+    </div>
+  );
+};
+
 const FinderNote = ({ children }: { children: ReactNode }) => (
   <p role="status" className="px-4 pb-4 text-sm text-gray-500">
     {children}
@@ -197,6 +234,10 @@ export default function WordFinder({
         )}
 
         {dictionary && !hasQuery && <FinderNote>{t("finder.idle")}</FinderNote>}
+
+        {(state.status === "idle" || (dictionary && !hasQuery)) && (
+          <ExampleSearches language={language} onPick={changeQuery} />
+        )}
 
         {dictionary && hasQuery && results.length === 0 && (
           <FinderNote>{t("finder.noMatches")}</FinderNote>

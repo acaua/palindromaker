@@ -41,6 +41,7 @@ export const pt: Table = {
   "finder.noMatches": "Nenhum resultado",
   "finder.idle": "Digite para buscar…",
   "finder.idleStart": "Digite uma palavra para carregar o dicionário.",
+  "finder.examples": "Experimente:",
   "finder.hintMirrored":
     "Clique numa palavra para inseri-la no cursor. Ela também aparece espelhada do outro lado.",
   "finder.hintPaused":
@@ -278,6 +279,7 @@ export const pt: Table = {
     "Os rascunhos se salvam sozinhos e podem ser limpos; os documentos salvos ficam na sua biblioteca e guardam uma versão fixada. Faça backup de tudo para que limpar os dados do site não apague nada.",
   "saved.new": "Novo documento",
   "saved.newWindow": "Nova janela",
+  "saved.newWindowHint": "Começar um documento novo em outra janela",
   "saved.openWindowDoc": "Abrir “{title}” em uma nova janela",
   "saved.search": "Buscar nos seus documentos",
   "saved.searching": "Buscando em todo o texto…",
@@ -452,9 +454,8 @@ export const pt: Table = {
   "community.statusUpcoming": "Em breve",
   "community.statusOpen": "Aberto",
   "community.statusClosed": "Encerrado",
-  "community.practiceOnly": "Só para praticar",
   "community.practiceNote":
-    "Desafios encerrados são só para praticar; a tag numerada não é mais usada.",
+    "Desafios encerrados continuam abertos para praticar, mas não publique com a tag numerada deles.",
   "community.challengeLabel": "Desafio #{number}",
   "community.date": "Data: {date}",
   "community.closesAt": "Encerra: {date}",

@@ -67,8 +67,7 @@ test("status and staleness update at their boundaries without a reload", async (
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { name: "Challenge #293" }) });
   await expect(card293.getByText("Closed", { exact: true })).toBeVisible();
-  await expect(card293.getByText("Practice only", { exact: true })).toBeVisible();
-  await expect(page.getByText("Closed challenges are practice only")).toBeVisible();
+  await expect(page.getByText("Closed challenges are still open for practice")).toBeVisible();
   await expect(page.getByText("#desafiopalindromo293")).toHaveCount(0);
 
   await page.clock.fastForward(7 * 24 * 60 * 60_000 + 60_000);
