@@ -15,6 +15,7 @@ import { useI18n } from "@/hooks/use-i18n";
 import { useInView } from "@/hooks/use-in-view";
 import type { Language, SearchMode } from "@/lib/dictionary";
 import { searchWords } from "@/lib/dictionary";
+import { EXAMPLE_SEARCHES } from "@/lib/example-searches";
 import type { MessageKey } from "@/lib/i18n";
 import { prefersReducedData } from "@/lib/network-info";
 import { dictionaryLanguageForUi } from "@/lib/language-pair";
@@ -28,21 +29,6 @@ const insertHintKeys: Record<WordInsertMode, MessageKey> = {
   mirrored: "finder.hintMirrored",
   paused: "finder.hintPaused",
   caret: "finder.hintCaret",
-};
-
-// the one muted note style the panel uses for its loading, idle and
-// no-match lines; every one is a live region so the panel speaks while its
-// results change
-// A few starting points per dictionary, so the empty panel shows what a search
-// does. Most are words whose mirror is also a word (live/evil, amor/roma) or
-// palindromes, the two things the result badges mark.
-const EXAMPLE_SEARCHES: Record<Language, readonly string[]> = {
-  en: ["live", "star", "level"],
-  "pt-br": ["amor", "ovo", "socorram"],
-  es: ["amor", "ojo", "reconocer"],
-  de: ["lager", "neben", "nie"],
-  fr: ["radar", "non", "été"],
-  it: ["amor", "otto", "ala"],
 };
 
 const ExampleSearches = ({
@@ -70,6 +56,9 @@ const ExampleSearches = ({
   );
 };
 
+// the one muted note style the panel uses for its loading, idle and
+// no-match lines; every one is a live region so the panel speaks while its
+// results change
 const FinderNote = ({ children }: { children: ReactNode }) => (
   <p role="status" className="px-4 pb-4 text-sm text-gray-500">
     {children}
@@ -160,6 +149,16 @@ export default function WordFinder({
     setQuery(next);
   };
 
+  // The example buttons leave with the empty state, so a pick hands focus to
+  // the search it filled. A coarse pointer skips this, as opening does, so the
+  // phone keyboard does not cover the results.
+  const pickExample = (word: string) => {
+    changeQuery(word);
+    if (window.matchMedia("(pointer: fine)").matches) {
+      panelRef.current?.querySelector<HTMLInputElement>('input[type="text"]')?.focus();
+    }
+  };
+
   const changeMode = (next: SearchMode) => {
     setInteracted(true);
     setMode(next);
@@ -236,7 +235,7 @@ export default function WordFinder({
         {dictionary && !hasQuery && <FinderNote>{t("finder.idle")}</FinderNote>}
 
         {(state.status === "idle" || (dictionary && !hasQuery)) && (
-          <ExampleSearches language={language} onPick={changeQuery} />
+          <ExampleSearches language={language} onPick={pickExample} />
         )}
 
         {dictionary && hasQuery && results.length === 0 && (

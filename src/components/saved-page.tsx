@@ -85,6 +85,8 @@ export default function SavedPage() {
   } | null>(null);
   const [removed, setRemoved] = useState<DocumentSnapshot[]>([]);
   const [unstarred, setUnstarred] = useState<DocumentMeta | null>(null);
+  // a save from Drafts takes the row away; this says where it went
+  const [movedToSaved, setMovedToSaved] = useState<DocumentMeta | null>(null);
   const [unreadable, setUnreadable] = useState(0);
   const [importOpen, setImportOpen] = useState(false);
   const [report, setReport] = useState<string | null>(null);
@@ -99,6 +101,7 @@ export default function SavedPage() {
   const liveTriggerRef = useRef<HTMLButtonElement | null>(null);
   const wasLiveDeleteRef = useRef(false);
   const unstarRef = useRef<HTMLButtonElement>(null);
+  const viewSavedRef = useRef<HTMLButtonElement>(null);
   const importRef = useRef<HTMLButtonElement>(null);
   const resetTriggerRef = useRef<HTMLButtonElement>(null);
   const resetConfirmRef = useRef<HTMLButtonElement>(null);
@@ -288,6 +291,7 @@ export default function SavedPage() {
   const toggleStar = async (meta: DocumentMeta) => {
     if (meta.starred) {
       if (!(await documents.setStarred(meta.id, false))) return;
+      setMovedToSaved(null);
       setUnstarred(meta);
       view.refresh();
       return;
@@ -297,6 +301,7 @@ export default function SavedPage() {
     const result = await saveDocument(environment, { id: meta.id });
     if (!result.starred) return;
     setUnstarred(null);
+    setMovedToSaved(filter === "drafts" ? meta : null);
     setPinWarning(result.kept === "failed" || result.kept === "too_long");
     view.refresh();
   };
@@ -371,6 +376,9 @@ export default function SavedPage() {
   useEffect(() => {
     if (unstarred) unstarRef.current?.focus();
   }, [unstarred]);
+  useEffect(() => {
+    if (movedToSaved) viewSavedRef.current?.focus();
+  }, [movedToSaved]);
 
   // The reset trigger is replaced by its confirmation; keep keyboard focus
   // on the action and return it when the step closes.
@@ -599,6 +607,7 @@ export default function SavedPage() {
                         aria-pressed={filter === option}
                         onClick={() => {
                           setFilter(option);
+                          setMovedToSaved(null);
                           setVisible(PAGE_SIZE);
                         }}
                         className={segmentedItemClass(filter === option)}
@@ -653,6 +662,27 @@ export default function SavedPage() {
                       className={ACTION}
                     >
                       {t("saved.undo")}
+                    </button>
+                  </p>
+                )}
+
+                {movedToSaved && (
+                  <p
+                    role="status"
+                    className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
+                  >
+                    {t("saved.movedToSaved")}
+                    <button
+                      ref={viewSavedRef}
+                      type="button"
+                      onClick={() => {
+                        setFilter("saved");
+                        setMovedToSaved(null);
+                        setVisible(PAGE_SIZE);
+                      }}
+                      className={ACTION}
+                    >
+                      {t("saved.viewSaved")}
                     </button>
                   </p>
                 )}
