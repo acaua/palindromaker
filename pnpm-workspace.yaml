@@ -17,6 +17,11 @@ overrides:
   # 7.0.6 carries the Windows command-injection advisory GHSA-c859-jr93-m5j4.
   # 7.1.x is a patch bump; drop the override once the chain moves past it.
   cross-spawn: ^7.1.0
+  # eslint is the auto-installed peer of @eslint-react, so the lockfile keeps
+  # its first resolution and `pnpm update` never moves it. 10.10 pulls
+  # minimatch 10.x (GHSA advisories fixed in 11.0.8, which eslint >=10.17 uses);
+  # raise this floor when bumping the lint chain instead of letting it drift.
+  eslint: ^10.17.0
   vite@*: "catalog:"
   vitest@*: "catalog:"
 peerDependencyRules:
