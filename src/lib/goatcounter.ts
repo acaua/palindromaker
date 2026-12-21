@@ -72,10 +72,19 @@ export const initGoatcounter = (
     if (counter?.get_data) {
       const original = counter.get_data;
       // count.js always adds the current location.search; on a local reader
-      // link that query carries ?doc=<local id>, which must not leave
+      // link that query carries ?doc=<local id>, which must not leave. The
+      // referrer is cut to its origin so a same-origin URL cannot carry a
+      // document path or id either.
       counter.get_data = (vars) => {
         const data = original(vars) ?? {};
         delete data.q;
+        if (typeof data.r === "string" && data.r !== "") {
+          try {
+            data.r = new URL(data.r).origin;
+          } catch {
+            delete data.r;
+          }
+        }
         return data;
       };
     }

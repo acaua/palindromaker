@@ -130,4 +130,25 @@ describe("goatcounter", () => {
     expect(sent).toEqual([{ p: "/p", t: document.title, s: 1280 }]);
     expect(JSON.stringify(sent)).not.toContain("local-document-id");
   });
+
+  test("keeps only the origin of a referrer and drops an invalid one", async () => {
+    const { initGoatcounter } = await fresh();
+    initGoatcounter(SITE_URL);
+    window.goatcounter!.get_data = (vars) => ({
+      p: vars.path,
+      r: vars.path === "/bad" ? "not a url" : "https://palindromaker.acaua.dev/p?doc=local-id",
+      q: "?doc=local-id",
+      s: 1280,
+    });
+
+    fireEvent.load(script()!);
+
+    const getData = window.goatcounter!.get_data!;
+    expect(getData({ path: "/p" })).toEqual({
+      p: "/p",
+      r: "https://palindromaker.acaua.dev",
+      s: 1280,
+    });
+    expect(getData({ path: "/bad" })).toEqual({ p: "/bad", s: 1280 });
+  });
 });
