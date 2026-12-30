@@ -53,7 +53,7 @@ const lastMappedPos = (
 // The end of the source character at `pos`: an astral letter is two UTF-16
 // units, and splitting its surrogate pair would render replacement glyphs. A
 // combining mark typed after its letter is part of it too.
-const characterEnd = (doc: ProseMirrorNode, pos: number): number => {
+export const characterEnd = (doc: ProseMirrorNode, pos: number): number => {
   const text = doc.textBetween(pos, Math.min(pos + 8, doc.content.size), "\n", "\n");
   return pos + (/^.\p{M}*/su.exec(text)?.[0].length ?? 1);
 };
@@ -120,7 +120,7 @@ const computeCenterDecorations = (doc: ProseMirrorNode, analysis: DocAnalysis): 
 // The letter at the caret: the one just before it, or the one just after when
 // nothing is before it. A writer at the end of the text sees the letter they
 // typed last.
-const caretOrdinal = (state: EditorState, analysis: DocAnalysis): number | undefined => {
+export const caretOrdinal = (state: EditorState, analysis: DocAnalysis): number | undefined => {
   const { head, $head } = state.selection;
   const ordinalOf = (pos: number): number | undefined => {
     const index = analysis.posToIndex.get(pos);

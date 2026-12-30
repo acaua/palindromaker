@@ -1,6 +1,6 @@
 # 03 Mirror arc in the editor
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 One piece of drawing code, used here and by `05`. Prototype it on a long text first.
@@ -12,9 +12,10 @@ One piece of drawing code, used here and by `05`. Prototype it on a long text fi
 - Paths:
   - same line: a curve below it, shallow enough to clear any line beneath;
   - next line: through the space between them;
-  - farther apart: around the margin, never across the text;
+  - farther apart: a bow behind the text, with a gap around each letter it passes;
   - a stretch that wraps is underlined on both lines, with the arc to its longer
     part.
+- The arc and its underlines take the other half's color, changing over at the center.
 - No arc for a lone center, for a selection, or when a letter has no mirror.
 - It waits about 600ms after typing and shows at once on a cursor move.
 - It is hidden from assistive tech, never blocks a tap or selection, and follows

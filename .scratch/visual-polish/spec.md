@@ -39,7 +39,8 @@ sharing; desktop leads for long writing; writing on a phone must work properly.
   marks a center, which a solid block would make look final.
 - While the cursor touches the center, its letters are tinted instead of solid: the
   cursor cannot be seen between two dark blocks.
-- The arc never crosses the text. On distant lines it goes around the margin.
+- On distant lines the arc bows behind the text, with a gap around each letter it
+  passes. The arc and its underlines take the other half's color.
 
 | Role                  | Value     | Contrast                    |
 | --------------------- | --------- | --------------------------- |
@@ -119,8 +120,9 @@ The second tint is lighter than drawn because `#bfdcd6` gave the green ink only
    the clash and the hints cover the rest; the About page explains the colors.
 2. **"All / With a palindrome" goes** from Explore, which would then list only posts
    containing a palindrome.
-3. **The arc goes around the margin** when its ends are on distant lines
-   (`arc-and-cursor-checks.png`).
+3. **The arc bows behind the text** when its ends are on distant lines, in the other
+   half's color. This replaced "around the margin" once it was tried on long texts:
+   that route looked like a long underline.
 
 ## Issues
 
@@ -162,7 +164,8 @@ it changes: `02` K3 and K4, `04` K5, `05` K7, `06` S1 and S2.
 ## Mockups
 
 [`preview.html`](mockups/preview.html) is a working preview with every rule above
-applied; where it differs from an older drawing, the preview wins. The rest of
+applied, except the arc between distant lines and its colors, which changed later
+(see Confirmed choices); where it differs from an older drawing, the preview wins. The rest of
 [`mockups/`](mockups/) is where each choice came from. Several hold rejected options;
 the chosen ones are:
 
@@ -173,4 +176,5 @@ the chosen ones are:
 - `reader-arcs.png`, `other-pages.png`, `finder-small-screens.png`: all
 - `arc-timing.html`: B
 - `finishing-moment.html`: C
-- `arc-and-cursor-checks.png`: "Around the margin" and "Cursor between tinted letters"
+- `arc-and-cursor-checks.png`: "Cursor between tinted letters"; its "Around the
+  margin" was replaced (see Confirmed choices)
