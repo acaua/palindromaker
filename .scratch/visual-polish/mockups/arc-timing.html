@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>When the arc appears</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #e3efec;
+      color: #3b1673;
+      font-family: system-ui, sans-serif;
+      padding: 20px;
+    }
+    main {
+      max-width: 620px;
+      margin: auto;
+    }
+    button {
+      font: 600 16px system-ui;
+      background: #3b1673;
+      color: #fff;
+      border: 0;
+      border-radius: 22px;
+      padding: 12px 22px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    button:focus-visible {
+      outline: 3px solid #0b6e5f;
+      outline-offset: 3px;
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-height: 48px;
+      margin-bottom: 16px;
+    }
+    section {
+      background: #fff;
+      border-radius: 18px;
+      padding: 16px 18px 10px;
+      margin-bottom: 14px;
+    }
+    h2 {
+      font-size: 17px;
+      margin: 0;
+    }
+    .t {
+      position: relative;
+      font-size: clamp(20px, 6vw, 32px);
+      font-weight: 500;
+      white-space: pre;
+      padding: 18px 0 62px;
+    }
+    .r {
+      color: #0b6e5f;
+    }
+    .caret {
+      display: inline-block;
+      width: 2px;
+      height: 1.1em;
+      background: #111;
+      margin: 0 -1px;
+      vertical-align: -0.18em;
+    }
+    svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+  </style>
+  <main>
+    <div class="bar">
+      <button id="play">Play</button
+      ><span id="now" aria-live="polite">Typing “not” into “live on no evil”</span>
+    </div>
+    <section>
+      <h2>A. Always</h2>
+      <div class="t" data-mode="always"></div>
+    </section>
+    <section>
+      <h2>B. When you pause or move the cursor</h2>
+      <div class="t" data-mode="pause"></div>
+    </section>
+    <section>
+      <h2>C. Never while writing, only in the reader</h2>
+      <div class="t" data-mode="never"></div>
+    </section>
+  </main>
+  <script>
+    const rev = (s) => [...s].reverse().join("");
+    const boxes = [...document.querySelectorAll(".t")];
+    let timers = [];
+    // typed: letters added so far; at: "typed" or "live" is the word at the cursor
+    function draw(typed, at, idle) {
+      for (const box of boxes) {
+        const word = (text, id, caretAt) => {
+          const caret = '<span class="caret"></span>';
+          const inner =
+            caretAt === undefined ? text : text.slice(0, caretAt) + caret + text.slice(caretAt);
+          return `<span data-w="${id}">${inner}</span>`;
+        };
+        const left = [word("live", "a1", at === "live" ? 2 : typed ? undefined : 4)];
+        if (typed) left.push(word(typed, "b1", at === "typed" ? typed.length : undefined));
+        left.push("on");
+        const right = ["no"];
+        if (typed) right.push(word(rev(typed), "b2"));
+        right.push(word("evil", "a2"));
+        box.innerHTML = `<span>${left.join(" ")}</span> <span class="r">${right.join(" ")}</span>`;
+        const mode = box.dataset.mode;
+        if (mode === "always" || (mode === "pause" && idle))
+          arc(box, at === "typed" && typed ? "b" : "a");
+      }
+    }
+    function arc(box, id) {
+      const base = box.getBoundingClientRect();
+      const [u, v] = ["1", "2"].map((n) =>
+        box.querySelector(`[data-w=${id}${n}]`).getBoundingClientRect(),
+      );
+      const y = u.bottom - base.top + 2;
+      const mid = (r) => r.left + r.width / 2 - base.left;
+      const line = (r) => `<path d="M${r.left - base.left} ${y}H${r.right - base.left}"/>`;
+      box.insertAdjacentHTML(
+        "beforeend",
+        `<svg fill="none" stroke="#0b6e5f" stroke-width="2.5" aria-hidden="true">${line(u)}${line(v)}<path d="M${mid(u)} ${y}C${mid(u)} ${y + 58},${mid(v)} ${y + 58},${mid(v)} ${y}"/></svg>`,
+      );
+    }
+    const steps = [
+      [0, "", "live", false, "Typing “not” after “live”"],
+      [700, "n", "typed", false],
+      [1050, "no", "typed", false],
+      [1400, "not", "typed", false],
+      [2100, "not", "typed", true, "Paused"],
+      [4000, "not", "live", true, "Moved the cursor to “live”"],
+      [6000, "not", "live", true, "Done. Play again to compare"],
+    ];
+    const now = document.getElementById("now");
+    document.getElementById("play").addEventListener("click", (event) => {
+      timers.forEach(clearTimeout);
+      event.currentTarget.textContent = "Play again";
+      timers = steps.map(([ms, typed, at, idle, label]) =>
+        setTimeout(() => {
+          draw(typed, typed ? at : "start", idle);
+          if (label) now.textContent = label;
+        }, ms),
+      );
+    });
+    draw("", "start", false);
+  </script>
+</html>

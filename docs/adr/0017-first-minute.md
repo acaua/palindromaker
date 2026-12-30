@@ -9,6 +9,11 @@ editing off and unexplained in the footer. Every unfinished palindrome was
 painted red under "Not a palindrome", so ordinary progress read as a mistake.
 The app serves first-time and experienced writers from one editor.
 
+> [ADR-0019](0019-two-inks.md) amends this: the two named modes become
+> one "Mirror as I type" switch, the hint shows only on a blank page or while
+> mirroring is paused, and the restore offer moves to the footer. The blank start,
+> mirroring by default, the letter count and the amber Gap stand.
+
 ## Decisions
 
 - **Every new document starts blank.** The Sample is no longer seeded; a blank,
