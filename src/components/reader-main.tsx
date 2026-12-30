@@ -9,7 +9,7 @@ export default function ReaderMain({
   mainRef?: Ref<HTMLElement>;
 }) {
   return (
-    <main ref={mainRef} className="flex flex-1 flex-col bg-paper px-5 py-5 md:py-8">
+    <main ref={mainRef} className="flex flex-1 flex-col bg-page px-5 py-5 md:py-8">
       {children}
     </main>
   );

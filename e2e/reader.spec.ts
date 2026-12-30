@@ -29,6 +29,15 @@ test("the reader is static text: no editable surface and no editor chrome", asyn
   await expect(page.getByRole("status")).toHaveText("Palindrome");
 });
 
+test("the center and the clash stay marked without backgrounds", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await open(page, "abba");
+  await expect(reader(page).locator(".letter-center-first")).toHaveCSS("outline-style", "solid");
+
+  await open(page, "abca");
+  await expect(reader(page).locator(".letter-clash").first()).toHaveCSS("outline-style", "solid");
+});
+
 test("the stepper walks the pairs from the ends to the center", async ({ page }) => {
   await open(page, "abba");
   const next = page.getByRole("button", { name: "Next pair" });
@@ -36,7 +45,7 @@ test("the stepper walks the pairs from the ends to the center", async ({ page })
 
   await next.click();
   await expect(page.getByText("Pair 1 of 2")).toBeVisible();
-  await expect(reader(page).locator(".bg-purple-200")).toHaveCount(1);
+  await expect(reader(page).locator(".letter-pivot")).toHaveCount(1);
 
   await next.click();
   // the innermost even pair is the centre and the end is a boundary
@@ -71,8 +80,8 @@ test("tapping a letter lights its mirror pair", async ({ page }) => {
   if (isMobile()) await letter.tap();
   else await letter.click();
 
-  await expect(reader(page).locator(".bg-purple-200")).toHaveCount(1);
-  await expect(reader(page).locator(".bg-purple-400")).toHaveCount(1);
+  await expect(reader(page).locator(".letter-pivot")).toHaveCount(1);
+  await expect(reader(page).locator(".letter-mirror")).toHaveCount(1);
 });
 
 test("native drag-selection still works and does not trigger a pivot", async ({ page }) => {
@@ -81,7 +90,7 @@ test("native drag-selection still works and does not trigger a pivot", async ({ 
 
   // start from an active pair, so a selection stealing the pivot would show
   await reader(page).locator('[data-step="0"]').first().click();
-  await expect(reader(page).locator(".bg-purple-200")).toHaveCount(1);
+  await expect(reader(page).locator(".letter-pivot")).toHaveCount(1);
 
   const box = (await reader(page).locator("p").first().boundingBox())!;
   const y = box.y + box.height / 2;
@@ -93,7 +102,7 @@ test("native drag-selection still works and does not trigger a pivot", async ({ 
   const selected = await page.evaluate(() => window.getSelection()?.toString() ?? "");
   expect(selected.length).toBeGreaterThan(0);
   // the pair the user picked is still the active one
-  await expect(reader(page).locator(".bg-purple-200")).toHaveCount(1);
+  await expect(reader(page).locator(".letter-pivot")).toHaveCount(1);
 });
 
 test("copy puts the exact raw text, line breaks included", async ({ page }) => {
@@ -190,7 +199,7 @@ test("a swipe steps the mirror pair", async ({ page }) => {
 
   await swipe(page);
 
-  await expect(reader(page).locator(".bg-purple-200")).toHaveCount(1);
+  await expect(reader(page).locator(".letter-pivot")).toHaveCount(1);
 });
 
 test("a swipe is ignored while text is selected", async ({ page }) => {
@@ -207,8 +216,8 @@ test("a swipe is ignored while text is selected", async ({ page }) => {
   });
   await swipe(page);
 
-  await expect(reader(page).locator(".bg-purple-200")).toHaveCount(0);
-  await expect(reader(page).locator(".bg-purple-400")).toHaveCount(0);
+  await expect(reader(page).locator(".letter-pivot")).toHaveCount(0);
+  await expect(reader(page).locator(".letter-mirror")).toHaveCount(0);
 });
 
 test("the mobile reader passes the accessibility audit", async ({ page }) => {

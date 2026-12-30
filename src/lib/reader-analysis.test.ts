@@ -92,12 +92,15 @@ describe("analyzeReaderText", () => {
     expect(analysis.lines[0].graphemes.every((grapheme) => grapheme.role.gap)).toBe(true);
   });
 
-  test("a center can survive a gap around it", () => {
+  test("the matched ends around a gap keep their inks but are no center", () => {
     const analysis = analyzeReaderText("abca");
 
     expect(analysis.isPalindrome).toBe(false);
     expect(analysis.steps).toEqual([]);
-    expect(byValue("abca", "a").map((grapheme) => grapheme.role.center)).toEqual(["left", "right"]);
+    expect(byValue("abca", "a").map(({ role }) => role)).toEqual([
+      { ink: "first" },
+      { ink: "second" },
+    ]);
     expect(byValue("abca", "b")[0].role.gap).toBe(true);
   });
 
@@ -145,5 +148,30 @@ describe("agreement with the editor's reading", () => {
     const pairs = paired.filter((letter) => letter.mirror !== letter.ordinal);
     expect(reader.steps).toHaveLength(paired.length);
     expect(reader.pairCount).toBe(pairs.length);
+  });
+
+  test("inks the halves, punctuation included, and none of the gap", () => {
+    const inks = (raw: string) =>
+      analyzeReaderText(raw)
+        .lines.flatMap((line) => line.graphemes)
+        .map((grapheme) => grapheme.role.ink?.[0] ?? "-")
+        .join("");
+
+    // the second half starts at the second center letter
+    expect(inks("A b, b a!")).toBe("fffffssss");
+    // or right after a lone center
+    expect(inks("ab.c.ba")).toBe("ffffsss");
+    expect(inks("a, xy, a.")).toBe("fff--ssss");
+    expect(inks("?!")).toBe("--");
+  });
+
+  test("names the clash as written, and gives a broken text no center", () => {
+    const analysis = analyzeReaderText("nEver Evan");
+
+    expect(analysis.clash).toEqual(["E", "a"]);
+    const roles = analysis.lines.flatMap((line) => line.graphemes).map(({ role }) => role);
+    expect(roles.filter((role) => role.clash)).toHaveLength(2);
+    expect(roles.some((role) => role.center)).toBe(false);
+    expect(analyzeReaderText("abba").clash).toBeUndefined();
   });
 });

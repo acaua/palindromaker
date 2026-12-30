@@ -64,13 +64,13 @@ export const ResultRow = ({
         // the word goes in where the caret was left, so the click must not
         // take the editor's focus away first
         onMouseDown={(event) => event.preventDefault()}
-        className="flex h-11 w-full cursor-pointer items-center gap-3 px-4 text-left hover:bg-gray-50"
+        className="flex h-11 w-full cursor-pointer items-center gap-3 px-4 text-left hover:bg-wash"
       >
         <span className="min-w-0 flex-1 truncate" title={word}>
           {word}
         </span>
         <span
-          className={`min-w-0 truncate ${marker?.className ?? "text-gray-500"}`}
+          className={`min-w-0 truncate ${marker?.className ?? "text-muted"}`}
           title={markerLabel ?? mirror}
         >
           {mirror}
@@ -152,7 +152,7 @@ export default function WordFinderResults({
   return (
     <>
       <div
-        className={`flex items-center justify-between border-y border-gray-200 px-4 py-2 text-gray-500 ${eyebrowClass}`}
+        className={`flex items-center justify-between border-y border-line px-4 py-2 text-muted ${eyebrowClass}`}
       >
         <span>{t("finder.word")}</span>
         <span role="status">
@@ -165,7 +165,7 @@ export default function WordFinderResults({
         aria-label={t("finder.resultsAria")}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        className="min-h-0 flex-1 overflow-y-auto font-mono text-base focus-visible:-outline-offset-2 max-xl:flex-none max-xl:max-h-[55dvh]"
+        className="min-h-0 flex-1 overflow-y-auto text-base focus-visible:-outline-offset-2 max-xl:flex-none max-xl:max-h-[55dvh]"
       >
         <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
           {(() => {

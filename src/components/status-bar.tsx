@@ -71,7 +71,7 @@ export default function StatusBar({
 }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2.5 md:px-5">
+    <div className="flex flex-wrap items-center gap-2 border-t border-line bg-wash px-4 py-2.5 md:px-5">
       {/* takes the free space and wraps inside it: its length changes with
           every letter, and the controls must not jump while typing */}
       <WritingStatus
@@ -136,7 +136,7 @@ const FindWordsTrigger = ({
       // the in-flow panel below that breakpoint
       className={`${buttonClass({ variant: "ghost", size: "sm" })} xl:hidden`}
     >
-      <MagnifyingGlassIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
+      <MagnifyingGlassIcon aria-hidden="true" className="h-4 w-4 text-muted" />
       {t("findWords")}
     </button>
   );

@@ -2,7 +2,6 @@ import { describe, expect, test } from "vite-plus/test";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import type { DecorationSet } from "@tiptap/pm/view";
 
-import { OPEN_GAP_CLASSES, MIRROR_CLASSES, PIVOT_CLASSES } from "@/lib/letter-palette";
 import { buildDoc } from "@/test/schema";
 import { analyzeDoc } from "./doc-analysis";
 import { createPalindromePlugin, palindromePluginKey } from "./palindrome-extension";
@@ -12,6 +11,19 @@ const createState = (text: string) =>
     doc: buildDoc(text),
     plugins: [createPalindromePlugin()],
   });
+
+const caretAt = (text: string, pos: number) => {
+  const base = createState(text);
+  return base.apply(base.tr.setSelection(TextSelection.create(base.doc, pos)));
+};
+
+const marksOf = (state: EditorState) =>
+  decorationSummaries(palindromePluginKey.getState(state)!.decorations);
+
+const FIRST_PIVOT = "letter-first letter-tint-first letter-pivot";
+const FIRST_MIRROR = "letter-first letter-tint-first letter-mirror";
+const SECOND_PIVOT = "letter-second letter-tint-second letter-pivot";
+const SECOND_MIRROR = "letter-second letter-tint-second letter-mirror";
 
 // Decoration.type holds the attrs but is not part of the public typings
 const decorationSummaries = (set: DecorationSet) =>
@@ -40,15 +52,38 @@ describe("palindrome plugin", () => {
     ).toHaveLength(0);
   });
 
-  test("marks the center characters of a palindrome", () => {
-    const pluginState = palindromePluginKey.getState(createState("aba"));
+  test("inks each half as one range and blocks out the center", () => {
+    // "a, bb, a": the comma goes with its half, up to the second center letter
+    expect(marksOf(createState("a, bb, a"))).toEqual(
+      expect.arrayContaining([
+        { from: 0, to: 5, class: "letter-first" },
+        { from: 5, to: 10, class: "letter-second" },
+        { from: 4, to: 5, class: "letter-center-first" },
+        { from: 5, to: 6, class: "letter-center-second" },
+      ]),
+    );
+  });
 
-    expect(pluginState?.analysis.reading.isPalindrome).toBe(true);
-    const centerClasses = decorationSummaries(pluginState!.decorations)
-      .map((deco) => deco.class)
-      .filter((cls) => cls.startsWith("pm-center"));
-    // the lone center is its own mirror: one decoration carrying both halves
-    expect(centerClasses).toEqual(["pm-center1 pm-center2 bg-blue-200"]);
+  test("a lone center is one block and belongs to the first half", () => {
+    expect(marksOf(createState("abcba"))).toEqual(
+      expect.arrayContaining([
+        { from: 0, to: 4, class: "letter-first" },
+        { from: 4, to: 7, class: "letter-second" },
+        { from: 3, to: 4, class: "letter-center-first" },
+      ]),
+    );
+  });
+
+  test("an unfinished text inks the matched ends and has no center", () => {
+    const marks = marksOf(caretAt("abxca", 4));
+    expect(marks).toHaveLength(3);
+    expect(marks).toEqual(
+      expect.arrayContaining([
+        { from: 0, to: 2, class: "letter-first" },
+        { from: 2, to: 5, class: "letter-open" },
+        { from: 5, to: 7, class: "letter-second" },
+      ]),
+    );
   });
 
   test("marks the gap that breaks the palindrome", () => {
@@ -56,7 +91,7 @@ describe("palindrome plugin", () => {
 
     expect(pluginState?.analysis.reading.isPalindrome).toBe(false);
     const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
-      deco.class.includes("bg-amber-100"),
+      deco.class.includes("letter-open"),
     );
     // the gap covers "bc" between the outer "a" pair, stopping at the
     // last unpaired letter rather than running into the trailing space
@@ -70,18 +105,18 @@ describe("palindrome plugin", () => {
     expect(pluginState?.analysis.reading.isPalindrome).toBe(false);
     const summaries = decorationSummaries(pluginState!.decorations);
     // nothing matched, so there is no center: the whole text is the gap
-    expect(summaries.filter((deco) => deco.class.includes("pm-center"))).toEqual([]);
-    expect(summaries).toContainEqual({ from: 1, to: 12, class: OPEN_GAP_CLASSES });
+    expect(summaries.filter((deco) => deco.class.includes("center"))).toEqual([]);
+    expect(summaries).toContainEqual({ from: 1, to: 12, class: "letter-open" });
   });
 
   test("marks the gap across paragraphs", () => {
     const pluginState = palindromePluginKey.getState(createState("ab\ncd"));
 
     const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
-      deco.class.includes("bg-amber-100"),
+      deco.class.includes("letter-open"),
     );
     // "a" and "d" disagree: the gap spans the block separator
-    expect(gap).toEqual({ from: 1, to: 7, class: OPEN_GAP_CLASSES });
+    expect(gap).toEqual({ from: 1, to: 7, class: "letter-open" });
   });
 
   test("keeps the gap when a source character decomposes past the end", () => {
@@ -90,9 +125,9 @@ describe("palindrome plugin", () => {
     const pluginState = palindromePluginKey.getState(createState("a각"));
 
     const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
-      deco.class.includes("bg-amber-100"),
+      deco.class.includes("letter-open"),
     );
-    expect(gap).toEqual({ from: 1, to: 3, class: OPEN_GAP_CLASSES });
+    expect(gap).toEqual({ from: 1, to: 3, class: "letter-open" });
   });
 
   test("covers a whole astral center character, never half a surrogate pair", () => {
@@ -102,20 +137,16 @@ describe("palindrome plugin", () => {
 
     expect(pluginState?.analysis.reading.isPalindrome).toBe(true);
     const center = decorationSummaries(pluginState!.decorations).find((deco) =>
-      deco.class.includes("pm-center"),
+      deco.class.includes("center"),
     );
-    expect(center).toEqual({ from: 3, to: 5, class: "pm-center1 pm-center2 bg-blue-200" });
+    expect(center).toEqual({ from: 3, to: 5, class: "letter-center-first" });
   });
 
-  test("highlights the full astral letter under the caret and its mirror", () => {
-    const base = createState("𐐀a𐐀");
-    const state = base.apply(base.tr.setSelection(TextSelection.create(base.doc, 1)));
-    const summaries = decorationSummaries(palindromePluginKey.getState(state)!.decorations);
-
-    expect(summaries).toEqual(
+  test("highlights the full astral letter before the caret and its mirror", () => {
+    expect(marksOf(caretAt("𐐀a𐐀", 6))).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ from: 1, to: 3, class: PIVOT_CLASSES }),
-        expect.objectContaining({ from: 4, to: 6, class: MIRROR_CLASSES }),
+        { from: 4, to: 6, class: SECOND_PIVOT },
+        { from: 1, to: 3, class: FIRST_MIRROR },
       ]),
     );
   });
@@ -124,24 +155,66 @@ describe("palindrome plugin", () => {
     const pluginState = palindromePluginKey.getState(createState("𐐀x𐐁"));
 
     const gap = decorationSummaries(pluginState!.decorations).find((deco) =>
-      deco.class.includes("bg-amber-100"),
+      deco.class.includes("letter-open"),
     );
     // the gap covers the first 𐐀 (1-3), x (3-4), and the second 𐐁 (4-6)
-    expect(gap).toEqual({ from: 1, to: 6, class: OPEN_GAP_CLASSES });
+    expect(gap).toEqual({ from: 1, to: 6, class: "letter-open" });
   });
 
-  test("highlights the mirrored character of the caret position", () => {
-    const base = createState("aba");
-    const state = base.apply(base.tr.setSelection(TextSelection.create(base.doc, 1)));
-    const summaries = decorationSummaries(palindromePluginKey.getState(state)!.decorations);
-
-    // the caret on the first "a" is mirrored by the last "a"
-    expect(summaries).toEqual(
+  test("the caret's letter is the one before it", () => {
+    // at the end of the text, the letter just typed
+    expect(marksOf(caretAt("abcba", 6))).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ from: 3, to: 4, class: MIRROR_CLASSES }),
-        expect.objectContaining({ from: 1, to: 2, class: PIVOT_CLASSES }),
+        { from: 5, to: 6, class: SECOND_PIVOT },
+        { from: 1, to: 2, class: FIRST_MIRROR },
       ]),
     );
+  });
+
+  test("with no letter before it, the caret's letter is the one after", () => {
+    const expected = expect.arrayContaining([
+      { from: 1, to: 2, class: FIRST_PIVOT },
+      { from: 5, to: 6, class: SECOND_MIRROR },
+    ]);
+    expect(marksOf(caretAt("abcba", 1))).toEqual(expected);
+    // a space is not a letter
+    expect(marksOf(caretAt("a b a", 5))).toEqual(
+      expect.arrayContaining([{ from: 5, to: 6, class: SECOND_PIVOT }]),
+    );
+  });
+
+  test("between two non-letters the caret has no letter", () => {
+    expect(marksOf(caretAt("a, , a", 4)).filter((deco) => /pivot|mirror/.test(deco.class))).toEqual(
+      [],
+    );
+  });
+
+  test("a combining mark belongs to the letter before the caret", () => {
+    // "e" + U+0301, then the caret
+    expect(marksOf(caretAt("e\u0301be", 3))).toEqual(
+      expect.arrayContaining([
+        { from: 1, to: 3, class: FIRST_PIVOT },
+        { from: 4, to: 5, class: SECOND_MIRROR },
+      ]),
+    );
+  });
+
+  test("the center gives way to tints while the caret touches it", () => {
+    // between the pair
+    const pair = marksOf(caretAt("abba", 3));
+    expect(pair.filter((deco) => deco.class.includes("center"))).toEqual([]);
+    expect(pair).toEqual(
+      expect.arrayContaining([
+        { from: 2, to: 3, class: FIRST_PIVOT },
+        { from: 3, to: 4, class: SECOND_MIRROR },
+      ]),
+    );
+    // a lone center is its own mirror
+    const lone = marksOf(caretAt("aba", 3));
+    expect(lone.filter((deco) => deco.class.includes("center"))).toEqual([]);
+    expect(lone).toEqual(expect.arrayContaining([{ from: 2, to: 3, class: FIRST_PIVOT }]));
+    // and comes back when the caret leaves
+    expect(marksOf(caretAt("aba", 4)).some((deco) => deco.class.includes("center"))).toBe(true);
   });
 });
 
@@ -158,13 +231,13 @@ describe("analysis caching", () => {
     const base = createState("aba");
     const before = palindromePluginKey.getState(base);
 
-    const moved = base.apply(base.tr.setSelection(TextSelection.create(base.doc, 2)));
+    const moved = base.apply(base.tr.setSelection(TextSelection.create(base.doc, 4)));
     const after = palindromePluginKey.getState(moved);
 
     expect(after?.analysis).toBe(before?.analysis);
     // the caret highlight still follows the new selection
     expect(decorationSummaries(after!.decorations)).toEqual(
-      expect.arrayContaining([expect.objectContaining({ from: 2, to: 3, class: MIRROR_CLASSES })]),
+      expect.arrayContaining([{ from: 1, to: 2, class: FIRST_MIRROR }]),
     );
   });
 

@@ -14,8 +14,8 @@ import { mirrorWord } from "@/lib/mirror-word";
 import { SAMPLE_CONTENT, SAMPLE_CONTENT_PT } from "@/lib/sample";
 
 // the status line is plain text now: role + color class, scoped apart from
-// the legend swatches and result-row markers that share the color
-const greenStatus = (page: Page) => page.locator('span[role="status"].text-green-700');
+// the result-row markers that share the color
+const greenStatus = (page: Page) => page.locator('span[role="status"].text-second');
 const lettersLeft = (page: Page) => page.locator("[data-letters-left]");
 
 // At xl the finder is the permanent sidebar; below it the trigger is the way in.
@@ -30,8 +30,7 @@ const openFinder = async (page: Page) => {
   await expect(panel).toBeVisible();
 };
 
-// decoration spans live inside the editor; scoping keeps them apart from
-// the legend, whose swatches reuse the same classes
+// the letter marks live inside the text
 const decoration = (page: Page, className: string) => editor(page).locator(`span.${className}`);
 
 test.beforeEach(async ({ page }) => {
@@ -71,23 +70,8 @@ test("has no automatically detectable accessibility violations", async ({ page }
   expect(results.violations).toEqual([]);
 });
 
-test("shows a legend explaining the highlights", async ({ page }) => {
+test("the word finder explains its markers", async ({ page }) => {
   await openFinder(page);
-  const legend = page.locator('footer[aria-label="editor legend"]');
-
-  // a blank page has nothing to explain
-  await expect(legend).toHaveText("");
-
-  await replaceAll(page, "abca");
-  await expect(legend).toContainText("still to match");
-  await expect(legend).not.toContainText("mirror of your cursor");
-  await page.keyboard.press("ArrowLeft");
-  await expect(legend).toContainText("mirror of your cursor");
-
-  await replaceAll(page, "abba");
-  await expect(legend).toContainText("center of the palindrome");
-  await expect(legend).not.toContainText("still to match");
-
   const finderLegend = page.locator('footer[aria-label="word finder legend"]');
   for (const label of ["its mirror is also a word", "the word is a palindrome"]) {
     await expect(finderLegend).toContainText(label);
@@ -101,23 +85,27 @@ test("counts the letters left in an unfinished text", async ({ page }) => {
   await expect(greenStatus(page)).toHaveCount(0);
   // nothing pairs up here, so there is no center: the gap highlight still
   // has to show what breaks the palindrome
-  await expect(decoration(page, "bg-amber-100")).toBeVisible();
-  await expect(decoration(page, "bg-blue-200")).toHaveCount(0);
+  await expect(decoration(page, "letter-open")).toBeVisible();
+  await expect(decoration(page, "letter-center-first")).toHaveCount(0);
 });
 
 test("highlights the center characters of a palindrome", async ({ page }) => {
   await replaceAll(page, "A b, b a");
 
   await expect(greenStatus(page)).toBeVisible();
-  await expect(decoration(page, "bg-blue-200")).toHaveCount(2);
-  await expect(decoration(page, "bg-amber-100")).toHaveCount(0);
+  await expect(decoration(page, "letter-center-first")).toHaveText("b");
+  await expect(decoration(page, "letter-center-second")).toHaveText("b");
+  await expect(decoration(page, "letter-open")).toHaveCount(0);
 });
 
 test("shows the gap highlight when text is not a palindrome", async ({ page }) => {
   await replaceAll(page, "abc a");
 
   await expect(lettersLeft(page)).toBeVisible();
-  await expect(decoration(page, "bg-amber-100")).toBeVisible();
+  await expect(decoration(page, "letter-open")).toBeVisible();
+  // the outer pair matches, but an unfinished text has no center yet
+  await expect(decoration(page, "letter-first").first()).toHaveText("a");
+  await expect(decoration(page, "letter-center-first")).toHaveCount(0);
 });
 
 test("highlights the mirrored character of the caret position", async ({ page }) => {
@@ -129,9 +117,12 @@ test("highlights the mirrored character of the caret position", async ({ page })
     await page.keyboard.press("ArrowLeft");
   }
 
-  // caret is on the first "b" (index 2), mirrored by the "b" at index 5
-  await expect(decoration(page, "bg-purple-200")).toBeVisible();
-  await expect(decoration(page, "bg-purple-400")).toBeVisible();
+  // nothing but a space is before the caret, so its letter is the first "b"
+  // (index 2), mirrored by the "b" at index 5; they are also the center, whose
+  // solid blocks step aside for the caret
+  await expect(decoration(page, "letter-center-first")).toHaveCount(0);
+  await expect(decoration(page, "letter-pivot")).toBeVisible();
+  await expect(decoration(page, "letter-mirror")).toBeVisible();
 });
 
 test("handles multiple paragraphs without crashing", async ({ page }) => {
@@ -544,18 +535,18 @@ test("word finder marks mirror pairs and palindromes", async ({ page }) => {
   // "amor" mirrors to "roma", which is also a dictionary word
   await searchInput.fill("amor");
   await expect(results.first()).toContainText("amor");
-  await expect(results.first().locator("span.text-purple-700")).toBeVisible();
+  await expect(results.first().locator("span.text-first")).toBeVisible();
 
   // "radar" is itself a palindrome
   await searchInput.fill("radar");
   await expect(results.first()).toContainText("radar");
-  await expect(results.first().locator("span.text-green-700")).toBeVisible();
+  await expect(results.first().locator("span.text-second")).toBeVisible();
 
   // "abacate" mirrors to "etacaba", not a word: no markers
   await searchInput.fill("abac");
   await expect(results.first()).toContainText("abacate");
-  await expect(results.first().locator("span.text-purple-700")).toHaveCount(0);
-  await expect(results.first().locator("span.text-green-700")).toHaveCount(0);
+  await expect(results.first().locator("span.text-first")).toHaveCount(0);
+  await expect(results.first().locator("span.text-second")).toHaveCount(0);
 });
 
 test("clicking a result inserts the word, and its mirror opposite", async ({ page }) => {

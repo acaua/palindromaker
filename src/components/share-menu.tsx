@@ -72,7 +72,7 @@ export default function ShareMenu({
   // when the menu is open, shareable is true, so a missing URL means too long
   const postDisabled = blueskyUrl === null;
   // the filled button needs its icons in the label's own colour
-  const iconTone = variant === "primary" ? "" : "text-gray-500";
+  const iconTone = variant === "primary" ? "" : "text-muted";
   const triggerLabel = failed
     ? t("share.copyFailed")
     : copied
@@ -98,7 +98,7 @@ export default function ShareMenu({
         {triggerLabel}
         <ChevronDownIcon
           aria-hidden="true"
-          className={`h-3 w-3 ${variant === "primary" ? "" : "text-gray-400"}`}
+          className={`h-3 w-3 ${variant === "primary" ? "" : "text-muted"}`}
         />
       </button>
       {/* the status badge above already says why sharing is unavailable;
@@ -118,7 +118,7 @@ export default function ShareMenu({
         className={menuPanelClass}
       >
         <MenuAction
-          icon={<ClipboardDocumentIcon className="h-4 w-4 text-gray-500" />}
+          icon={<ClipboardDocumentIcon className="h-4 w-4 text-muted" />}
           onClick={() => {
             close(true);
             onShared();
@@ -130,7 +130,7 @@ export default function ShareMenu({
           {t("share.copyText")}
         </MenuAction>
         <MenuAction
-          icon={<LinkIcon className="h-4 w-4 text-gray-500" />}
+          icon={<LinkIcon className="h-4 w-4 text-muted" />}
           onClick={() => {
             close(true);
             onShared();
@@ -142,7 +142,7 @@ export default function ShareMenu({
           {t("share.copyLink")}
         </MenuAction>
         <MenuAction
-          icon={<PhotoIcon className="h-4 w-4 text-gray-500" />}
+          icon={<PhotoIcon className="h-4 w-4 text-muted" />}
           onClick={() => {
             close(true);
             onShared();
@@ -169,7 +169,7 @@ export default function ShareMenu({
           {t("bluesky.label")}
         </MenuAction>
         {postDisabled && (
-          <p className="px-3 pb-2 text-xs leading-4 text-gray-500">{t("bluesky.tooLong")}</p>
+          <p className="px-3 pb-2 text-xs leading-4 text-muted">{t("bluesky.tooLong")}</p>
         )}
       </div>
 

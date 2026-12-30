@@ -63,7 +63,7 @@ test("Explore cards wrap long tokens instead of overflowing a phone", async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/explore");
 
-  await expect(page.getByRole("heading", { name: "Palindromes on Bluesky" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Explore" })).toBeVisible();
   await expect(page.getByRole("link", { name: /View palindrome/ }).first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
@@ -97,7 +97,7 @@ test("Explore result links use SPA navigation and leave modifier clicks native",
   await stubBluesky(page);
   await page.goto("/explore");
 
-  await expect(page.getByRole("heading", { name: "Palindromes on Bluesky" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Explore" })).toBeVisible();
   const palindromeLink = page.getByRole("link", { name: /View palindrome/ }).first();
   await expect(palindromeLink).toBeVisible();
   await expect(palindromeLink).toHaveAttribute("href", `/p#b=${encodeURIComponent(URI)}`);
@@ -267,7 +267,7 @@ test("Explore keeps a partial pt-BR search visible", async ({ page }) => {
   });
   await page.goto("/explore");
 
-  await expect(page.getByRole("heading", { name: "Palíndromos no Bluesky" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Explorar" })).toBeVisible();
   await expect(page.getByText(/Algumas buscas foram pausadas pelo Bluesky/)).toBeVisible();
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(

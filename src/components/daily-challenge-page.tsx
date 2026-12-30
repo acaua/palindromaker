@@ -83,7 +83,7 @@ export function DailyChallengeView({
       <div className="mx-auto w-full max-w-3xl">
         <PageHeading>{t("challenge.title")}</PageHeading>
         {isToday && (
-          <p aria-live="polite" className="mt-2 text-sm text-gray-600 md:text-base">
+          <p aria-live="polite" className="mt-2 text-sm text-muted md:text-base">
             {dateLabel}
           </p>
         )}
@@ -91,7 +91,7 @@ export function DailyChallengeView({
         {missing && (
           <p
             role="alert"
-            className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+            className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
           >
             {t("challenge.missing")}
           </p>
@@ -102,9 +102,9 @@ export function DailyChallengeView({
           className={`mt-5 p-5 md:mt-6 md:p-6 ${cardClass}`}
         >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className={`${eyebrowClass} text-violet-800`}>{label}</p>
+            <p className={`${eyebrowClass} text-main`}>{label}</p>
             {!isToday && (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted">
                 {t("challenge.language")}: {languageLabel(language)}
               </p>
             )}
@@ -113,7 +113,7 @@ export function DailyChallengeView({
           <h2
             id="daily-challenge-prompt"
             aria-live="polite"
-            className="mt-2 text-lg font-semibold break-words text-gray-900 md:text-xl"
+            className="mt-2 text-lg font-semibold break-words text-main md:text-xl"
           >
             {challenge.title}
           </h2>
@@ -121,26 +121,26 @@ export function DailyChallengeView({
           {isToday && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium">
               {progress.current > 0 && (
-                <span className="rounded-full bg-violet-50 px-2.5 py-1 text-violet-800">
+                <span className="rounded-full bg-first-tint px-2.5 py-1 text-main">
                   {interpolate(t("challenge.streak"), {
                     count: formatCount(lang, progress.current),
                   })}
                 </span>
               )}
               {progress.longest > 0 && progress.longest !== progress.current && (
-                <span className="rounded-full bg-gray-50 px-2.5 py-1 text-gray-600">
+                <span className="rounded-full bg-wash px-2.5 py-1 text-muted">
                   {interpolate(t("challenge.longest"), {
                     count: formatCount(lang, progress.longest),
                   })}
                 </span>
               )}
               {completedThisPrompt && (
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-800">
+                <span className="rounded-full bg-second-tint px-2.5 py-1 text-second">
                   {t("challenge.completedToday")}
                 </span>
               )}
               {streakComplete && (
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-800">
+                <span className="rounded-full bg-second-tint px-2.5 py-1 text-second">
                   {t("challenge.streakComplete")}
                 </span>
               )}
@@ -148,7 +148,7 @@ export function DailyChallengeView({
           )}
 
           {practice && (
-            <p className="mt-3 text-sm text-gray-600">
+            <p className="mt-3 text-sm text-muted">
               {isToday ? t("challenge.streakCompleteNote") : t("challenge.practiceNote")}
             </p>
           )}
@@ -165,7 +165,7 @@ export function DailyChallengeView({
             {backToToday}
             {/* the language picker sits with the prompt it changes */}
             {showLanguagePicker && (
-              <label className="flex items-center gap-2 text-xs font-medium text-gray-500 sm:ml-auto">
+              <label className="flex items-center gap-2 text-xs font-medium text-muted sm:ml-auto">
                 {t("challenge.language")}
                 <select
                   aria-label={t("challenge.language")}
@@ -184,7 +184,7 @@ export function DailyChallengeView({
           </div>
 
           {completedThisPrompt && (
-            <p className="mt-3 text-xs text-gray-500">{t("challenge.todayDone")}</p>
+            <p className="mt-3 text-xs text-muted">{t("challenge.todayDone")}</p>
           )}
           {failed && (
             <p role="alert" className="mt-3 text-sm text-red-700">
@@ -312,7 +312,7 @@ export default function DailyChallengePage() {
         isToday ? undefined : (
           <Link
             to="/daily"
-            className="text-sm font-medium text-violet-700 underline underline-offset-2 transition hover:text-violet-900 max-md:inline-flex max-md:min-h-11 max-md:items-center"
+            className="text-sm font-medium text-second underline underline-offset-2 transition hover:text-main max-md:inline-flex max-md:min-h-11 max-md:items-center"
           >
             {t("challenge.backToToday")}
           </Link>

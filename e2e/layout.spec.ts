@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectNoHorizontalOverflow } from "./helpers";
 
 // The editor card is the rounded wrapper around the ProseMirror surface.
-const editorCard = (page: Page) => page.locator('div.rounded-xl:has(div[contenteditable="true"])');
+const editorCard = (page: Page) =>
+  page.locator('div.rounded-sheet:has(div[contenteditable="true"])');
 const panel = (page: Page) => page.locator("#word-finder-panel");
 const finderTrigger = (page: Page) => page.getByRole("button", { name: "Find words" });
 
@@ -81,7 +82,8 @@ test.describe("header at the md breakpoint", () => {
           overflow: document.documentElement.scrollWidth - window.innerWidth,
           wrapped: [...(nav?.querySelectorAll(":scope > div a") ?? [])]
             .map((link) => Math.round(link.getBoundingClientRect().height))
-            .filter((height) => height > 24).length,
+            // one line of text in its pill is 36px; two would be 56
+            .filter((height) => height > 40).length,
         };
       });
       expect(layout.overflow, lang).toBeLessThanOrEqual(1);

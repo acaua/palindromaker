@@ -48,11 +48,11 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
     <>
       {stats.count > 0 && stats.longest !== null && (
         <div className={`mb-4 px-4 py-3 ${cardClass}`}>
-          <p className={`${eyebrowClass} text-gray-500`}>
+          <p className={`${eyebrowClass} text-muted`}>
             {interpolate(t("account.stats"), { count: formatCount(lang, stats.count) })}
           </p>
-          <p className="mt-1 line-clamp-2 font-mono text-sm break-words text-gray-900">
-            <span className="font-sans text-xs text-gray-500">{t("account.longest")}</span>{" "}
+          <p className="mt-1 line-clamp-2 palindrome-text text-base break-words text-main">
+            <span className="font-sans text-xs text-muted">{t("account.longest")}</span>{" "}
             {stats.longest}
           </p>
         </div>
@@ -61,7 +61,7 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
         <BlueskyPostList items={state.items} showPalindromes linkAuthor={false} />
       )}
       {state.items.length === 0 && (
-        <p role="status" className="text-sm text-gray-500">
+        <p role="status" className="text-sm text-muted">
           {state.allLoadedPostsRestricted
             ? t("account.restricted")
             : state.hasMore
@@ -85,7 +85,7 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
           type="button"
           onClick={state.loadMore}
           disabled={state.isLoadingMore}
-          className="mx-auto mt-5 block cursor-pointer rounded-lg border border-violet-200 bg-white px-4 py-2 text-sm font-medium text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-60 max-md:min-h-11"
+          className="mx-auto mt-5 block cursor-pointer rounded-full border border-line bg-white px-4 py-2 text-sm font-medium text-second transition hover:bg-second-tint disabled:cursor-not-allowed disabled:opacity-60 max-md:min-h-11"
         >
           {state.isLoadingMore ? t("account.loadingMore") : t("account.loadOlder")}
         </button>
@@ -102,11 +102,11 @@ export default function AccountExplore({ input }: { input: string }) {
     <>
       <PageHeading>
         {t("account.heading")}{" "}
-        <span className="text-violet-700">
+        <span className="text-second">
           {account && isDidAccount(account) ? account : `@${account ?? input}`}
         </span>
       </PageHeading>
-      <p className="mt-2 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
+      <p className="mt-2 max-w-xl text-sm leading-5 text-muted md:mt-3 md:text-base md:leading-6">
         {t("account.hint")}
       </p>
       <div className="mt-5">

@@ -26,7 +26,7 @@ const Notice = ({ text }: { text: string }) => {
   return (
     <div className="mt-6">
       <PageHeading>{t("post.title")}</PageHeading>
-      <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">{text}</p>
+      <p className="mt-4 text-sm leading-6 text-muted md:text-base md:leading-7">{text}</p>
     </div>
   );
 };
@@ -89,7 +89,7 @@ export default function PostReader({
     return (
       <div ref={rootRef} className={COLUMN}>
         <PageHeading>{t("post.title")}</PageHeading>
-        <p role="status" className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+        <p role="status" className="mt-4 text-sm leading-6 text-muted md:text-base md:leading-7">
           {message}
         </p>
         {failed && (
@@ -110,7 +110,7 @@ export default function PostReader({
         copiedLabel={t("share.copied")}
         failedLabel={t("share.copyFailed")}
         className="max-md:min-h-11"
-        icon={<LinkIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
+        icon={<LinkIcon aria-hidden="true" className="h-4 w-4 text-muted" />}
         getText={() => location.href}
       />
       <Link

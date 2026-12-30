@@ -26,14 +26,14 @@ export default function OpenElsewhere({
     <div className={`mt-5 p-6 md:p-8 ${cardClass}`}>
       <h1
         tabIndex={-1}
-        className="text-xl font-semibold tracking-tight text-gray-900 outline-none md:text-2xl"
+        className="text-xl font-semibold tracking-tight text-main outline-none md:text-2xl"
       >
         {t("openElsewhere.title")}
       </h1>
       {label !== "" && (
-        <p className="mt-2 line-clamp-2 break-words text-sm font-medium text-gray-700">{label}</p>
+        <p className="mt-2 line-clamp-2 break-words text-sm font-medium text-main">{label}</p>
       )}
-      <p className="mt-3 text-sm leading-6 text-gray-600">{t("openElsewhere.body")}</p>
+      <p className="mt-3 text-sm leading-6 text-muted">{t("openElsewhere.body")}</p>
       {failed && (
         <p role="alert" className="mt-3 text-sm text-amber-900">
           {t("openElsewhere.failed")}

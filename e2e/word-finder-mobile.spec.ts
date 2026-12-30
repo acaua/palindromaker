@@ -13,7 +13,8 @@ const searchInput = (page: Page) => page.locator('input[aria-label="search words
 const results = (page: Page) => page.locator('[aria-label="results"]');
 const rows = (page: Page) => results(page).locator('[role="listitem"]');
 // the editor card (the rounded wrapper around the ProseMirror surface)
-const editorCard = (page: Page) => page.locator('div.rounded-xl:has(div[contenteditable="true"])');
+const editorCard = (page: Page) =>
+  page.locator('div.rounded-sheet:has(div[contenteditable="true"])');
 
 test("the finder sits below the editor and shows its results on a phone", async ({ page }) => {
   await page.goto("/");

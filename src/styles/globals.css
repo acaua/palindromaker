@@ -1,13 +1,56 @@
 @import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque/wght.css";
 
-/* The one palette of structural values. The paper surface and the card
-   shadows used to be spelled out by hand in every page; naming them here keeps
-   a new card from inventing a slightly different white-on-paper. */
+/* The system font, stretched to the web font's measurements: the page is laid
+   out the same before and after the download, so the swap moves almost nothing.
+   Letters the web font lacks (Greek, Cyrillic, Hangul) fall to the system font
+   at their natural size, because Arial's stand-in only covers Latin. */
+@font-face {
+  font-family: "Bricolage Fallback";
+  src: local("Arial"), local("Liberation Sans");
+  size-adjust: 104.7%;
+  ascent-override: 88.8%;
+  descent-override: 25.8%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F;
+}
+@font-face {
+  font-family: "Bricolage Fallback";
+  font-weight: 600 800;
+  src: local("Arial Bold"), local("Liberation Sans Bold");
+  size-adjust: 101.2%;
+  ascent-override: 91.9%;
+  descent-override: 26.7%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F;
+}
+
+/* Every color by its role, never by its hue, so a second theme is one more set
+   of values (ADR-0019). Contrast is in .scratch/visual-polish/spec.md. */
 @theme {
-  --color-paper: #faf8f5;
-  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.06);
-  --shadow-card-soft: 0 1px 3px rgb(0 0 0 / 0.06), 0 10px 30px -20px rgb(0 0 0 / 0.18);
-  --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.06), 0 20px 50px -20px rgb(0 0 0 / 0.18);
+  --font-sans:
+    "Bricolage Grotesque Variable", "Bricolage Fallback", ui-sans-serif, system-ui, sans-serif;
+
+  --color-page: #e3efec;
+  --color-main: #3b1673; /* text and main buttons */
+  --color-muted: #4d5f62; /* secondary text */
+  --color-line: #d5e2df; /* borders and dividers */
+  --color-wash: #f3f8f7; /* a quiet fill on a white sheet */
+  --color-off: #c6dbd6; /* a disabled main button */
+  --color-off-text: #3f5e58;
+
+  --color-first: #4c1d95; /* ink of the first half */
+  --color-second: #0b6e5f; /* ink of the second half, and links */
+  --color-first-tint: #d8cdea;
+  --color-second-tint: #cfe5df;
+  --color-open: #fdeebb; /* an unfinished Gap */
+  --color-open-dash: #a16207;
+  --color-broken: #3d4152;
+  --color-hatch: #dfe2ea;
+  --color-clash: #15161c;
+
+  --radius-sheet: 22px;
+  --shadow-pop: 0 8px 30px rgb(59 22 115 / 0.2);
 }
 
 @layer base {
@@ -27,22 +70,79 @@
     select,
     textarea
   ):focus-visible {
-    outline: 2px solid #6d28d9;
+    outline: 2px solid var(--color-second);
     outline-offset: 2px;
   }
 }
 
-.pm-center1,
-.pm-center2 {
-  @apply relative;
-}
+@layer components {
+  /* A palindrome, wherever it is read or written. WebKit shifts kerned letters
+     when a highlight passes through them, so the text has no kerning. */
+  .palindrome-text {
+    font-weight: 500;
+    font-kerning: none;
+    font-variant-ligatures: none;
+  }
 
-.pm-center1::after {
-  content: "";
-  @apply absolute -top-1 -bottom-1 right-0 w-2 border-t-4 border-b-4 border-blue-500;
-}
+  /* What each letter is, as named in src/lib/letter-palette.ts. A letter can
+     carry several of these at once and the later rule wins, so the order here
+     is part of the design. */
+  .letter-first {
+    color: var(--color-first);
+  }
+  .letter-second {
+    color: var(--color-second);
+  }
+  .letter-open {
+    background: var(--color-open);
+    text-decoration: underline dashed var(--color-open-dash) 2px;
+    text-underline-offset: 6px;
+  }
+  .letter-broken {
+    color: var(--color-broken);
+    background: repeating-linear-gradient(135deg, var(--color-hatch) 0 2px, #fff 2px 7px);
+  }
+  .letter-clash {
+    color: #fff;
+    background: var(--color-clash);
+    border-radius: 3px;
+  }
+  .letter-center-first,
+  .letter-center-second {
+    color: #fff;
+    border-radius: 3px;
+  }
+  .letter-center-first {
+    background: var(--color-first);
+  }
+  .letter-center-second {
+    background: var(--color-second);
+  }
+  .letter-tint-first {
+    background: var(--color-first-tint);
+  }
+  .letter-tint-second {
+    background: var(--color-second-tint);
+  }
+  .letter-mirror {
+    text-decoration: underline dotted 2px;
+    text-underline-offset: 5px;
+  }
+  .letter-pivot {
+    text-decoration: underline solid 2px;
+    text-underline-offset: 5px;
+  }
 
-.pm-center2::before {
-  content: "";
-  @apply absolute -top-1 -bottom-1 left-0 w-2 border-t-4 border-b-4 border-blue-500;
+  /* High-contrast mode drops every background, so what is marked by one alone
+     (a solid block, the current page, a selected option) gets an outline. */
+  @media (forced-colors: active) {
+    .letter-center-first,
+    .letter-center-second,
+    .letter-clash,
+    [aria-current="page"],
+    [aria-pressed="true"] {
+      outline: 2px solid;
+      outline-offset: -1px;
+    }
+  }
 }

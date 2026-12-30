@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { clearEditor, editor, writeFreely } from "./helpers";
 
-const greenStatus = (page: Page) => page.locator('span[role="status"].text-green-700');
+const greenStatus = (page: Page) => page.locator('span[role="status"].text-second');
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -17,7 +17,7 @@ test("keeps astral letters whole and mirrors them while editing", async ({ page 
   await expect(greenStatus(page)).toContainText("Palindrome");
   // the center decoration must cover the whole astral letter, not half of
   // its surrogate pair (which rendered as replacement glyphs)
-  await expect(editable.locator("span.pm-center1.pm-center2")).toHaveText("𐐁");
+  await expect(editable.locator("span.letter-center-first")).toHaveText("𐐁");
   expect(await editable.textContent()).not.toContain("\uFFFD");
 
   // start from empty, turn mirror editing on, then type an ordinary letter

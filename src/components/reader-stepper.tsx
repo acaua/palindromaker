@@ -38,7 +38,7 @@ export default function ReaderStepper({
     : t("reader.stepperIdle");
 
   const button =
-    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-3 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent";
+    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full px-3 text-sm font-medium text-main hover:bg-white disabled:cursor-not-allowed disabled:text-muted disabled:hover:bg-transparent";
 
   return (
     <div className="mt-4 flex items-center justify-center gap-2">
@@ -56,7 +56,7 @@ export default function ReaderStepper({
       <span
         id="reader-step-label"
         aria-live="polite"
-        className="min-w-28 text-center text-sm text-gray-600"
+        className="min-w-28 text-center text-sm text-muted"
       >
         {label}
       </span>

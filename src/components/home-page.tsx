@@ -137,10 +137,10 @@ export default function HomePage() {
   };
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-paper p-6">
+    <main className="flex flex-1 items-center justify-center bg-page p-6">
       {failed ? (
         <div className="flex max-w-md flex-col items-center gap-4 text-center">
-          <p role="alert" className="text-sm text-gray-600">
+          <p role="alert" className="text-sm text-muted">
             {t("home.failed")}
           </p>
           <button type="button" onClick={retry} className={buttonClass({ size: "lg" })}>
@@ -148,12 +148,7 @@ export default function HomePage() {
           </button>
         </div>
       ) : (
-        <p
-          ref={statusRef}
-          role="status"
-          tabIndex={-1}
-          className="text-sm text-gray-500 outline-none"
-        >
+        <p ref={statusRef} role="status" tabIndex={-1} className="text-sm text-muted outline-none">
           {t("home.opening")}
         </p>
       )}

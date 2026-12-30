@@ -5,7 +5,6 @@ import { afterEach, describe, expect, test } from "vite-plus/test";
 import AboutPage from "@/components/about-page";
 import { messages, setUiLanguage } from "@/lib/i18n";
 import type { UiLanguage } from "@/lib/i18n";
-import { CENTER_BACKGROUND } from "@/lib/letter-palette";
 import { sampleContent } from "@/lib/sample";
 import { textHash } from "@/lib/share-link";
 import { renderWithRouter } from "@/test/render-with-router";
@@ -62,12 +61,12 @@ describe("AboutPage", () => {
     expect(sampleLink().getAttribute("href")).toBe(`/p#${textHash(sampleContent("en"))}`);
   });
 
-  test("paints the sample's center with the palette's center color", async () => {
+  test("paints the sample in both inks with a solid center", async () => {
     await renderAbout();
 
-    const center = document.querySelector(".pm-center1, .pm-center2");
-    expect(center).not.toBeNull();
-    expect(center?.className).toContain(CENTER_BACKGROUND);
+    for (const role of ["letter-first", "letter-second", "letter-center-first"]) {
+      expect(sampleLink().querySelector(`.${role}`), role).not.toBeNull();
+    }
   });
 
   test("follows the UI language", async () => {

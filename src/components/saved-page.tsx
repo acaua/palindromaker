@@ -392,12 +392,12 @@ export default function SavedPage() {
           <div>
             <PageHeading headingRef={pageHeadingRef}>{t("saved.title")}</PageHeading>
             {!libraryEmpty && (
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted md:text-base md:leading-7">
                 {t("saved.hint")}
               </p>
             )}
             {report && (
-              <p role="status" className="mt-2 text-sm text-green-800">
+              <p role="status" className="mt-2 text-sm text-second">
                 {report}
               </p>
             )}
@@ -433,7 +433,7 @@ export default function SavedPage() {
         </div>
 
         {!storage ? (
-          <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+          <p role="alert" className="mt-5 rounded-sheet bg-amber-50 p-4 text-sm text-amber-900">
             {t("saved.storageUnavailable")}
           </p>
         ) : view.corrupt ? (
@@ -470,7 +470,7 @@ export default function SavedPage() {
                         pageHeadingRef.current?.focus();
                       });
                     }}
-                    className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700 max-md:min-h-11"
+                    className="rounded-full bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 max-md:min-h-11"
                   >
                     {t("saved.resetConfirm")}
                   </button>
@@ -494,7 +494,7 @@ export default function SavedPage() {
           <>
             {libraryEmpty ? (
               <section className={`mt-5 p-5 ${cardClass}`}>
-                <p role="status" className="max-w-2xl text-sm leading-6 text-gray-600">
+                <p role="status" className="max-w-2xl text-sm leading-6 text-muted">
                   {t("saved.empty")}
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -534,7 +534,7 @@ export default function SavedPage() {
                   <div
                     role="group"
                     aria-label={t("saved.filterAria")}
-                    className={segmentedTrackClass}
+                    className={`inline-flex ${segmentedTrackClass("page")}`}
                   >
                     {FILTERS.map(([option, labelKey]) => (
                       <button
@@ -553,7 +553,7 @@ export default function SavedPage() {
                     ))}
                   </div>
                   {!filterEmpty && (
-                    <p role="status" className="text-sm text-gray-600">
+                    <p role="status" className="text-sm text-muted">
                       {count}
                     </p>
                   )}
@@ -576,13 +576,13 @@ export default function SavedPage() {
                   </label>
                 )}
                 {searching && documentsList.length > 0 && (
-                  <p role="status" className="mt-1 text-xs text-gray-500">
+                  <p role="status" className="mt-1 text-xs text-muted">
                     {t("saved.searching")}
                   </p>
                 )}
 
                 {documentsList.length === 0 ? (
-                  <p role="status" className="mt-6 text-sm text-gray-500">
+                  <p role="status" className="mt-6 text-sm text-muted">
                     {emptyMessage}
                   </p>
                 ) : (
@@ -594,19 +594,19 @@ export default function SavedPage() {
                             <Link
                               to="/d/$id"
                               params={{ id: meta.id }}
-                              className="line-clamp-2 break-words text-sm font-semibold text-gray-900 hover:text-violet-700"
+                              className="line-clamp-2 break-words text-sm font-semibold text-main hover:text-second"
                             >
                               {titleOf(meta)}
                             </Link>
                             {meta.title !== null && meta.preview !== "" && (
-                              <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-xs text-gray-600">
+                              <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-xs text-muted">
                                 {meta.preview}
                               </p>
                             )}
-                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
                               <span>{formatRelativeTime(meta.updatedAt, lang)}</span>
                               {meta.isPalindrome && (
-                                <span className="rounded-full bg-green-100 px-2 py-0.5 font-medium text-green-800">
+                                <span className="rounded-full bg-second-tint px-2 py-0.5 font-medium text-second">
                                   {t("saved.palindromeBadge")}
                                 </span>
                               )}
@@ -632,7 +632,7 @@ export default function SavedPage() {
                               { title: titleOf(meta) },
                             )}
                             onClick={() => void toggleStar(meta)}
-                            className="rounded-lg p-1.5 text-amber-500 hover:bg-gray-100 max-md:min-h-11 max-md:min-w-11"
+                            className="rounded-full p-1.5 text-amber-500 hover:bg-wash max-md:min-h-11 max-md:min-w-11"
                           >
                             {meta.starred ? (
                               <StarIcon aria-hidden="true" className="h-5 w-5" />
@@ -681,7 +681,7 @@ export default function SavedPage() {
                         {liveDelete?.id === meta.id && (
                           <div
                             role="alert"
-                            className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                            className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
                           >
                             <span className="min-w-0 flex-1">{t("saved.deleteLive")}</span>
                             <button
@@ -723,7 +723,7 @@ export default function SavedPage() {
             {removed.length > 0 && (
               <p
                 role="status"
-                className="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700"
+                className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-page px-3 py-2 text-sm text-main"
               >
                 {removed.length === 1
                   ? t("saved.deleted")
@@ -737,17 +737,15 @@ export default function SavedPage() {
             )}
 
             {trashStatus && (
-              <p role="status" className="mt-4 text-sm text-gray-600">
+              <p role="status" className="mt-4 text-sm text-muted">
                 {trashStatus}
               </p>
             )}
 
             {visibleTrash.length > 0 && (
               <section className={`mt-5 p-4 ${cardClass}`}>
-                <h2 className="text-base font-semibold text-gray-900">
-                  {t("saved.recentlyDeleted")}
-                </h2>
-                <p className="mt-0.5 text-xs text-gray-500">
+                <h2 className="text-base font-semibold text-main">{t("saved.recentlyDeleted")}</h2>
+                <p className="mt-0.5 text-xs text-muted">
                   {interpolate(t("saved.recentlyDeletedHint"), {
                     count: formatCount(lang, MAX_TRASH),
                     days: formatCount(lang, TRASH_TTL_DAYS),
@@ -757,13 +755,13 @@ export default function SavedPage() {
                   {visibleTrash.map((entry) => (
                     <li
                       key={entry.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 p-3"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-wash p-3"
                     >
                       <div className="min-w-0">
-                        <p className="line-clamp-2 break-words text-sm text-gray-900">
+                        <p className="line-clamp-2 break-words text-sm text-main">
                           {entry.meta.title ?? entry.meta.preview}
                         </p>
-                        <p className="mt-0.5 text-xs text-gray-500">
+                        <p className="mt-0.5 text-xs text-muted">
                           {formatRelativeTime(entry.deletedAt, lang)}
                         </p>
                       </div>
@@ -789,15 +787,15 @@ export default function SavedPage() {
               <section aria-label={t("saved.backup")} className={`mt-6 p-4 ${cardClass}`}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm text-gray-700">{backupLine}</p>
-                    <p className="mt-0.5 text-xs text-gray-500">{t("saved.backupHint")}</p>
+                    <p className="text-sm text-main">{backupLine}</p>
+                    <p className="mt-0.5 text-xs text-muted">{t("saved.backupHint")}</p>
                     {nudge && (
-                      <p className="mt-0.5 text-xs text-violet-700">
+                      <p className="mt-0.5 text-xs text-second">
                         {t(nudge === "stale" ? "saved.backupNudgeStale" : "saved.backupNudgeGrown")}
                       </p>
                     )}
                     {storageEstimate && (
-                      <p className="mt-0.5 text-xs text-gray-500">
+                      <p className="mt-0.5 text-xs text-muted">
                         {interpolate(
                           t(
                             storageEstimate.quota > 0
@@ -818,7 +816,7 @@ export default function SavedPage() {
                       onClick={() => void backUp()}
                       className={buttonClass({ variant: "secondary" })}
                     >
-                      <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
+                      <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4 text-muted" />
                       {t("saved.backup")}
                     </button>
                     <CopyButton
@@ -831,10 +829,7 @@ export default function SavedPage() {
                       disabled={copyTooLarge}
                       variant="secondary"
                       icon={
-                        <ClipboardDocumentIcon
-                          aria-hidden="true"
-                          className="h-4 w-4 text-gray-500"
-                        />
+                        <ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-muted" />
                       }
                     />
                   </div>

@@ -79,16 +79,16 @@ export default function ChallengeBanner({
   const { t, lang } = useI18n();
   const met = status === "met";
   const tone = met
-    ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+    ? "border-second-tint bg-second-tint text-main"
     : counts
-      ? "border-violet-200 bg-violet-50 text-violet-950"
-      : "border-gray-200 bg-gray-50 text-gray-800";
-  const labelClass = met ? "text-emerald-800" : counts ? "text-violet-800" : "text-gray-600";
+      ? "border-first-tint bg-first-tint text-main"
+      : "border-line bg-white text-main";
+  const labelClass = met ? "text-second" : counts ? "text-main" : "text-muted";
 
   return (
     <section
       aria-labelledby="challenge-banner-label"
-      className={`mt-5 rounded-xl border px-4 py-3 ${tone}`}
+      className={`mt-5 rounded-sheet border px-4 py-3 ${tone}`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p id="challenge-banner-label" className={`${eyebrowClass} ${labelClass}`}>

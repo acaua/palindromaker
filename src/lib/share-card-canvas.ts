@@ -1,4 +1,3 @@
-import { CENTER_BACKGROUND, MIRROR_BACKGROUND, PIVOT_BACKGROUND } from "@/lib/letter-palette";
 import { CARD_LOOK_STYLES, cardFont, cardSpecFor } from "@/lib/share-card";
 import type { CardLook, CardLookStyle, ShareCardModel } from "@/lib/share-card";
 
@@ -37,9 +36,7 @@ export interface CardLookPalette {
   qrInk: string;
 }
 
-// Each look owns its full colour story. Paper reuses the app's own highlight
-// colours when a document is available, so the card stays in step with the
-// editor; the other looks carry explicit palettes.
+// Each look owns its full colour story.
 export const CARD_LOOK_PALETTES: Record<CardLook, CardLookPalette> = {
   paper: {
     background: CARD_PAPER,
@@ -84,17 +81,18 @@ const paletteFor = (model: ShareCardModel, colors: CardColors): CardLookPalette 
     ? { ...CARD_LOOK_PALETTES.paper, fills: colors }
     : CARD_LOOK_PALETTES[model.look];
 
+// The highlight colours the app had before the two inks (ADR-0019). The card
+// keeps them until its looks are redrawn.
 const PROBE_CLASSES: Array<[keyof CardColors, string]> = [
-  ["center", CENTER_BACKGROUND],
-  ["pivot", PIVOT_BACKGROUND],
-  ["mirror", MIRROR_BACKGROUND],
+  ["center", "bg-blue-200"],
+  ["pivot", "bg-purple-200"],
+  ["mirror", "bg-purple-400"],
 ];
 
 const usableColor = (value: string): boolean =>
   value !== "" && value !== "transparent" && value !== "rgba(0, 0, 0, 0)";
 
-// Read the app's actual highlight colors, so the canvas cannot drift from the
-// classes the editor and reader paint with. The swatches are mounted
+// Read the palette's values as this browser resolves them. The swatches are mounted
 // off-screen, measured and removed in one synchronous pass.
 export const resolveCardColors = (doc?: Document): CardColors => {
   const documentRef = doc ?? (typeof document === "undefined" ? undefined : document);

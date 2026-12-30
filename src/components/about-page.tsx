@@ -21,20 +21,20 @@ function SamplePalindrome({ lang, caption }: { lang: UiLanguage; caption: string
   const text = sampleContent(lang);
   const analysis = useMemo(() => analyzeReaderText(text), [text]);
   return (
-    <figure className="rounded-lg border border-gray-100 bg-gray-50/60 px-3 py-2 md:px-4 md:py-3">
-      <figcaption className="text-xs text-gray-500">{caption}</figcaption>
+    <figure className="rounded-sheet bg-white px-4 py-3 md:px-6 md:py-4">
+      <figcaption className="text-xs text-muted">{caption}</figcaption>
       <Link
         to="/p"
         hash={textHash(text)}
         aria-label={text}
-        className="mt-1 flex font-mono text-base leading-7 tracking-wide text-gray-900 underline decoration-gray-400 underline-offset-4 hover:decoration-gray-900 md:text-lg md:leading-8 max-md:min-h-11 max-md:items-center"
+        className="mt-1 flex palindrome-text text-xl leading-8 text-main underline decoration-off underline-offset-4 hover:decoration-main md:text-2xl md:leading-10 max-md:min-h-11 max-md:items-center"
       >
         {analysis.lines.map((line) => (
           <span key={line.id} className="block">
             {line.graphemes.map((grapheme) => (
               <span
                 key={grapheme.index}
-                className={letterClasses({ center: grapheme.role.center, gap: grapheme.role.gap })}
+                className={letterClasses({ ink: grapheme.role.ink, center: grapheme.role.center })}
               >
                 {grapheme.value}
               </span>
@@ -56,7 +56,7 @@ export default function AboutPage() {
     <ReaderMain>
       <div className="mx-auto w-full max-w-3xl">
         <PageHeading>{t("about.title")}</PageHeading>
-        <div className="mt-4 space-y-4 text-sm leading-6 text-gray-600 md:mt-5 md:text-base md:leading-7">
+        <div className="mt-4 space-y-4 text-sm leading-6 text-muted md:mt-5 md:text-base md:leading-7">
           <p>{t("about.body1")}</p>
           <SamplePalindrome lang={lang} caption={t("about.sample")} />
           <p>{t("about.body2")}</p>
@@ -70,11 +70,11 @@ export default function AboutPage() {
               {t("about.source")}
             </a>
           </div>
-          <section aria-labelledby="about-feedback" className="mt-8 border-t border-gray-200 pt-5">
-            <h2 id="about-feedback" className="text-base font-semibold text-gray-900 md:text-lg">
+          <section aria-labelledby="about-feedback" className="mt-8 border-t border-line pt-5">
+            <h2 id="about-feedback" className="text-base font-semibold text-main md:text-lg">
               {t("about.feedbackTitle")}
             </h2>
-            <p className="mt-2 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+            <p className="mt-2 text-sm leading-6 text-muted md:text-base md:leading-7">
               {t("about.feedbackBody")}
             </p>
             <a
@@ -84,11 +84,11 @@ export default function AboutPage() {
               {t("nav.feedback")}
             </a>
           </section>
-          <section className="mt-8 border-t border-gray-200 pt-5">
-            <h2 className="text-base font-semibold text-gray-900 md:text-lg">
+          <section className="mt-8 border-t border-line pt-5">
+            <h2 className="text-base font-semibold text-main md:text-lg">
               {t("about.licensesTitle")}
             </h2>
-            <div className="mt-2 space-y-2 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+            <div className="mt-2 space-y-2 text-sm leading-6 text-muted md:text-base md:leading-7">
               <p>{t("about.codeLicense")}</p>
               <p>{t("about.dataLicense")}</p>
               <p>{t("about.privacy")}</p>

@@ -31,10 +31,8 @@ const LOOK_LABELS: Record<CardLook, MessageKey> = {
 };
 
 const optionClass = (selected: boolean): string =>
-  `flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition max-md:min-h-11 ${
-    selected
-      ? "border-violet-600 bg-violet-50 text-violet-700"
-      : "border-gray-200 text-gray-700 hover:bg-gray-50"
+  `flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition max-md:min-h-11 ${
+    selected ? "border-main bg-first-tint text-main" : "border-line text-main hover:bg-wash"
   }`;
 
 // getContext("2d") can throw as well as return null; either way the dialog
@@ -193,10 +191,10 @@ export default function ShareCardDialog({
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={onDialogClick}
-      className="m-auto w-[min(94vw,42rem)] max-w-none rounded-2xl border border-gray-200 bg-white p-0 text-gray-900 shadow-2xl backdrop:bg-black/50"
+      className="m-auto w-[min(94vw,42rem)] max-w-none rounded-sheet bg-white p-0 text-main shadow-pop backdrop:bg-main/50"
     >
       <div className="flex max-h-[92dvh] flex-col">
-        <header className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
+        <header className="flex items-center gap-3 border-b border-line px-4 py-3">
           <h2
             id={titleId}
             ref={headingRef}
@@ -221,11 +219,11 @@ export default function ShareCardDialog({
             ref={canvasRef}
             role="img"
             aria-label={interpolate(t("share.imageAlt"), { text })}
-            className="mx-auto block h-auto max-h-[50dvh] w-auto max-w-full rounded-lg shadow-[0_1px_3px_rgba(0,0,0,0.08),0_18px_40px_-18px_rgba(0,0,0,0.3)]"
+            className="mx-auto block h-auto max-h-[50dvh] w-auto max-w-full rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.08),0_18px_40px_-18px_rgba(0,0,0,0.3)]"
           />
 
           <fieldset className="mt-4">
-            <legend className={`${eyebrowClass} text-gray-500`}>{t("share.imageLook")}</legend>
+            <legend className={`${eyebrowClass} text-muted`}>{t("share.imageLook")}</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {CARD_LOOKS.map((value) => {
                 const selected = look === value;
@@ -240,7 +238,7 @@ export default function ShareCardDialog({
                         resetCopy();
                         setLook(value);
                       }}
-                      className="accent-violet-600"
+                      className="accent-main"
                     />
                     {t(LOOK_LABELS[value])}
                   </label>
@@ -250,7 +248,7 @@ export default function ShareCardDialog({
           </fieldset>
 
           <fieldset className="mt-4">
-            <legend className={`${eyebrowClass} text-gray-500`}>{t("share.imageRatio")}</legend>
+            <legend className={`${eyebrowClass} text-muted`}>{t("share.imageRatio")}</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {(["portrait", "landscape"] as const).map((value) => {
                 const selected = format === value;
@@ -265,7 +263,7 @@ export default function ShareCardDialog({
                         resetCopy();
                         setFormat(value);
                       }}
-                      className="accent-violet-600"
+                      className="accent-main"
                     />
                     {value === "portrait" ? t("share.imagePortrait") : t("share.imageLandscape")}
                   </label>
@@ -275,7 +273,7 @@ export default function ShareCardDialog({
           </fieldset>
 
           <div className="mt-4">
-            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700 max-md:min-h-11">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-main max-md:min-h-11">
               <input
                 type="checkbox"
                 aria-describedby={qrHintId}
@@ -284,15 +282,15 @@ export default function ShareCardDialog({
                   resetCopy();
                   setQrEnabled(event.target.checked);
                 }}
-                className="h-4 w-4 accent-violet-600"
+                className="h-4 w-4 accent-main"
               />
               {t("share.qr")}
             </label>
-            <p id={qrHintId} className="mt-0.5 pl-6 text-xs text-gray-500">
+            <p id={qrHintId} className="mt-0.5 pl-6 text-xs text-muted">
               {t("share.qrHint")}
             </p>
             {qrUnavailable && (
-              <p role="status" className="mt-1 pl-6 text-xs text-amber-700">
+              <p role="status" className="mt-1 pl-6 text-xs text-amber-800">
                 {t("share.qrUnavailable")}
               </p>
             )}
@@ -310,7 +308,7 @@ export default function ShareCardDialog({
           )}
         </div>
 
-        <footer className="flex flex-wrap items-center gap-2 border-t border-gray-100 bg-gray-50/50 px-4 py-3">
+        <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-wash px-4 py-3">
           <button type="button" onClick={download} disabled={failed} className={buttonClass()}>
             <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4" />
             {t("share.imageDownload")}
@@ -322,7 +320,7 @@ export default function ShareCardDialog({
               disabled={failed}
               className={buttonClass({ variant: "secondary" })}
             >
-              <ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />
+              <ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-muted" />
               {copyState === "copied" ? t("share.imageCopied") : t("share.imageCopy")}
             </button>
           )}

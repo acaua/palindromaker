@@ -17,10 +17,10 @@ export default function RouteError({ reset, error }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    <main className="flex flex-1 flex-col bg-paper px-5 py-10">
+    <main className="flex flex-1 flex-col bg-page px-5 py-10">
       <div className="m-auto w-full max-w-3xl">
         <PageHeading>{t("error.generic.title")}</PageHeading>
-        <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+        <p className="mt-4 text-sm leading-6 text-muted md:text-base md:leading-7">
           {t("error.generic.body")}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">

@@ -29,11 +29,22 @@ export interface LetterSpace {
   gap: [number, number] | undefined;
   gapText: [number, number] | undefined;
   isPalindrome: boolean;
+  // where each ink applies, in normalized text indexes: the first ink before
+  // `firstEnd`, the second from `secondStart`. They meet in a palindrome and
+  // stand on either side of the Gap otherwise. Undefined without letters.
+  inks: { firstEnd: number; secondStart: number } | undefined;
   // normalized text index -> letter ordinal
   ordinalAt: Array<number | undefined>;
   // letter ordinal -> normalized text index
   textAt: number[];
 }
+
+// the two halves of a matched text, by the color they are written in
+export type Ink = "first" | "second";
+
+// a lone center belongs to the first half
+export const inkOf = (letters: readonly Letter[], ordinal: number): Ink =>
+  ordinal < letters.length / 2 ? "first" : "second";
 
 // which half of the Center a letter plays; a lone center is both halves at
 // once. The palette paints these roles, it does not decide them.
@@ -83,12 +94,24 @@ export const buildLetterSpace = (
     return start === undefined || end === undefined ? undefined : [start, end];
   };
 
+  // punctuation goes with its half: the second starts at the second center
+  // letter, or right after a lone one
+  const after = (index: number) => index + ((normalized.codePointAt(index) ?? 0) > 0xffff ? 2 : 1);
+  const inksFor = (): LetterSpace["inks"] => {
+    if (result.gap) return { firstEnd: result.gap[0], secondStart: after(result.gap[1]) };
+    if (!result.center) return undefined;
+    const [start, end] = result.center;
+    const turn = start === end ? after(end) : end;
+    return { firstEnd: turn, secondStart: turn };
+  };
+
   return {
     letters,
     center: result.center ? toOrdinals(result.center) : undefined,
     gap: result.gap ? toOrdinals(result.gap) : undefined,
     gapText: result.gap,
     isPalindrome: result.isPalindrome,
+    inks: inksFor(),
     ordinalAt,
     textAt,
   };

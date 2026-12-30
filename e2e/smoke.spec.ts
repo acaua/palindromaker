@@ -7,7 +7,7 @@ import { editor, loadExample, reader, replaceAll, shareUrl } from "./helpers";
 // A small cross-browser contract: the core editor, mirror editing, the
 // reader and the automatic accessibility audit. The full suite stays on
 // Chromium; Firefox, WebKit and mobile Safari run this file only.
-const greenStatus = (page: Page) => page.locator('span[role="status"].text-green-700');
+const greenStatus = (page: Page) => page.locator('span[role="status"].text-second');
 const lettersLeft = (page: Page) => page.locator("[data-letters-left]");
 
 test.beforeEach(async ({ page }) => {

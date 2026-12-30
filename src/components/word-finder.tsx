@@ -40,14 +40,14 @@ const ExampleSearches = ({
 }) => {
   const { t } = useI18n();
   return (
-    <div className="flex flex-wrap items-center gap-2 px-4 pb-4 text-sm text-gray-500">
+    <div className="flex flex-wrap items-center gap-2 px-4 pb-4 text-sm text-muted">
       <span>{t("finder.examples")}</span>
       {EXAMPLE_SEARCHES[language].map((word) => (
         <button
           key={word}
           type="button"
           onClick={() => onPick(word)}
-          className="cursor-pointer rounded-full bg-gray-100 px-3 py-1 font-mono text-gray-700 transition hover:bg-violet-50 hover:text-violet-700 max-md:min-h-11"
+          className="cursor-pointer rounded-full bg-page px-3 py-1 font-medium text-main transition hover:bg-second-tint hover:text-second max-md:min-h-11"
         >
           {word}
         </button>
@@ -60,7 +60,7 @@ const ExampleSearches = ({
 // no-match lines; every one is a live region so the panel speaks while its
 // results change
 const FinderNote = ({ children }: { children: ReactNode }) => (
-  <p role="status" className="px-4 pb-4 text-sm text-gray-500">
+  <p role="status" className="px-4 pb-4 text-sm text-muted">
     {children}
   </p>
 );
@@ -182,10 +182,10 @@ export default function WordFinder({
       ref={panelRef}
       id="word-finder-panel"
       aria-label={t("finder.aria")}
-      className={`z-20 mt-5 flex scroll-mt-16 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200/60 xl:bottom-12 xl:mt-0 ${dockedRailClass}`}
+      className={`z-20 mt-5 flex scroll-mt-16 flex-col overflow-hidden rounded-sheet bg-white xl:bottom-12 xl:mt-0 ${dockedRailClass}`}
     >
-      <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-5 py-3.5">
-        <span className="font-semibold text-gray-900">{t("findWords")}</span>
+      <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
+        <span className="font-semibold text-main">{t("findWords")}</span>
         <button
           type="button"
           aria-label={t("finder.close")}
@@ -209,7 +209,7 @@ export default function WordFinder({
 
         <p
           className={`px-4 pb-3 text-xs ${
-            insertMode === "paused" ? "text-amber-700" : "text-gray-500"
+            insertMode === "paused" ? "text-amber-800" : "text-muted"
           }`}
         >
           {t(insertHintKeys[insertMode])}

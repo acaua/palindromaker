@@ -77,7 +77,7 @@ Mark each `pass`, `fail`, or `n/a`, and note the actual result.
 - `/explore`: results load or the offline/Save-Data state explains itself; axe-level layout (no horizontal scroll, taps work).
 - `/saved`: search, star/unstar, delete + undo/Recently deleted, and restore.
 - Alpha polish (PR #76): `/saved` opens on All, newest first; the editor's
-  title lines up with the tagline; the color legend stacks into three rows; the
+  title lines up with the tagline; the
   daily challenge's language picker sits inside its card.
 
 ## Reporting

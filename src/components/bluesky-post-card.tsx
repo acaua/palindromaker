@@ -47,41 +47,41 @@ export default function BlueskyPostCard({
   const hasEngagement = engagement.some(({ value }) => value > 0);
 
   return (
-    <li className="flex min-w-0 flex-col rounded-xl bg-white p-4 shadow-card-soft">
+    <li className="flex min-w-0 flex-col rounded-sheet bg-white p-4">
       <header className="flex items-center gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-gray-900">
+          <p className="truncate text-sm font-semibold text-main">
             {post.author.displayName ?? `@${post.author.handle}`}
           </p>
           {linkAuthor ? (
             <Link
               to="/explore"
               search={{ account: post.author.did }}
-              className="flex items-center text-xs text-gray-500 hover:text-violet-700 max-md:min-h-11"
+              className="flex items-center text-xs text-muted hover:text-second max-md:min-h-11"
             >
               <span className="truncate min-w-0">@{post.author.handle}</span>
             </Link>
           ) : (
-            <p className="truncate text-xs text-gray-500">@{post.author.handle}</p>
+            <p className="truncate text-xs text-muted">@{post.author.handle}</p>
           )}
         </div>
         {view.palindrome && (
-          <span className="ml-auto shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
+          <span className="ml-auto shrink-0 rounded-full bg-second-tint px-2 py-0.5 text-xs font-medium text-second">
             {t("post.palindromeBadge")}
           </span>
         )}
       </header>
       {showPalindrome && view.palindrome && (
-        <div className="mt-2 rounded-lg bg-emerald-50 px-3 py-2">
-          <p className="text-xs font-medium text-emerald-800">{t("post.palindromeLabel")}</p>
-          <p className="mt-1 font-mono text-sm break-words text-emerald-950">{view.palindrome}</p>
+        <div className="mt-2 rounded-xl bg-second-tint px-3 py-2">
+          <p className="text-xs font-medium text-second">{t("post.palindromeLabel")}</p>
+          <p className="mt-1 palindrome-text text-base break-words text-main">{view.palindrome}</p>
         </div>
       )}
-      <p className="mt-2 line-clamp-6 text-sm whitespace-pre-wrap break-words text-gray-700">
+      <p className="mt-2 line-clamp-6 text-sm whitespace-pre-wrap break-words text-main">
         {showPalindrome && <span className="sr-only">{t("post.originalLabel")}: </span>}
         {view.segments.map((segment) =>
           segment.annotation ? (
-            <span key={segment.start} className="text-gray-500">
+            <span key={segment.start} className="text-muted">
               {segment.text}
             </span>
           ) : (
@@ -91,12 +91,12 @@ export default function BlueskyPostCard({
       </p>
       <div className="mt-auto pt-3">
         {relative && (
-          <time dateTime={post.createdAt} className="block text-xs text-gray-500">
+          <time dateTime={post.createdAt} className="block text-xs text-muted">
             {relative}
           </time>
         )}
         {hasEngagement && (
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             {engagement.map(({ key, label, value, icon }) =>
               value > 0 ? (
                 <span key={key} className="inline-flex items-center gap-1">
@@ -112,7 +112,7 @@ export default function BlueskyPostCard({
           to="/p"
           hash={postHash(post.uri)}
           aria-label={`${actionLabel} — @${post.author.handle}`}
-          className="mt-2 flex w-full cursor-pointer items-center justify-center rounded-lg bg-violet-50 px-3 py-2 text-sm font-medium text-violet-700 transition hover:bg-violet-100 max-md:min-h-11"
+          className="mt-2 flex w-full cursor-pointer items-center justify-center rounded-full bg-page px-3 py-2 text-sm font-medium text-second transition hover:bg-second-tint max-md:min-h-11"
         >
           {actionLabel}
         </Link>

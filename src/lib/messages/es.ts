@@ -13,7 +13,7 @@ export const es: Table = {
   "about.body1":
     "Palindromaker es un editor de palíndromos: frases que se leen igual al derecho y al revés. Los espacios, la puntuación, los acentos y las mayúsculas no cuentan; solo las letras.",
   "about.body2":
-    "Mientras escribes, el editor va coloreando el espejo: el centro se pone azul, la letra que refleja tu cursor aparece en morado, y el tramo aún sin pareja se pone ámbar. Con «Reflejar al escribir» activado, cada letra que escribes aparece también en su posición simétrica — así el palíndromo sigue siendo palíndromo mientras escribes.",
+    "Mientras escribes, el editor muestra el espejo: la primera mitad es violeta, la segunda es verde y un palíndromo terminado lleva un bloque sólido en el centro. La letra junto al cursor y la que la refleja aparecen subrayadas y con fondo de color, y el tramo aún sin pareja se pone ámbar. Con «Reflejar al escribir» activado, cada letra que escribes aparece también en su posición simétrica — así el palíndromo sigue siendo palíndromo mientras escribes.",
   "about.body3":
     "El buscador de palabras consulta sus diccionarios; con «Reflejar al escribir» activado, la palabra que eliges entra en la posición del cursor y también en el espejo. Tu texto y tus preferencias se quedan en tu navegador — nada de lo que escribes sale de él.",
   "about.body4":
@@ -37,6 +37,7 @@ export const es: Table = {
   "status.startTyping": "Empieza a escribir",
   "status.palindrome": "Palíndromo",
   "status.notPalindrome": "No es un palíndromo",
+  "status.clash": "«{a}» y «{b}» no coinciden",
   "status.unfinished": "Todavía no es un palíndromo",
   "status.leftOne": "Falta {count} letra por emparejar",
   "status.leftMany": "Faltan {count} letras por emparejar",
@@ -78,11 +79,6 @@ export const es: Table = {
   "finder.mirror": "Espejo",
   "finder.resultOne": "{count} resultado",
   "finder.resultMany": "{count} resultados",
-  "legend.editorAria": "leyenda del editor",
-  "legend.center": "centro del palíndromo",
-  "legend.breaks": "todavía rompe la simetría",
-  "legend.toMatch": "aún sin pareja",
-  "legend.caretMirror": "espejo de tu cursor",
   "legend.pair": "su espejo también es una palabra",
   "legend.palindromeWord": "la palabra es un palíndromo",
   "openElsewhere.title": "Este palíndromo está abierto en otra pestaña",
@@ -150,20 +146,15 @@ export const es: Table = {
   "reader.pairLabel": "Par {n} de {m}",
   "reader.stepperIdle": "Elige un par",
   "reader.centerPair": "Par central",
-  "reader.legendMirror": "par espejo actual",
-  "reader.legendAria": "leyenda del lector",
   "reader.empty.title": "Nada compartido aquí",
   "reader.empty.body":
     "Este enlace no apunta a un palíndromo. Pide un nuevo enlace o escribe el tuyo.",
   "reader.back": "Crea tu propio palíndromo",
   "nav.explore": "Explorar",
-  "nav.discover": "Descubrir",
   "daily.title": "Palíndromo del día",
   "daily.open": "Abrir publicación",
-  "explore.title": "Palíndromos en Bluesky",
+  "explore.subtitle": "Palíndromos en Bluesky",
   "explore.openPanel": "Abrir una publicación o cuenta",
-  "explore.hint":
-    "Palíndromos encontrados en publicaciones públicas etiquetadas con los hashtags de palíndromo.",
   "explore.sortTop": "Populares",
   "explore.sortRecent": "Recientes",
   "explore.sort": "Ordenar publicaciones",

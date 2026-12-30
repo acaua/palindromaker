@@ -19,12 +19,12 @@ export interface MirrorMatchMarker {
 export const MIRROR_MATCH_MARKERS: Record<MarkerKind, MirrorMatchMarker> = {
   pair: {
     Icon: ArrowsRightLeftIcon,
-    className: "text-purple-700",
+    className: "text-first",
     key: "legend.pair",
   },
   palindrome: {
     Icon: CheckCircleIcon,
-    className: "text-green-700",
+    className: "text-second",
     key: "legend.palindromeWord",
   },
 };

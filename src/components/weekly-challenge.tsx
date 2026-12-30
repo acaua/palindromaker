@@ -8,7 +8,7 @@ import { interpolate } from "@/lib/i18n";
 const LIGA_AGIL_URL = "https://bsky.app/profile/ligaagil.bsky.social";
 
 const linkClass =
-  "rounded font-medium text-violet-700 underline-offset-2 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center";
+  "rounded font-medium text-second underline-offset-2 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center";
 
 const PAST = [...COMMUNITY_PACK.challenges].sort((left, right) => right.number - left.number);
 
@@ -19,10 +19,10 @@ export default function WeeklyChallenge() {
   const { t } = useI18n();
   return (
     <section aria-labelledby="weekly-challenge" className={`mt-5 p-5 md:mt-6 md:p-6 ${cardClass}`}>
-      <h2 id="weekly-challenge" className="text-lg font-semibold text-gray-900 md:text-xl">
+      <h2 id="weekly-challenge" className="text-lg font-semibold text-main md:text-xl">
         {t("community.title")}
       </h2>
-      <p className="mt-2 text-sm leading-6 text-gray-600">{t("community.hint")}</p>
+      <p className="mt-2 text-sm leading-6 text-muted">{t("community.hint")}</p>
       <div className="mt-4 flex flex-wrap gap-3">
         <a
           href={LIGA_AGIL_URL}
@@ -37,7 +37,7 @@ export default function WeeklyChallenge() {
         </Link>
       </div>
       <details className="mt-3">
-        <summary className="cursor-pointer text-sm font-medium text-gray-700 max-md:min-h-11 max-md:py-3">
+        <summary className="cursor-pointer text-sm font-medium text-main max-md:min-h-11 max-md:py-3">
           {t("community.past")}
         </summary>
         <ul className="mt-2 space-y-2 text-sm max-md:space-y-0">
