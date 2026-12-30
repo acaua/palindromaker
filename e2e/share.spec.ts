@@ -11,7 +11,14 @@ import {
   saved,
   shareUrl,
   typeText,
+  writeFreely,
 } from "./helpers";
+import { de } from "@/lib/messages/de";
+import { en } from "@/lib/messages/en";
+import { es } from "@/lib/messages/es";
+import { fr } from "@/lib/messages/fr";
+import { it } from "@/lib/messages/it";
+import { pt } from "@/lib/messages/pt";
 import { SAMPLE_CONTENT } from "@/lib/sample";
 
 // clipboard access has to be granted for the suite to observe what the
@@ -98,12 +105,47 @@ test("the image dialog stays usable on a short phone", async ({ page }) => {
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 
   // the taller controls live inside the dialog's scrollable body
-  const look = dialog.getByLabel("Violet");
+  const look = dialog.getByLabel("Poster");
   await look.scrollIntoViewIfNeeded();
   await look.check();
   await expect(look).toBeChecked();
   await expectNoHorizontalOverflow(page);
 });
+
+for (const [locale, messages] of Object.entries({ pt, en, es, fr, it, de })) {
+  test.describe(`the image dialog in ${locale}`, () => {
+    test.use({ locale, viewport: { width: 320, height: 568 } });
+
+    test("fits the narrowest phone, with controls large enough to tap", async ({ page }) => {
+      await page.goto("/");
+      await writeFreely(page);
+      // not a click: in some languages the example's button is in its way
+      await editor(page).focus();
+      await typeText(page, "Ana");
+      await page.getByRole("button", { name: messages["share.label"], exact: true }).click();
+      await page.getByRole("button", { name: messages["share.image"], exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("radio")).toHaveCount(10);
+      await animationsDone(page);
+
+      for (const control of await dialog.locator("label, button").all()) {
+        const box = await control.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+        expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(320);
+      }
+      // the dialog itself does not scroll sideways, and no label is cut
+      const overflowing = await dialog.evaluate((element) =>
+        [element, ...element.querySelectorAll("div, label, button, h2, p")]
+          .filter((node) => node.scrollWidth > node.clientWidth + 1 && node.clientWidth > 1)
+          .map((node) => node.textContent),
+      );
+      expect(overflowing).toEqual([]);
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations).toEqual([]);
+    });
+  });
+}
 
 test("share as image opens a card and downloads it", async ({ page }) => {
   await page.goto("/");
@@ -113,30 +155,33 @@ test("share as image opens a card and downloads it", async ({ page }) => {
 
   await expect(canvas).toHaveAttribute("width", "1080");
   await expect(canvas).toHaveAttribute("height", "1350");
-  // the card was actually painted
-  const painted = await canvas.evaluate((element) => {
-    const node = element as HTMLCanvasElement;
-    const context = node.getContext("2d");
-    if (!context) return false;
-    const { data } = context.getImageData(0, 0, node.width, node.height);
-    let dark = 0;
-    for (let index = 0; index < data.length; index += 4) {
-      if (data[index] < 40 && data[index + 1] < 40 && data[index + 2] < 40) dark += 1;
-    }
-    return dark > 500;
-  });
-  expect(painted).toBe(true);
+  // the card was actually painted: the fold's two colors, with white letters
+  const pixel = (x: number, y: number) =>
+    canvas.evaluate(
+      (element, at) => {
+        const context = (element as HTMLCanvasElement).getContext("2d");
+        return [...(context?.getImageData(at.x, at.y, 1, 1).data ?? [])].slice(0, 3);
+      },
+      { x, y },
+    );
+  await expect.poll(() => pixel(20, 20)).toEqual([76, 29, 149]);
+  expect(await pixel(20, 1330)).toEqual([11, 110, 95]);
 
-  // QR codes are opt-in: the bottom-right QR area stays clean until asked
+  await dialog.getByRole("radio", { name: "Blue and orange" }).check();
+  await expect.poll(() => pixel(20, 20)).toEqual([22, 55, 122]);
+  await dialog.getByRole("radio", { name: "Violet and green" }).check();
+  await expect.poll(() => pixel(20, 20)).toEqual([76, 29, 149]);
+
+  // QR codes are opt-in: the bottom-right corner has no dark modules until asked
   const qrInk = () =>
     canvas.evaluate((element) => {
-      const node = element as HTMLCanvasElement;
-      const context = node.getContext("2d");
+      const context = (element as HTMLCanvasElement).getContext("2d");
       if (!context) return -1;
       const { data } = context.getImageData(752, 1022, 240, 240);
       let dark = 0;
       for (let index = 0; index < data.length; index += 4) {
-        if (data[index] < 40 && data[index + 1] < 40 && data[index + 2] < 40) dark += 1;
+        // #4c1d95: little green, which neither the background nor white has
+        if (data[index + 1] < 40) dark += 1;
       }
       return dark;
     });
@@ -145,6 +190,10 @@ test("share as image opens a card and downloads it", async ({ page }) => {
   expect(await qrInk()).toBe(0);
   await qrToggle.check();
   await expect.poll(qrInk).toBeGreaterThan(1000);
+
+  // a text on one line can also be drawn with its arcs
+  await dialog.getByLabel("Arcs").check();
+  await expect.poll(() => pixel(20, 20)).toEqual([227, 239, 236]);
 
   await dialog.getByLabel("Landscape (16:9)").check();
   await expect(canvas).toHaveAttribute("width", "1200");

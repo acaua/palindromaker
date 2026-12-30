@@ -1,21 +1,22 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-vi.mock("@/lib/share-card-canvas", () => ({
-  CARD_FILE_NAME: "palindromaker.png",
+vi.mock("@/lib/share-card-canvas", async (original) => ({
+  ...(await original<typeof import("@/lib/share-card-canvas")>()),
   paintShareCard: vi.fn(),
-  resolveCardColors: () => ({ center: "#c", pivot: "#p", mirror: "#m" }),
+  cardFontReady: vi.fn(() => true),
+  loadCardFont: vi.fn(() => Promise.resolve()),
   downloadBlob: vi.fn(),
 }));
 vi.mock("@/lib/share-card-qr", () => ({ buildCardQr: vi.fn(() => null) }));
 
 import ShareCardDialog from "@/components/share-card-dialog";
-import { downloadBlob, paintShareCard } from "@/lib/share-card-canvas";
+import { cardFontReady, downloadBlob, loadCardFont, paintShareCard } from "@/lib/share-card-canvas";
 import { buildCardQr } from "@/lib/share-card-qr";
 
 const measureContext = {
   font: "",
-  measureText: (text: string) => ({ width: text.length * 12 }),
+  measureText: vi.fn((text: string) => ({ width: text.length * 12 })),
 };
 
 const stubClipboard = (write: (items: ClipboardItem[]) => Promise<void>) => {
@@ -32,14 +33,8 @@ const stubClipboard = (write: (items: ClipboardItem[]) => Promise<void>) => {
   });
 };
 
-const renderDialog = (onClose: () => void = vi.fn()) =>
-  render(
-    <ShareCardDialog
-      text="A grama é amarga"
-      origin="https://palindromaker.test"
-      onClose={onClose}
-    />,
-  );
+const renderDialog = (onClose: () => void = vi.fn(), text = "A grama é amarga") =>
+  render(<ShareCardDialog text={text} origin="https://palindromaker.test" onClose={onClose} />);
 
 const canvasOf = () => document.querySelector("dialog canvas") as HTMLCanvasElement | null;
 
@@ -48,6 +43,7 @@ describe("ShareCardDialog", () => {
     vi.mocked(buildCardQr).mockReset();
     vi.mocked(buildCardQr).mockReturnValue(null);
     vi.mocked(paintShareCard).mockClear();
+    measureContext.measureText.mockImplementation((text) => ({ width: text.length * 12 }));
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
       () => measureContext as unknown as CanvasRenderingContext2D,
     );
@@ -109,17 +105,75 @@ describe("ShareCardDialog", () => {
     expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].qr).toBeNull();
   });
 
-  test("offers all four looks and repaints when one is chosen", () => {
+  test("offers the three looks and repaints when one is chosen", () => {
     renderDialog();
 
-    for (const label of ["Paper", "Violet", "Editorial", "Ink"]) {
+    for (const label of ["The fold", "Poster", "Arcs"]) {
       expect(screen.getByLabelText(label)).not.toBeNull();
     }
-    expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].look).toBe("paper");
+    expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].look).toBe("fold");
 
-    fireEvent.click(screen.getByLabelText("Violet"));
+    fireEvent.click(screen.getByLabelText("Poster"));
 
-    expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].look).toBe("violet");
+    expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[1].look).toBe("poster");
+  });
+
+  test("repaints the same layout in the chosen colors", () => {
+    renderDialog();
+    expect(vi.mocked(paintShareCard).mock.calls.at(-1)?.[2]).toBe("violet");
+    const layout = vi.mocked(paintShareCard).mock.calls.at(-1)?.[1];
+
+    fireEvent.click(screen.getByRole("radio", { name: "Blue and orange" }));
+
+    const last = vi.mocked(paintShareCard).mock.calls.at(-1);
+    expect(last?.[2]).toBe("blue");
+    expect(last?.[1]).toBe(layout);
+  });
+
+  test("leaves Arcs out for a text that takes several lines", () => {
+    renderDialog(vi.fn(), "never odd or even ".repeat(9).trim());
+
+    expect(screen.getByLabelText("Poster")).not.toBeNull();
+    expect(screen.queryByLabelText("Arcs")).toBeNull();
+  });
+
+  test("a shape too narrow for Arcs shows the fold until the other is back", () => {
+    // narrow letters: 78 fit on a landscape line, and 67 on a portrait one
+    measureContext.measureText.mockImplementation((text) => ({
+      width: text.length * 28,
+    }));
+    renderDialog(vi.fn(), "a".repeat(72));
+    const checked = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).checked;
+
+    expect(screen.queryByLabelText("Arcs")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Landscape (16:9)"));
+    fireEvent.click(screen.getByLabelText("Arcs"));
+    expect(checked("Arcs")).toBe(true);
+
+    fireEvent.click(screen.getByLabelText("Portrait (4:5)"));
+    expect(checked("The fold")).toBe(true);
+
+    fireEvent.click(screen.getByLabelText("Landscape (16:9)"));
+    expect(checked("Arcs")).toBe(true);
+  });
+
+  test("waits for the font before it paints or offers the image", async () => {
+    vi.mocked(cardFontReady).mockReturnValueOnce(false);
+    let arrive = () => {};
+    vi.mocked(loadCardFont).mockReturnValueOnce(
+      new Promise((resolve) => {
+        arrive = resolve;
+      }),
+    );
+    renderDialog();
+    const download = screen.getByRole("button", { name: "Download PNG" });
+
+    expect(paintShareCard).not.toHaveBeenCalled();
+    expect(download.hasAttribute("disabled")).toBe(true);
+
+    arrive();
+    await waitFor(() => expect(paintShareCard).toHaveBeenCalled());
+    expect(download.hasAttribute("disabled")).toBe(false);
   });
 
   test("switching the ratio repaints at the other social size", () => {

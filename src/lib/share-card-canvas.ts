@@ -1,205 +1,116 @@
-import { CARD_LOOK_STYLES, cardFont, cardSpecFor } from "@/lib/share-card";
-import type { CardLook, CardLookStyle, ShareCardModel } from "@/lib/share-card";
+import {
+  CARD_BLOCK_ABOVE,
+  CARD_BLOCK_BELOW,
+  CARD_FONT_NAME,
+  CARD_FONT_WEIGHT,
+  CARD_WORDMARK_WEIGHT,
+  cardFont,
+} from "@/lib/share-card";
+import type { CardLine, CardLook, CardQr, CardRun, ShareCardModel } from "@/lib/share-card";
 
-// The card's paint. The layout (wrapping, fitting, highlight spans) is in
+// The card's paint. The layout (wrapping, fitting, the fold) is in
 // share-card.ts; this module only turns a model into pixels and is the only
 // place that touches a canvas.
-export interface CardColors {
-  center: string;
-  pivot: string;
-  mirror: string;
-}
-
-// Tailwind 4 resolves the palette to OKLCH; these fallbacks only matter when
-// the document cannot answer getComputedStyle (tests, a detached document).
-export const FALLBACK_CARD_COLORS: CardColors = {
-  center: "oklch(88.2% 0.059 254.128)",
-  pivot: "oklch(90.2% 0.063 306.703)",
-  mirror: "oklch(71.4% 0.203 305.504)",
-};
-
-export const CARD_PAPER = "#faf7f2";
-export const CARD_INK = "#111827";
-export const CARD_MUTED = "#4b5563";
-export const CARD_QR_INK = "#000000";
-export const CARD_QR_PAPER = "#ffffff";
 
 export const CARD_FILE_NAME = "palindromaker.png";
 
-export interface CardLookPalette {
-  background: string;
-  ink: string;
-  muted: string;
-  wordmark: string;
-  fills: CardColors;
-  qrPaper: string;
-  qrInk: string;
+export const CARD_WHITE = "#ffffff";
+
+// The colors of a card, one ink for each half. Every look writes white on both
+// inks or both inks on white or the page, so a pair must keep its contrast in
+// all of them, and the first ink also draws the QR code; that is why the pairs
+// are ready-made. share-card-canvas.test.ts measures them.
+export interface CardColors {
+  first: string;
+  second: string;
+  // the background of Arcs
+  page: string;
 }
 
-// Each look owns its full colour story.
-export const CARD_LOOK_PALETTES: Record<CardLook, CardLookPalette> = {
-  paper: {
-    background: CARD_PAPER,
-    ink: CARD_INK,
-    muted: CARD_MUTED,
-    wordmark: CARD_MUTED,
-    fills: FALLBACK_CARD_COLORS,
-    qrPaper: CARD_QR_PAPER,
-    qrInk: CARD_QR_INK,
-  },
-  violet: {
-    background: "#3b1d8f",
-    ink: "#ffffff",
-    muted: "rgba(255,255,255,0.78)",
-    wordmark: "rgba(255,255,255,0.9)",
-    fills: { center: "#fbbf24", pivot: "#22d3ee", mirror: "#f472b6" },
-    qrPaper: CARD_QR_PAPER,
-    qrInk: CARD_QR_INK,
-  },
-  editorial: {
-    background: "#f4efe4",
-    ink: "#1c1917",
-    muted: "#57534e",
-    wordmark: "#44403c",
-    fills: { center: "#60a5fa", pivot: "#a78bfa", mirror: "#f472b6" },
-    qrPaper: CARD_QR_PAPER,
-    qrInk: CARD_QR_INK,
-  },
-  ink: {
-    background: "#0b1120",
-    ink: "#f8fafc",
-    muted: "#94a3b8",
-    wordmark: "#cbd5e1",
-    fills: { center: "#38bdf8", pivot: "#a78bfa", mirror: "#fb7185" },
-    qrPaper: CARD_QR_PAPER,
-    qrInk: CARD_QR_INK,
-  },
-};
+export const CARD_PALETTES = {
+  // the app's own, as globals.css names them: a canvas cannot read a CSS
+  // variable, and the test keeps the two in step
+  violet: { first: "#4c1d95", second: "#0b6e5f", page: "#e3efec" },
+  blue: { first: "#16377a", second: "#b0420c", page: "#e9eff8" },
+  berry: { first: "#7d0f3e", second: "#1d5a8c", page: "#f8eaef" },
+  forest: { first: "#14492f", second: "#ad2f6b", page: "#e8f1ea" },
+  black: { first: "#17181d", second: "#5b606c", page: "#eeeef1" },
+} as const satisfies Record<string, CardColors>;
 
-const paletteFor = (model: ShareCardModel, colors: CardColors): CardLookPalette =>
-  model.look === "paper"
-    ? { ...CARD_LOOK_PALETTES.paper, fills: colors }
-    : CARD_LOOK_PALETTES[model.look];
+export type CardPalette = keyof typeof CARD_PALETTES;
+export const CARD_PALETTE_NAMES = Object.keys(CARD_PALETTES) as CardPalette[];
 
-// The highlight colours the app had before the two inks (ADR-0019). The card
-// keeps them until its looks are redrawn.
-const PROBE_CLASSES: Array<[keyof CardColors, string]> = [
-  ["center", "bg-blue-200"],
-  ["pivot", "bg-purple-200"],
-  ["mirror", "bg-purple-400"],
-];
-
-const usableColor = (value: string): boolean =>
-  value !== "" && value !== "transparent" && value !== "rgba(0, 0, 0, 0)";
-
-// Read the palette's values as this browser resolves them. The swatches are mounted
-// off-screen, measured and removed in one synchronous pass.
-export const resolveCardColors = (doc?: Document): CardColors => {
-  const documentRef = doc ?? (typeof document === "undefined" ? undefined : document);
-  const colors: CardColors = { ...FALLBACK_CARD_COLORS };
-  if (!documentRef) return colors;
-
-  const root = documentRef.body ?? documentRef.documentElement;
-  if (!root) return colors;
-
-  const host = documentRef.createElement("div");
-  host.setAttribute("aria-hidden", "true");
-  host.style.cssText = "position:absolute;left:-9999px;top:0;width:0;height:0;overflow:hidden";
-  const probes = PROBE_CLASSES.map(([key, className]) => {
-    const probe = documentRef.createElement("span");
-    probe.className = className;
-    host.append(probe);
-    return [key, probe] as const;
-  });
-  root.append(host);
-
-  try {
-    const view = documentRef.defaultView;
-    if (view) {
-      for (const [key, probe] of probes) {
-        const value = view.getComputedStyle(probe).backgroundColor;
-        if (usableColor(value)) colors[key] = value;
-      }
-    }
-  } finally {
-    host.remove();
-  }
-
-  return colors;
-};
+const backgroundOf = (look: CardLook, colors: CardColors): string =>
+  ({ fold: colors.first, poster: CARD_WHITE, arcs: colors.page })[look];
 
 // the slice of the 2D context the painter uses, so tests can pass a recorder
 export type CardContext = Pick<
   CanvasRenderingContext2D,
-  "fillStyle" | "font" | "textAlign" | "textBaseline" | "fillRect" | "fillText"
+  | "fillStyle"
+  | "strokeStyle"
+  | "lineWidth"
+  | "font"
+  | "textAlign"
+  | "textBaseline"
+  | "fillRect"
+  | "fillText"
+  | "beginPath"
+  | "roundRect"
+  | "ellipse"
+  | "fill"
+  | "stroke"
 >;
 
-const paintBackground = (
-  ctx: CardContext,
+// On the fold every letter is white and the blocks are white with the letter
+// in its ink. Two center letters on the fold itself share the first ink: they
+// are over both colors at once.
+const runColors = (
   model: ShareCardModel,
-  palette: CardLookPalette,
-  style: CardLookStyle,
-): void => {
-  ctx.fillStyle = palette.background;
-  ctx.fillRect(0, 0, model.width, model.height);
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-
-  if (model.look === "violet") {
-    // a huge translucent mirror mark anchors the saturated background
-    ctx.fillStyle = "rgba(255,255,255,0.10)";
-    ctx.font = `700 ${cardFont(Math.round(model.height * 0.36), "sans")}`;
-    ctx.fillText("↔", Math.round(model.width * 0.06), Math.round(model.height * 0.29));
-  } else if (model.look === "editorial") {
-    const spec = cardSpecFor(model.format, model.look);
-    ctx.fillStyle = palette.ink;
-    ctx.fillRect(spec.padX, Math.round(spec.padY * 0.35), 56, 4);
-  } else if (model.look === "ink") {
-    const inset = 26;
-    const thickness = 2;
-    ctx.fillStyle = "rgba(255,255,255,0.10)";
-    ctx.fillRect(inset, inset, model.width - inset * 2, thickness);
-    ctx.fillRect(inset, model.height - inset - thickness, model.width - inset * 2, thickness);
-    ctx.fillRect(inset, inset, thickness, model.height - inset * 2);
-    ctx.fillRect(model.width - inset - thickness, inset, thickness, model.height - inset * 2);
-  }
-
-  ctx.font = cardFont(model.fontSize, style.font);
+  line: CardLine,
+  run: CardRun,
+  colors: CardColors,
+): { text: string; block: string } => {
+  const ink = colors[run.ink];
+  if (model.look !== "fold") return { text: run.center ? CARD_WHITE : ink, block: ink };
+  const onFold = model.foldLine !== null && model.lines[model.foldLine] === line;
+  const blockInk = onFold ? colors.first : ink;
+  return { text: run.center ? blockInk : CARD_WHITE, block: CARD_WHITE };
 };
 
-const paintHighlight = (
-  ctx: CardContext,
-  model: ShareCardModel,
-  palette: CardLookPalette,
-  style: CardLookStyle,
-): void => {
+const paintText = (ctx: CardContext, model: ShareCardModel, colors: CardColors): void => {
   for (const line of model.lines) {
     for (const run of line.runs) {
-      if (!run.fill) continue;
-      ctx.fillStyle = palette.fills[run.fill];
-      if (style.highlight === "block") {
-        // baseline-relative box hugging the glyphs at every font size
-        const top = line.baseline - model.fontSize * 0.8;
-        ctx.fillRect(run.x, top, run.width, model.fontSize);
-      } else if (style.highlight === "marker") {
-        // a highlighter stroke below the baseline keeps the glyphs clear
-        const thickness = Math.max(4, Math.round(model.fontSize * 0.24));
-        ctx.fillRect(
-          run.x,
-          line.baseline + Math.round(model.fontSize * 0.12),
-          run.width,
-          thickness,
-        );
-      } else {
-        // outlined brackets: four thin bars frame the highlighted span
-        const top = line.baseline - model.fontSize * 0.82;
-        const height = model.fontSize * 0.98;
-        const thickness = Math.max(2, Math.round(model.fontSize * 0.045));
-        ctx.fillRect(run.x, top, run.width, thickness);
-        ctx.fillRect(run.x, top + height - thickness, run.width, thickness);
-        ctx.fillRect(run.x, top, thickness, height);
-        ctx.fillRect(run.x + run.width - thickness, top, thickness, height);
-      }
+      if (!run.center) continue;
+      ctx.fillStyle = runColors(model, line, run, colors).block;
+      ctx.beginPath();
+      ctx.roundRect(
+        run.x,
+        line.baseline - line.fontSize * CARD_BLOCK_ABOVE,
+        run.width,
+        line.fontSize * (CARD_BLOCK_ABOVE + CARD_BLOCK_BELOW),
+        line.fontSize * 0.05,
+      );
+      ctx.fill();
+    }
+  }
+  for (const line of model.lines) {
+    ctx.font = cardFont(line.fontSize);
+    for (const run of line.runs) {
+      ctx.fillStyle = runColors(model, line, run, colors).text;
+      ctx.fillText(run.text, run.x, line.baseline);
+    }
+  }
+};
+
+const paintQr = (ctx: CardContext, { x, y, box, matrix }: CardQr, ink: string): void => {
+  ctx.fillStyle = CARD_WHITE;
+  ctx.fillRect(x, y, box, box);
+  const module = box / matrix.length;
+  ctx.fillStyle = ink;
+  for (const [row, cells] of matrix.entries()) {
+    for (const [column, dark] of cells.entries()) {
+      // a hair of overlap keeps subpixel module gaps from showing
+      if (dark) ctx.fillRect(x + column * module, y + row * module, module + 0.5, module + 0.5);
     }
   }
 };
@@ -207,45 +118,59 @@ const paintHighlight = (
 export const paintShareCard = (
   ctx: CardContext,
   model: ShareCardModel,
-  colors: CardColors = FALLBACK_CARD_COLORS,
+  palette: CardPalette,
 ): void => {
-  const palette = paletteFor(model, colors);
-  const style = CARD_LOOK_STYLES[model.look];
-
-  paintBackground(ctx, model, palette, style);
-  paintHighlight(ctx, model, palette, style);
-
-  ctx.fillStyle = palette.ink;
-  ctx.font = cardFont(model.fontSize, style.font);
-  for (const line of model.lines) {
-    for (const run of line.runs) {
-      if (run.text !== "") ctx.fillText(run.text, run.x, line.baseline);
-    }
+  const colors: CardColors = CARD_PALETTES[palette];
+  ctx.fillStyle = backgroundOf(model.look, colors);
+  ctx.fillRect(0, 0, model.width, model.height);
+  if (model.fold !== null) {
+    ctx.fillStyle = colors.second;
+    ctx.fillRect(0, model.fold, model.width, model.height - model.fold);
   }
 
-  if (model.qr) {
-    const { x, y, box, matrix } = model.qr;
-    // the matrix includes its quiet-zone border, so a white plate under it
-    // keeps the paper from tinting the light modules
-    ctx.fillStyle = palette.qrPaper;
-    ctx.fillRect(x, y, box, box);
-    const modules = matrix.length;
-    if (modules > 0) {
-      const module = box / modules;
-      ctx.fillStyle = palette.qrInk;
-      for (let row = 0; row < modules; row++) {
-        for (let column = 0; column < matrix[row].length; column++) {
-          if (!matrix[row][column]) continue;
-          // a hair of overlap keeps subpixel module gaps from showing
-          ctx.fillRect(x + column * module, y + row * module, module + 0.5, module + 0.5);
-        }
-      }
-    }
+  ctx.strokeStyle = colors.second;
+  ctx.lineWidth = Math.max(3, model.fontSize * 0.045);
+  for (const { x, y, radiusX, radiusY } of model.arcs) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI);
+    ctx.stroke();
   }
 
-  ctx.fillStyle = palette.wordmark;
-  ctx.font = `600 ${cardFont(model.wordmark.fontSize, style.wordmarkFont)}`;
-  ctx.fillText(model.wordmark.text, model.wordmark.x, model.wordmark.baseline);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  paintText(ctx, model, colors);
+  if (model.qr) paintQr(ctx, model.qr, colors.first);
+
+  const { wordmark } = model;
+  ctx.fillStyle = model.look === "fold" ? CARD_WHITE : colors.first;
+  ctx.font = cardFont(wordmark.fontSize, CARD_WORDMARK_WEIGHT);
+  ctx.textAlign = wordmark.align;
+  ctx.fillText(wordmark.text, wordmark.x, wordmark.baseline);
+};
+
+// A canvas does not repaint when a font arrives, so the card waits for it. The
+// font comes in several files by alphabet; only the ones this text needs load.
+const FONT_WAIT_MS = 4000;
+const cardFaces = [CARD_FONT_WEIGHT, CARD_WORDMARK_WEIGHT].map(
+  (weight) => `${weight} 100px ${CARD_FONT_NAME}`,
+);
+const cardFonts = (): FontFaceSet | undefined =>
+  typeof document === "undefined" ? undefined : document.fonts;
+
+export const cardFontReady = (text: string): boolean => {
+  const fonts = cardFonts();
+  return !fonts || cardFaces.every((face) => fonts.check(face, `${text}Palindromaker`));
+};
+
+// Settles even when the font cannot load: the card is then drawn in the
+// fallback, as the page is.
+export const loadCardFont = async (text: string): Promise<void> => {
+  const fonts = cardFonts();
+  if (!fonts) return;
+  await Promise.race([
+    Promise.allSettled(cardFaces.map((face) => fonts.load(face, `${text}Palindromaker`))),
+    new Promise((resolve) => setTimeout(resolve, FONT_WAIT_MS)),
+  ]);
 };
 
 // the anchor-download every browser understands; the caller has already
