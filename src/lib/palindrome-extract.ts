@@ -51,19 +51,38 @@ const isSymmetric = (letters: readonly Letter[], lo: number, hi: number): boolea
   return true;
 };
 
-// longest palindrome in an array of comparable letters, returned as an
-// inclusive [lo, hi] range (or [0, -1] for none)
-const longestPalindrome = (letters: readonly Letter[]): [number, number] => {
+// Digits and marks between two letters keep them in one word. Scripts written
+// without spaces show no word edges, so any of their letters may be one.
+const INSIDE_WORD = /^[\p{M}\p{N}_]*$/u;
+const UNSPACED_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+// whether a word ends between the letter at `index` and the next one
+const isWordEdge = (text: string, letters: readonly Letter[], index: number): boolean => {
+  if (index < 0 || index + 1 >= letters.length) return true;
+  const left = letters[index];
+  const right = letters[index + 1];
+  return (
+    !INSIDE_WORD.test(text.slice(left.end, right.start)) ||
+    UNSPACED_SCRIPT.test(text.slice(left.start, left.end)) ||
+    UNSPACED_SCRIPT.test(text.slice(right.start, right.end))
+  );
+};
+
+// Longest palindrome made of whole words, as an inclusive [lo, hi] range (or
+// [0, -1] for none). A mirror inside a word (the "elle" of "spelled") is
+// chance, not something the author wrote.
+const longestPalindrome = (text: string, letters: readonly Letter[]): [number, number] => {
   let bestLo = 0;
   let bestHi = -1;
   const consider = (from: number, to: number) => {
     const lo = firstOfGroup(letters, from);
     const hi = lastOfGroup(letters, to);
+    if (hi - lo <= bestHi - bestLo) return;
+    if (!isWordEdge(text, letters, lo - 1) || !isWordEdge(text, letters, hi)) return;
     if (!isSymmetric(letters, lo, hi)) return;
-    if (hi - lo > bestHi - bestLo) {
-      bestLo = lo;
-      bestHi = hi;
-    }
+    bestLo = lo;
+    bestHi = hi;
   };
   for (let center = 0; center < letters.length; center++) {
     let lo = center;
@@ -139,8 +158,8 @@ const excludeBareAnnotations = (text: string, excluded: Set<number>): void => {
   }
 };
 
-// The longest palindrome the post contains, as the raw text slice to hand
-// to the reader. Non-letters are invisible to the checker (it pairs only
+// The longest whole-word palindrome the post contains, as the raw text slice
+// to hand to the reader. Non-letters are invisible to the checker (it pairs only
 // letters); facet annotations — and bare #/@ tokens — break the text into
 // segments so their letters never join, and the slice never spans one.
 // Punctuation hugging the palindrome is kept: "topa?" keeps its question
@@ -185,7 +204,7 @@ export const extractPalindrome = (
 
   let best: { letters: Letter[]; lo: number; hi: number } | null = null;
   for (const letters of segments) {
-    const [lo, hi] = longestPalindrome(letters);
+    const [lo, hi] = longestPalindrome(text, letters);
     if (hi < lo) continue;
     if (!best || hi - lo > best.hi - best.lo) best = { letters, lo, hi };
   }
@@ -195,7 +214,8 @@ export const extractPalindrome = (
   const last = best.letters[best.hi];
 
   let start = first.start;
-  let end = last.end;
+  // an accent stored as its own character belongs to the last letter
+  let end = last.end + (/^\p{M}*/u.exec(text.slice(last.end))?.[0].length ?? 0);
 
   // grow past adjacent punctuation, stopping at a letter, whitespace, an
   // annotation, or a URL/path slash

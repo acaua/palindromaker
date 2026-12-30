@@ -20,6 +20,7 @@ import {
   stubGetPosts,
   stubResolveHandle,
   stubSearch,
+  taggedPost,
 } from "./bluesky-stubs";
 
 test("a #b= link embeds the post and shows only its palindrome", async ({ page }) => {
@@ -57,18 +58,20 @@ test("Explore cards wrap long tokens instead of overflowing a phone", async ({ p
     },
   };
   await stubGetPosts(page, [longPost]);
-  await stubSearch(page, [longPost]);
+  const other = { ...longPost, uri: `${URI}other` };
+  await stubSearch(page, [longPost, other]);
   await stubResolveHandle(page);
   await stubEmbed(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/explore");
 
   await expect(page.getByRole("heading", { name: "Explore" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /View palindrome/ }).first()).toBeVisible();
+  // the longest palindrome in it is the unbroken run in the link
+  await expect(page.getByRole("link", { name: /^a{100}/ }).first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   const widestRightEdge = await page
-    .locator("ul.grid > li")
+    .locator("main section, main li")
     .evaluateAll((cards) => Math.max(...cards.map((card) => card.getBoundingClientRect().right)));
   expect(widestRightEdge).toBeLessThanOrEqual(390);
 });
@@ -98,7 +101,10 @@ test("Explore result links use SPA navigation and leave modifier clicks native",
   await page.goto("/explore");
 
   await expect(page.getByRole("heading", { name: "Explore" })).toBeVisible();
-  const palindromeLink = page.getByRole("link", { name: /View palindrome/ }).first();
+  const palindromeLink = page.getByRole("link", {
+    name: "A man, a plan, a canal: Panama!",
+    exact: true,
+  });
   await expect(palindromeLink).toBeVisible();
   await expect(palindromeLink).toHaveAttribute("href", `/p#b=${encodeURIComponent(URI)}`);
 
@@ -231,8 +237,28 @@ test("Explore counts moderation-hidden results beside the visible list", async (
   );
   await page.goto("/explore");
 
-  await expect(page.getByRole("listitem")).toHaveCount(1);
+  // the one result left is the pick of the day
+  await expect(page.getByRole("region", { name: "Palindrome of the day" })).toBeVisible();
   await expect(page.getByText("1 post hidden by moderation")).toBeVisible();
+});
+
+test("Explore without palindromes offers the other sort", async ({ page }) => {
+  await stubEmbed(page);
+  const plain = taggedPost("plain", "spoon", "palindrome");
+  await page.route("**/xrpc/app.bsky.feed.searchPosts*", (route) => {
+    const sort = new URL(route.request().url()).searchParams.get("sort");
+    return route.fulfill({ json: { posts: sort === "latest" ? [post] : [plain] } });
+  });
+  await page.goto("/explore");
+
+  await expect(page.getByText("No posts with a palindrome among the ones loaded.")).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "See recent posts" }).click();
+
+  await expect(page.getByRole("button", { name: "Recent", exact: true })).toBeFocused();
+  await expect(
+    page.getByRole("listitem").getByRole("link", { name: "A man, a plan, a canal: Panama" }),
+  ).toBeVisible();
 });
 
 test("Explore keeps a partial pt-BR search visible", async ({ page }) => {
@@ -269,7 +295,7 @@ test("Explore keeps a partial pt-BR search visible", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "Explorar" })).toBeVisible();
   await expect(page.getByText(/Algumas buscas foram pausadas pelo Bluesky/)).toBeVisible();
-  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Palíndromo do dia" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: /Tentar novamente em \d+ segundos/ }),
   ).toBeDisabled();

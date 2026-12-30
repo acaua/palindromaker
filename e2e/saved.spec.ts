@@ -6,9 +6,11 @@ import type { Page } from "@playwright/test";
 
 import {
   chooseMore,
+  deleteNewest,
   editor,
   expectNoHorizontalOverflow,
   keepVersion,
+  openActions,
   replaceAll,
   saved,
 } from "./helpers";
@@ -38,7 +40,7 @@ test("a document saves itself, and can be renamed and made a favorite", async ({
   await openSaved(page);
   await expect(page.getByRole("link", { name: "My palindrome", exact: true })).toBeVisible();
   await expect(page.getByText("1 document")).toBeVisible();
-  await expect(page.getByText("palindrome", { exact: true })).toBeVisible();
+  await expect(page.locator("li .letter-center-first")).toHaveText("c");
 
   // the star is only a mark: the row stays, and Favorites lists it too
   await page.getByRole("button", { name: "Add “My palindrome” to favorites" }).click();
@@ -67,6 +69,7 @@ test("a document past the share cap still saves", async ({ page }) => {
   await expect(page.getByText("1 document")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Remove “.*” from favorites$/ })).toBeVisible();
   // the reader loads the document by id, so long documents are readable
+  await openActions(page);
   await page.getByRole("button", { name: /^Read “/ }).click();
   await expect(page.getByRole("heading", { name: "Your palindrome" })).toBeVisible();
   // the loading page has a heading, and the loaded reader focuses it
@@ -75,7 +78,7 @@ test("a document past the share cap still saves", async ({ page }) => {
 
 test("the save shortcut does not index an empty document", async ({ page }) => {
   await openSaved(page);
-  await page.getByRole("button", { name: "New document" }).click();
+  await page.getByRole("button", { name: "New palindrome" }).click();
   await expect(editor(page)).toBeVisible();
   await editor(page).click();
   await page.keyboard.press("ControlOrMeta+s");
@@ -110,7 +113,7 @@ test("a new document can be deleted and undone", async ({ page }) => {
   await saved(page, "noon");
 
   await openSaved(page);
-  await page.getByRole("button", { name: "New document" }).click();
+  await page.getByRole("button", { name: "New palindrome" }).click();
   await expect(editor(page)).toBeVisible();
   await replaceAll(page, "level");
   await saved(page, "level");
@@ -118,7 +121,7 @@ test("a new document can be deleted and undone", async ({ page }) => {
   await openSaved(page);
   await expect(page.getByText("2 documents")).toBeVisible();
 
-  await page.getByRole("button", { name: "Delete" }).first().click();
+  await deleteNewest(page);
   await expect(page.getByText("1 document")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("2 documents")).toBeVisible();
@@ -130,7 +133,7 @@ test("a deleted document waits in the trash across a reload", async ({ page }) =
   await saved(page, "noon");
 
   await openSaved(page);
-  await page.getByRole("button", { name: "Delete" }).first().click();
+  await deleteNewest(page);
   await expect(page.getByRole("heading", { name: "Recently deleted" })).toBeVisible();
 
   // the pointer, not the content, is what a reload has to find
@@ -149,7 +152,7 @@ test("a deleted document's URL opens the restore card, not the editor", async ({
   const docPath = new URL(page.url()).pathname;
 
   await openSaved(page);
-  await page.getByRole("button", { name: "Delete" }).first().click();
+  await deleteNewest(page);
   await expect(page.getByRole("heading", { name: "Recently deleted" })).toBeVisible();
 
   // the content is still in IndexedDB, but the URL must not edit it back in
@@ -177,6 +180,7 @@ test("Read then Edit this returns to the document instead of duplicating it", as
   const docPath = new URL(page.url()).pathname;
 
   await openSaved(page);
+  await openActions(page);
   await page.getByRole("button", { name: /^Read “/ }).click();
   await expect(page.getByRole("heading", { name: "Your palindrome" })).toBeVisible();
   await expect(page).toHaveTitle(/A man, a plan/);
@@ -211,7 +215,7 @@ test("leaving before the first version does not consume the hint", async ({ page
 
 test("a titled blank document has no reader", async ({ page }) => {
   await openSaved(page);
-  await page.getByRole("button", { name: "New document" }).click();
+  await page.getByRole("button", { name: "New palindrome" }).click();
   await editor(page).click();
   await page.keyboard.type("a");
   await titleInput(page).fill("Only a title");
@@ -224,6 +228,8 @@ test("a titled blank document has no reader", async ({ page }) => {
 
   await openSaved(page);
   await expect(page.getByRole("link", { name: "Only a title", exact: true })).toBeVisible();
+  await openActions(page);
+  await expect(page.getByRole("button", { name: /^Delete “/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Read “/ })).toHaveCount(0);
 });
 
@@ -346,14 +352,15 @@ test.describe("on a phone", () => {
 
     await page.goto("/saved");
     await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
-    await expect(page.getByText(PALINDROME)).toBeVisible();
+    await expect(page.getByRole("link", { name: PALINDROME, exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
-    for (const name of ["New document", "Back up", "Import"]) {
+    for (const name of ["New palindrome", "Back up", "Import"]) {
       const box = await page.getByRole("button", { name, exact: true }).boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
-    for (const name of [/^Read “/, /^Delete “/]) {
+    await openActions(page);
+    for (const name of [/^Remove “/, /^Actions for “/, /^Read “/, /^Delete “/]) {
       const box = await page.getByRole("button", { name }).first().boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }

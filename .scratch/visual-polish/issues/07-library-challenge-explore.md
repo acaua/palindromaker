@@ -1,6 +1,6 @@
 # 07 Library, Challenge and Explore
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 - Library cards lead with the text, using the inks for palindromes and amber for

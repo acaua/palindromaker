@@ -6,6 +6,7 @@ import { CHALLENGES } from "@/lib/challenges";
 import { dayKey } from "@/lib/local-day";
 import {
   animationsDone,
+  deleteNewest,
   editor,
   expectNoHorizontalOverflow,
   saved,
@@ -54,7 +55,7 @@ const practice = () => {
 const startPractice = async (page: Page) => {
   const chosen = practice();
   await page.goto(`/daily?c=${chosen.id}`);
-  await expect(page.getByRole("heading", { name: "Daily challenge" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Challenge", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page).toHaveURL(new RegExp(`/d/.+\\?challenge=${chosen.id}`));
   await expect(page.getByText("Practice challenge")).toBeVisible();
@@ -65,9 +66,9 @@ test("the daily page shows today's prompt without a zero streak badge", async ({
   await page.goto("/daily");
 
   await expect(page).toHaveTitle("Daily challenge · Palindromaker");
-  await expect(page.getByRole("heading", { name: "Daily challenge" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Challenge", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Challenge", exact: true })).toBeVisible();
-  await expect(page.getByText("Today’s challenge")).toBeVisible();
+  await expect(page.getByText("Practice challenge")).toHaveCount(0);
   await expect(page.getByText(challengeForDay("en", FIXED).title)).toBeVisible();
   // a fresh streak is an invitation, not a discouraging "Streak: 0" pill
   await expect(page.getByText("Streak: 0")).toHaveCount(0);
@@ -80,7 +81,7 @@ test("the header links to the daily challenge", async ({ page }) => {
   await page.getByRole("link", { name: "Challenge", exact: true }).click();
 
   await expect(page).toHaveURL(/\/daily$/);
-  await expect(page.getByRole("heading", { name: "Daily challenge" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Challenge", exact: true })).toBeVisible();
 });
 
 test("a practice challenge completes in the editor without touching the streak", async ({
@@ -109,7 +110,8 @@ test("today's challenge completes, records the streak and returns as completed",
   expect(solution).toBeDefined();
 
   await page.goto(`/daily?c=${today.id}`);
-  await expect(page.getByText("Today’s challenge")).toBeVisible();
+  await expect(page.getByRole("heading", { name: today.title })).toBeVisible();
+  await expect(page.getByText("Practice challenge")).toHaveCount(0);
   await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page).toHaveURL(new RegExp(`/d/.+\\?challenge=${today.id}`));
   await expect(page.getByText("Today’s challenge")).toBeVisible();
@@ -129,6 +131,8 @@ test("today's challenge completes, records the streak and returns as completed",
   await page.goto("/daily");
   await expect(page.getByText("Completed today", { exact: true })).toBeVisible();
   await expect(page.getByText("Streak: 1")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Write it again" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   const stored = (await page.evaluate(() =>
     JSON.parse(localStorage.getItem("palindromaker:challenge:v1") ?? "{}"),
@@ -182,7 +186,7 @@ test("a deleted challenge draft falls back to Start writing", async ({ page }) =
   await saved(page, containsText[chosen.id]);
 
   await page.goto("/saved");
-  await page.getByRole("button", { name: /^Delete “/ }).click();
+  await deleteNewest(page);
   await expect(page.getByText("Deleted.")).toBeVisible();
 
   await page.goto(`/daily?c=${chosen.id}`);
@@ -206,7 +210,7 @@ test("a stored editable challenge draft deleted in another window stops offering
   // a second window deletes the now-indexed document
   const other = await context.newPage();
   await other.goto("/saved");
-  await other.getByRole("button", { name: /^Delete “/ }).click();
+  await deleteNewest(other);
   // the draft is live in the first window, so the library asks first
   await other.getByRole("button", { name: "Delete anyway" }).click();
   await expect(other.getByText("Deleted.")).toBeVisible();
@@ -219,7 +223,11 @@ test("a stored editable challenge draft deleted in another window stops offering
 
 test("the daily page and the challenge banner pass the accessibility audit", async ({ page }) => {
   await page.goto("/daily");
-  await expect(page.getByRole("heading", { name: "Daily challenge" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Challenge", exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await page.goto(`/daily?c=${practice().id}`);
+  await expect(page.getByRole("link", { name: "Back to today’s challenge" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   const chosen = await startPractice(page);
@@ -237,7 +245,7 @@ test("the daily page and the challenge banner pass the accessibility audit", asy
 test("the daily page fits a phone without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 720 });
   await page.goto("/daily");
-  await expect(page.getByRole("heading", { name: "Daily challenge" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Challenge", exact: true })).toBeVisible();
 
   await expectNoHorizontalOverflow(page);
 });

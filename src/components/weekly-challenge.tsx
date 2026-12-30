@@ -18,29 +18,31 @@ const PAST = [...COMMUNITY_PACK.challenges].sort((left, right) => right.number -
 export default function WeeklyChallenge() {
   const { t } = useI18n();
   return (
-    <section aria-labelledby="weekly-challenge" className={`mt-5 p-5 md:mt-6 md:p-6 ${cardClass}`}>
-      <h2 id="weekly-challenge" className="text-lg font-semibold text-main md:text-xl">
-        {t("community.title")}
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-muted">{t("community.hint")}</p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <a
-          href={LIGA_AGIL_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonClass({ variant: "secondary", size: "sm" })}
-        >
-          {t("community.current")}
-        </a>
-        <Link to="/" className={buttonClass({ variant: "link", size: "sm" })}>
-          {t("community.write")}
-        </Link>
+    <section aria-labelledby="weekly-challenge" className="mt-3">
+      <div className={`px-5 py-4 ${cardClass}`}>
+        <h2 id="weekly-challenge" className="text-lg font-semibold text-main">
+          {t("community.title")}
+        </h2>
+        <p className="mt-1 text-sm leading-5 text-muted">{t("community.hint")}</p>
+        <div className="mt-2 -ml-3 flex flex-wrap">
+          <a
+            href={LIGA_AGIL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClass({ variant: "link", size: "sm" })}
+          >
+            {t("community.current")}
+          </a>
+          <Link to="/" className={buttonClass({ variant: "link", size: "sm" })}>
+            {t("community.write")}
+          </Link>
+        </div>
       </div>
-      <details className="mt-3">
-        <summary className="cursor-pointer text-sm font-medium text-main max-md:min-h-11 max-md:py-3">
+      <details className="mt-1 px-1.5">
+        <summary className="w-fit cursor-pointer rounded py-3 text-sm font-semibold text-second hover:text-main">
           {t("community.past")}
         </summary>
-        <ul className="mt-2 space-y-2 text-sm max-md:space-y-0">
+        <ul className="space-y-2 text-sm max-md:space-y-0">
           {PAST.map(({ number, announcement, results }) => {
             const label = interpolate(t("community.challengeLabel"), { number: String(number) });
             return (

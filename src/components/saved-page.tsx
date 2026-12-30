@@ -1,26 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  ArrowDownTrayIcon,
-  ClipboardDocumentIcon,
-  PlusIcon,
-  StarIcon,
-  TrashIcon,
-} from "@heroicons/react/24/solid";
-import { StarIcon as StarIconOutline } from "@heroicons/react/24/outline";
+import { useNavigate } from "@tanstack/react-router";
+import { ArrowDownTrayIcon, PlusIcon } from "@heroicons/react/24/solid";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import CopyButton from "@/components/copy-button";
+import DocumentCard from "@/components/document-card";
 import ImportDialog from "@/components/import-dialog";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
-import {
-  buttonClass,
-  cardClass,
-  fieldClass,
-  segmentedItemClass,
-  segmentedTrackClass,
-} from "@/components/ui";
+import { buttonClass, cardClass, searchClass, segmentedItemClass } from "@/components/ui";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useStorageEstimate } from "@/hooks/use-storage-estimate";
 import { useDocuments } from "@/hooks/use-documents";
@@ -154,8 +142,6 @@ export default function SavedPage() {
     [view.index.documents, filter, needle, fullTextIds],
   );
 
-  const titleOf = (meta: DocumentMeta): string =>
-    meta.title ?? (meta.preview || t("editor.untitled"));
   const filtering = needle !== "";
   // the tab itself is empty (not a search with no matches)
   const filterEmpty = documentsList.length === 0 && needle === "";
@@ -334,7 +320,7 @@ export default function SavedPage() {
   }, [confirmReset]);
 
   // Same for the live-delete warning: focus the confirm, and return to the
-  // row's Delete button when it is cancelled.
+  // card's ⋯ button when it is cancelled.
   useEffect(() => {
     if (liveDelete) {
       wasLiveDeleteRef.current = true;
@@ -358,7 +344,7 @@ export default function SavedPage() {
 
   // A document being edited in another live tab is still deletable, but
   // warns first: its tab will fork a fresh copy on the next save.
-  const beginDelete = async (meta: DocumentMeta, trigger: HTMLButtonElement) => {
+  const beginDelete = async (meta: DocumentMeta, trigger: HTMLButtonElement | null) => {
     if (await environment.presence.isLiveElsewhere(meta.id)) {
       liveTriggerRef.current = trigger;
       setLiveDelete(meta);
@@ -385,52 +371,55 @@ export default function SavedPage() {
   // show it as "Recently deleted"
   const visibleTrash = trashEntries.filter((entry) => documents.meta(entry.id) === null);
 
+  const newButton = (
+    <button type="button" onClick={() => void newDocument()} className={buttonClass()}>
+      <PlusIcon aria-hidden="true" className="h-4 w-4" />
+      {t("saved.new")}
+    </button>
+  );
+  const newWindowLink = (
+    <a
+      href="/"
+      target="_blank"
+      rel="noopener noreferrer"
+      title={t("saved.newWindowHint")}
+      className={buttonClass({ variant: "link" })}
+    >
+      {t("saved.newWindow")}
+    </a>
+  );
+  // beside New in an empty library, beside Back up otherwise
+  const importButton = (
+    <button
+      ref={importRef}
+      type="button"
+      onClick={() => {
+        setImportOpen(true);
+        setReport(null);
+      }}
+      className={buttonClass({ variant: "link" })}
+    >
+      {t("saved.import")}
+    </button>
+  );
+
   return (
     <ReaderMain>
       <div className="mx-auto w-full max-w-3xl">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <PageHeading headingRef={pageHeadingRef}>{t("saved.title")}</PageHeading>
-            {!libraryEmpty && (
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted md:text-base md:leading-7">
-                {t("saved.hint")}
-              </p>
-            )}
-            {report && (
-              <p role="status" className="mt-2 text-sm text-second">
-                {report}
-              </p>
-            )}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <PageHeading headingRef={pageHeadingRef}>{t("saved.title")}</PageHeading>
           {!libraryEmpty && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => void newDocument()} className={buttonClass()}>
-                <PlusIcon aria-hidden="true" className="h-4 w-4" />
-                {t("saved.new")}
-              </button>
-              <a
-                href="/"
-                target="_blank"
-                rel="noopener noreferrer"
-                title={t("saved.newWindowHint")}
-                className={buttonClass({ variant: "secondary" })}
-              >
-                {t("saved.newWindow")}
-              </a>
-              <button
-                ref={importRef}
-                type="button"
-                onClick={() => {
-                  setImportOpen(true);
-                  setReport(null);
-                }}
-                className={buttonClass({ variant: "secondary" })}
-              >
-                {t("saved.import")}
-              </button>
+            <div className="flex items-center gap-1">
+              <div className="max-md:hidden">{newWindowLink}</div>
+              {newButton}
             </div>
           )}
         </div>
+        {report && (
+          <p role="status" className="mt-2 text-sm text-second">
+            {report}
+          </p>
+        )}
 
         {!storage ? (
           <p role="alert" className="mt-5 rounded-sheet bg-amber-50 p-4 text-sm text-amber-900">
@@ -498,44 +487,28 @@ export default function SavedPage() {
                   {t("saved.empty")}
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void newDocument()}
-                    className={buttonClass()}
-                  >
-                    <PlusIcon aria-hidden="true" className="h-4 w-4" />
-                    {t("saved.new")}
-                  </button>
-                  <a
-                    href="/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={t("saved.newWindowHint")}
-                    className={buttonClass({ variant: "secondary" })}
-                  >
-                    {t("saved.newWindow")}
-                  </a>
-                  <button
-                    ref={importRef}
-                    type="button"
-                    onClick={() => {
-                      setImportOpen(true);
-                      setReport(null);
-                    }}
-                    className={buttonClass({ variant: "secondary" })}
-                  >
-                    {t("saved.import")}
-                  </button>
+                  {newButton}
+                  {newWindowLink}
+                  {importButton}
                 </div>
               </section>
             ) : (
               <>
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                  <div
-                    role="group"
-                    aria-label={t("saved.filterAria")}
-                    className={`inline-flex ${segmentedTrackClass("page")}`}
-                  >
+                <label className="mt-4 block">
+                  <span className="sr-only">{t("saved.search")}</span>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => {
+                      setQuery(event.target.value);
+                      setVisible(PAGE_SIZE);
+                    }}
+                    placeholder={t("saved.search")}
+                    className={searchClass}
+                  />
+                </label>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <div role="group" aria-label={t("saved.filterAria")} className="flex flex-wrap">
                     {FILTERS.map(([option, labelKey]) => (
                       <button
                         key={option}
@@ -552,31 +525,15 @@ export default function SavedPage() {
                       </button>
                     ))}
                   </div>
+                  {/* an empty tab has nothing to count */}
                   {!filterEmpty && (
-                    <p role="status" className="text-sm text-muted">
+                    <p role="status" className="px-1.5 text-sm text-muted">
                       {count}
                     </p>
                   )}
                 </div>
-
-                {/* an empty tab has nothing to search or count */}
-                {!filterEmpty && (
-                  <label className="mt-3 block">
-                    <span className="sr-only">{t("saved.search")}</span>
-                    <input
-                      type="search"
-                      value={query}
-                      onChange={(event) => {
-                        setQuery(event.target.value);
-                        setVisible(PAGE_SIZE);
-                      }}
-                      placeholder={t("saved.search")}
-                      className={`${fieldClass} w-full`}
-                    />
-                  </label>
-                )}
                 {searching && documentsList.length > 0 && (
-                  <p role="status" className="mt-1 text-xs text-muted">
+                  <p role="status" className="mt-1 px-1.5 text-xs text-muted">
                     {t("saved.searching")}
                   </p>
                 )}
@@ -586,104 +543,21 @@ export default function SavedPage() {
                     {emptyMessage}
                   </p>
                 ) : (
-                  <ul className="mt-3 list-none space-y-2 p-0">
+                  <ul className="mt-3 list-none space-y-3 p-0">
                     {visibleDocuments.map((meta) => (
-                      <li key={meta.id} className={`p-4 ${cardClass}`}>
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <Link
-                              to="/d/$id"
-                              params={{ id: meta.id }}
-                              className="line-clamp-2 break-words text-sm font-semibold text-main hover:text-second"
-                            >
-                              {titleOf(meta)}
-                            </Link>
-                            {meta.title !== null && meta.preview !== "" && (
-                              <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-xs text-muted">
-                                {meta.preview}
-                              </p>
-                            )}
-                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-                              <span>{formatRelativeTime(meta.updatedAt, lang)}</span>
-                              {meta.isPalindrome && (
-                                <span className="rounded-full bg-second-tint px-2 py-0.5 font-medium text-second">
-                                  {t("saved.palindromeBadge")}
-                                </span>
-                              )}
-                              <span>
-                                {meta.versionCount === 1
-                                  ? interpolate(t("saved.versionsOne"), {
-                                      count: formatCount(lang, meta.versionCount),
-                                    })
-                                  : interpolate(t("saved.versionsMany"), {
-                                      count: formatCount(lang, meta.versionCount),
-                                    })}
-                              </span>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={interpolate(
-                              t(meta.starred ? "saved.unstarDoc" : "saved.starDoc"),
-                              { title: titleOf(meta) },
-                            )}
-                            title={interpolate(
-                              t(meta.starred ? "saved.unstarDoc" : "saved.starDoc"),
-                              { title: titleOf(meta) },
-                            )}
-                            onClick={() => void toggleStar(meta)}
-                            className="rounded-full p-1.5 text-amber-500 hover:bg-wash max-md:min-h-11 max-md:min-w-11"
-                          >
-                            {meta.starred ? (
-                              <StarIcon aria-hidden="true" className="h-5 w-5" />
-                            ) : (
-                              <StarIconOutline aria-hidden="true" className="h-5 w-5" />
-                            )}
-                          </button>
-                        </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-1">
-                          {meta.letterCount > 0 && (
-                            <button
-                              type="button"
-                              aria-label={interpolate(t("saved.readDoc"), {
-                                title: titleOf(meta),
-                              })}
-                              onClick={() => read(meta)}
-                              className={ACTION}
-                            >
-                              {t("saved.read")}
-                            </button>
-                          )}
-                          <a
-                            href={`/d/${meta.id}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={interpolate(t("saved.openWindowDoc"), {
-                              title: titleOf(meta),
-                            })}
-                            title={interpolate(t("saved.openWindowDoc"), { title: titleOf(meta) })}
-                            className={ACTION}
-                          >
-                            {t("saved.newWindow")}
-                          </a>
-                          <button
-                            type="button"
-                            aria-label={interpolate(t("saved.deleteDoc"), {
-                              title: titleOf(meta),
-                            })}
-                            onClick={(event) => void beginDelete(meta, event.currentTarget)}
-                            className={`ml-auto ${buttonClass({ variant: "danger", size: "sm" })}`}
-                          >
-                            <TrashIcon aria-hidden="true" className="h-4 w-4" />
-                            {t("saved.delete")}
-                          </button>
-                        </div>
+                      <DocumentCard
+                        key={meta.id}
+                        meta={meta}
+                        onToggleStar={() => void toggleStar(meta)}
+                        onRead={() => read(meta)}
+                        onDelete={(trigger) => void beginDelete(meta, trigger)}
+                      >
                         {liveDelete?.id === meta.id && (
                           <div
                             role="alert"
-                            className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                            className="relative mt-1 mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
                           >
-                            <span className="min-w-0 flex-1">{t("saved.deleteLive")}</span>
+                            <span className="min-w-48 flex-1">{t("saved.deleteLive")}</span>
                             <button
                               ref={liveConfirmRef}
                               type="button"
@@ -701,7 +575,7 @@ export default function SavedPage() {
                             </button>
                           </div>
                         )}
-                      </li>
+                      </DocumentCard>
                     ))}
                   </ul>
                 )}
@@ -723,7 +597,7 @@ export default function SavedPage() {
             {removed.length > 0 && (
               <p
                 role="status"
-                className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-page px-3 py-2 text-sm text-main"
+                className="mt-4 flex flex-wrap items-center gap-2 rounded-sheet bg-white px-5 py-2 text-sm text-main"
               >
                 {removed.length === 1
                   ? t("saved.deleted")
@@ -743,7 +617,7 @@ export default function SavedPage() {
             )}
 
             {visibleTrash.length > 0 && (
-              <section className={`mt-5 p-4 ${cardClass}`}>
+              <section className={`mt-5 px-5 py-4 ${cardClass}`}>
                 <h2 className="text-base font-semibold text-main">{t("saved.recentlyDeleted")}</h2>
                 <p className="mt-0.5 text-xs text-muted">
                   {interpolate(t("saved.recentlyDeletedHint"), {
@@ -784,33 +658,10 @@ export default function SavedPage() {
             {/* Backup and storage live below the documents: they matter when
                 something could be lost, not before the writing itself. */}
             {!libraryEmpty && (
-              <section aria-label={t("saved.backup")} className={`mt-6 p-4 ${cardClass}`}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm text-main">{backupLine}</p>
-                    <p className="mt-0.5 text-xs text-muted">{t("saved.backupHint")}</p>
-                    {nudge && (
-                      <p className="mt-0.5 text-xs text-second">
-                        {t(nudge === "stale" ? "saved.backupNudgeStale" : "saved.backupNudgeGrown")}
-                      </p>
-                    )}
-                    {storageEstimate && (
-                      <p className="mt-0.5 text-xs text-muted">
-                        {interpolate(
-                          t(
-                            storageEstimate.quota > 0
-                              ? "saved.storageUsage"
-                              : "saved.storageUsageNoQuota",
-                          ),
-                          {
-                            used: formatBytes(storageEstimate.usage, UI_LANGUAGE_LOCALES[lang]),
-                            quota: formatBytes(storageEstimate.quota, UI_LANGUAGE_LOCALES[lang]),
-                          },
-                        )}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
+              <section aria-label={t("saved.backup")} className={`mt-6 px-5 py-4 ${cardClass}`}>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <p className="text-sm font-semibold text-main">{backupLine}</p>
+                  <div className="flex flex-wrap items-center gap-y-1">
                     <button
                       type="button"
                       onClick={() => void backUp()}
@@ -819,6 +670,7 @@ export default function SavedPage() {
                       <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4 text-muted" />
                       {t("saved.backup")}
                     </button>
+                    {importButton}
                     <CopyButton
                       label={t("saved.copyBackup")}
                       title={copyTooLarge ? t("saved.copyTooLarge") : t("saved.copyBackup")}
@@ -827,13 +679,31 @@ export default function SavedPage() {
                       getText={copyBackup}
                       onCopied={markBackedUp}
                       disabled={copyTooLarge}
-                      variant="secondary"
-                      icon={
-                        <ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-muted" />
-                      }
+                      variant="link"
                     />
                   </div>
                 </div>
+                {nudge && (
+                  <p className="mt-1 text-sm text-second">
+                    {t(nudge === "stale" ? "saved.backupNudgeStale" : "saved.backupNudgeGrown")}
+                  </p>
+                )}
+                <p className="mt-2 text-sm leading-5 text-muted">{t("saved.hint")}</p>
+                {storageEstimate && (
+                  <p className="mt-1 text-xs text-muted">
+                    {interpolate(
+                      t(
+                        storageEstimate.quota > 0
+                          ? "saved.storageUsage"
+                          : "saved.storageUsageNoQuota",
+                      ),
+                      {
+                        used: formatBytes(storageEstimate.usage, UI_LANGUAGE_LOCALES[lang]),
+                        quota: formatBytes(storageEstimate.quota, UI_LANGUAGE_LOCALES[lang]),
+                      },
+                    )}
+                  </p>
+                )}
                 {unreadable > 0 && (
                   <p role="alert" className="mt-2 text-sm text-amber-800">
                     {interpolate(

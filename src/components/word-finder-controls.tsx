@@ -72,7 +72,7 @@ export default function WordFinderControls({
         </span>
         <div
           role="group"
-          className={`grid grid-cols-3 ${segmentedTrackClass("sheet")}`}
+          className={`grid grid-cols-3 ${segmentedTrackClass}`}
           aria-labelledby={modeLabelId}
         >
           {modeKeys.map(({ value, key }) => (

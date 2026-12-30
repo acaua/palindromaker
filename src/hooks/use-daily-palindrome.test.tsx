@@ -23,7 +23,7 @@ const fakeStorage = (): StorageLike => {
   };
 };
 
-const item = (rkey: string, text = "Level"): SurfacePost =>
+const item = (rkey: string, text = "Never odd or even"): SurfacePost =>
   makeItem({ uri: `at://did:plc:test/app.bsky.feed.post/${rkey}`, text }, "accountExplore");
 
 function Probe({
@@ -58,7 +58,7 @@ describe("useDailyPalindrome", () => {
 
   test("picks deterministically and remembers the day's choice", () => {
     const storage = fakeStorage();
-    const items = [item("b"), item("a"), item("c", "Radar")];
+    const items = [item("b"), item("a"), item("c", "No lemon, no melon")];
 
     renderProbe(storage, items, now);
 

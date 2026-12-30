@@ -57,7 +57,7 @@ Mark each `pass`, `fail`, or `n/a`, and note the actual result.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | B1  | Library (`/saved`) → **Back up** (download) in the backup card. Choose a location in Files (e.g. On My iPhone → Downloads) and save. | The backup file downloads and saves; Safari asks where or confirms the download. The file appears in Files. The card's last-backup line updates.                                   |
 | B2  | Library (`/saved`) → **Import** in the backup card → choose the file saved in B1 with the **Backup file** picker → tap **Import**.   | The picker opens; after choosing, the import completes with a summary (documents added/updated/skipped). Nothing is duplicated or lost. Closing the dialog returns focus sensibly. |
-| B3  | Delete one document from the Library, then import the same backup again.                                                             | The deleted document is restored (newer content wins, stars and titles preserved as described in the import rules).                                                                |
+| B3  | Delete one document from the Library (**⋯** on its card → **Delete**), then import the same backup again.                            | The deleted document is restored (newer content wins, stars and titles preserved as described in the import rules).                                                                |
 | B4  | Import an invalid file (e.g. a text file or screenshot) and a valid backup's contents pasted into the text box.                      | Invalid file shows "That isn't a Palindromaker backup." and changes nothing. Pasting the backup JSON imports it. The dialog stays usable with the keyboard up.                     |
 | B5  | With the dialog open, tap into the paste box; dismiss the keyboard with the down arrow; close the dialog.                            | The dialog content scrolls and remains reachable above the keyboard; closing removes the dialog and returns focus to the Import trigger.                                           |
 
@@ -74,10 +74,10 @@ Mark each `pass`, `fail`, or `n/a`, and note the actual result.
 ### 4. Optional smoke on the same device
 
 - `/daily`: start today's prompt, confirm the banner appears, complete a short palindrome, see the completion state; reload and confirm streak persisted.
-- `/explore`: results load or the offline/Save-Data state explains itself; axe-level layout (no horizontal scroll, taps work).
-- `/saved`: search, star/unstar, delete + undo/Recently deleted, and restore.
+- `/explore`: results load or the offline/Save-Data state explains itself; no horizontal scroll. Tapping a card opens the original post, with its palindrome below; tapping the @name opens the account instead.
+- `/saved`: search (the page does not zoom on focus), star/unstar, open **⋯** on the first and last cards (the menu stays on screen), Read, delete + undo/Recently deleted, and restore. Tapping anywhere else on a card opens the document.
 - Alpha polish (PR #76): `/saved` opens on All, newest first; the
-  daily challenge's language picker sits inside its card.
+  challenge's language picker sits under the prompt, beside the streak.
 
 ## Reporting
 

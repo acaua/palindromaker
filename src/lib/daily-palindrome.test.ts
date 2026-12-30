@@ -10,7 +10,7 @@ import {
 import type { StorageLike } from "@/lib/storage";
 import { makeItem } from "@/test/bluesky-post";
 
-const item = (rkey: string, text = "Level") =>
+const item = (rkey: string, text = "Never odd or even") =>
   makeItem({ uri: `at://did:plc:test/app.bsky.feed.post/${rkey}`, text }, "accountExplore");
 
 const fakeStorage = (): StorageLike & { map: Map<string, string> } => {
@@ -36,7 +36,7 @@ describe("dayKey", () => {
 
 describe("pickDailyPalindrome", () => {
   const day = "2026-09-08";
-  const items = [item("b"), item("a"), item("c", "Radar")];
+  const items = [item("b"), item("a"), item("c", "No lemon, no melon")];
 
   test("does not depend on the order the results arrived in", () => {
     const first = pickDailyPalindrome(items, day, "en");
@@ -54,6 +54,12 @@ describe("pickDailyPalindrome", () => {
     expect(pickDailyPalindrome(items, day, "en", "at://did:plc:gone/post/1")?.post.uri).toBe(
       first?.post.uri,
     );
+  });
+
+  test("passes over a lone word, even a remembered one", () => {
+    const word = item("0", "Noon");
+    expect(pickDailyPalindrome([word], day, "en", word.post.uri)).toBeNull();
+    expect(pickDailyPalindrome([word, items[0]], day, "en", word.post.uri)).toBe(items[0]);
   });
 
   test("needs a palindrome", () => {

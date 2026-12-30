@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 
 import BlueskyPostList from "@/components/bluesky-post-list";
 import PageHeading from "@/components/page-heading";
-import PostSkeletonGrid from "@/components/post-skeleton-grid";
+import PostSkeletons from "@/components/post-skeletons";
 import { RetryLine, ThrottledRetry } from "@/components/retry-line";
 import { buttonClass, cardClass, eyebrowClass } from "@/components/ui";
 import { useBlueskyAuthorFeed } from "@/hooks/use-bluesky-author-feed";
@@ -18,7 +18,7 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
   const stats = useMemo(() => palindromeStats(state.items), [state.items]);
 
   if (state.status === "loading") {
-    return <PostSkeletonGrid label={t("explore.loading")} itemClassName="h-48" />;
+    return <PostSkeletons label={t("explore.loading")} />;
   }
   if (state.status === "idle") {
     return null;
@@ -57,9 +57,7 @@ const ValidAccountFeed = ({ account }: { account: string }) => {
           </p>
         </div>
       )}
-      {state.items.length > 0 && (
-        <BlueskyPostList items={state.items} showPalindromes linkAuthor={false} />
-      )}
+      {state.items.length > 0 && <BlueskyPostList items={state.items} linkAuthor={false} />}
       {state.items.length === 0 && (
         <p role="status" className="text-sm text-muted">
           {state.allLoadedPostsRestricted
@@ -109,7 +107,7 @@ export default function AccountExplore({ input }: { input: string }) {
       <p className="mt-2 max-w-xl text-sm leading-5 text-muted md:mt-3 md:text-base md:leading-6">
         {t("account.hint")}
       </p>
-      <div className="mt-5">
+      <div className="mt-2 -ml-3">
         <Link to="/explore" className={buttonClass({ variant: "link", size: "sm" })}>
           {t("account.back")}
         </Link>

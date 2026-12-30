@@ -133,15 +133,16 @@ there is no account and no server.
 ## Library and multiple windows
 
 `/saved` is the **Library**: every document, saved automatically and listed
-newest first, with All, Favorites and Palindromes filters, search, Open/Read, a
-favorite star, delete with undo/Recently deleted, Import, and a backup card below
-the documents. Nothing is removed unless you delete it, and the backup is the
-copy that survives clearing browser data. See
+newest first, with All, Favorites and Palindromes filters, search, and a
+favorite star. Each card leads with the text in its two inks; Read, New window
+and Delete (with undo and Recently deleted) are behind its ⋯ button. Back up and
+Import share a card below the documents. Nothing is removed unless you delete it,
+and the backup is the copy that survives clearing browser data. See
 [ADR-0018](docs/adr/0018-one-library.md).
 
 **New window** creates a fresh document in another browser window, and each
-Library row has **Open in new window**. `/` always starts a new palindrome, so
-each browser tab keeps its own document in its own URL. A blank one offers
+Library card has its own **New window** behind ⋯. `/` always starts a new
+palindrome, so each browser tab keeps its own document in its own URL. A blank one offers
 **Try an example** and **Continue “…”**, which goes back to the document edited
 last. UI,
 dictionary and editing preferences are shared between tabs. Opening a document that is

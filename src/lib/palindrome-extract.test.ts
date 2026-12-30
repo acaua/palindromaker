@@ -97,6 +97,26 @@ describe("extractPalindrome", () => {
     expect(MIN_PALINDROME_LETTERS).toBe(3);
   });
 
+  test("ignores a mirror that is only part of a word", () => {
+    expect(extractPalindrome("Palindrome spelled backwards")).toBeNull();
+    expect(extractPalindrome("an elephant")).toBeNull();
+    expect(extractPalindrome("a data set")).toBeNull();
+    expect(extractPalindrome("level2go")).toBeNull();
+    // a shorter one made of whole words wins over a longer chance one
+    expect(extractPalindrome("Noon, unreferred")).toBe("Noon,");
+  });
+
+  test("an apostrophe or an accent does not hide a word's edge", () => {
+    expect(extractPalindrome("l’ala")).toBe("’ala");
+    expect(extractPalindrome("dad's")).toBe("dad'");
+    // decomposed: the accent is a character of its own after the last letter
+    expect(extractPalindrome("Ébe\u0301 dort")).toBe("Ébe\u0301");
+  });
+
+  test("finds a palindrome in a script written without spaces", () => {
+    expect(extractPalindrome("これはたけやぶやけたです")).toBe("たけやぶやけた");
+  });
+
   test("keeps an astral-letter palindrome", () => {
     expect(extractPalindrome("𐐀𐐀𐐀")).toBe("𐐀𐐀𐐀");
   });

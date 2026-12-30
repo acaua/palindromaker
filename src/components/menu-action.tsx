@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
 
+// a row's look, for the one that is a link
+export const menuRowClass = (tone: "plain" | "danger" = "plain"): string =>
+  `flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm font-medium max-md:min-h-11 ${
+    tone === "danger" ? "text-red-700 hover:bg-red-50" : "text-main hover:bg-wash"
+  }`;
+
 // one row inside a card menu (Share, More)
 export default function MenuAction({
   icon,
@@ -8,6 +14,8 @@ export default function MenuAction({
   pressed,
   shortcuts,
   title,
+  label,
+  tone,
   children,
 }: {
   icon: ReactNode;
@@ -17,19 +25,21 @@ export default function MenuAction({
   pressed?: boolean;
   shortcuts?: string;
   title: string;
+  // names what the row acts on when its visible text does not
+  label?: string;
+  tone?: "plain" | "danger";
   children: string;
 }) {
   return (
     <button
       type="button"
       disabled={disabled}
+      aria-label={label}
       aria-pressed={pressed}
       aria-keyshortcuts={shortcuts}
       title={title}
       onClick={onClick}
-      className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium max-md:min-h-11 ${
-        disabled ? "cursor-not-allowed text-muted" : "cursor-pointer text-main hover:bg-wash"
-      }`}
+      className={`${menuRowClass(tone)} disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted`}
     >
       <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
         {icon}
