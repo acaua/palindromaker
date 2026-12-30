@@ -1,6 +1,7 @@
 import type { SurfacePost } from "@/lib/bluesky-surface";
 import { UI_LANGUAGES } from "@/lib/i18n";
 import type { UiLanguage } from "@/lib/i18n";
+import { letterCountOf } from "@/lib/letters";
 import { dayKey } from "@/lib/local-day";
 import { readJson } from "@/lib/storage";
 import type { StorageLike } from "@/lib/storage";
@@ -8,6 +9,10 @@ import type { StorageLike } from "@/lib/storage";
 export { dayKey };
 
 export const DAILY_STORAGE_KEY = "palindromaker:daily:v1";
+
+// The pick leads the page, so it is a phrase someone built: a lone word
+// ("Noon", "Reviver") stays in the list below.
+export const MIN_DAILY_LETTERS = 8;
 
 export interface DailyPick {
   day: string;
@@ -25,8 +30,8 @@ const hash = (value: string): number => {
   return result >>> 0;
 };
 
-// The day's pick: a palindrome-bearing post chosen deterministically from
-// the current results. Sorting by URI first makes the choice independent of
+// The day's pick: a post with a long enough palindrome, chosen
+// deterministically from the current results. Sorting by URI first makes the choice independent of
 // the order the search returned, and a remembered URI (the pick already
 // shown today) wins while it is still among the candidates.
 export const pickDailyPalindrome = (
@@ -36,7 +41,7 @@ export const pickDailyPalindrome = (
   rememberedUri?: string,
 ): SurfacePost | null => {
   const candidates = items
-    .filter((item) => item.view.palindrome !== null)
+    .filter((item) => letterCountOf(item.view.palindrome ?? "") >= MIN_DAILY_LETTERS)
     .sort((left, right) =>
       left.post.uri < right.post.uri ? -1 : left.post.uri > right.post.uri ? 1 : 0,
     );
