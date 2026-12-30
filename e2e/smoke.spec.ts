@@ -2,7 +2,17 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { SAMPLE_CONTENT } from "@/lib/sample";
-import { editor, loadExample, mirrorSwitch, reader, replaceAll, shareUrl } from "./helpers";
+import {
+  LONG_TEXT,
+  arc,
+  expectOutlinesToFit,
+  editor,
+  loadExample,
+  mirrorSwitch,
+  reader,
+  replaceAll,
+  shareUrl,
+} from "./helpers";
 
 // A small cross-browser contract: the core editor, mirror editing, the
 // reader and the automatic accessibility audit. The full suite stays on
@@ -43,6 +53,14 @@ test("mirror editing keeps the text a palindrome", async ({ page }) => {
 test("a /p link opens the static reader", async ({ page }) => {
   await page.goto(shareUrl("Never odd or even"));
   await expect(reader(page)).toContainText("Never odd or even");
+  await expect(arc(page)).toHaveCount(1);
+
+  // every engine must wrap the arc's outlines the way it wraps the text
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("about:blank");
+  await page.goto(shareUrl(LONG_TEXT));
+  await expect(arc(page)).toHaveCount(1);
+  await expectOutlinesToFit(page, true);
 });
 
 test("the editor has no automatically detectable accessibility violations", async ({ page }) => {

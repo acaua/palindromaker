@@ -66,10 +66,17 @@ export const dockedRailClass =
 // the small label above a group (finder results, daily pick, stats)
 export const eyebrowClass = "text-sm font-semibold";
 
-// The size and spacing of a palindrome that is the page's subject: the editor
-// and the reader set it the same way. Each adds its own height and room below.
+// The size and spacing of the text being written. The editor adds its own
+// height and room below.
 export const palindromeSurfaceClass =
   "palindrome-text px-5 pt-5 text-[1.6875rem] leading-[1.75] text-main outline-none md:px-9 md:pt-7 md:text-[2rem]";
+
+// The same for a text being read, which is the only thing on its page: a short
+// one is set larger. The room below is for the mirror arc.
+export const readingSurfaceClass = (short: boolean): string =>
+  `palindrome-text px-5 pt-8 pb-14 leading-[1.95] text-main md:px-9 md:pt-9 md:pb-16 ${
+    short ? "text-[1.875rem] md:text-[2.875rem]" : "text-[1.4375rem] md:text-[2rem]"
+  }`;
 
 // The one segmented control. The track takes the color its background is not:
 // white on the page, the page's green on a white sheet. The caller sets the

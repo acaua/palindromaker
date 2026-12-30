@@ -77,6 +77,11 @@ describe("Reader", () => {
 
     expect(pivots(view.container)).toHaveLength(1);
     expect(mirrors(view.container)).toHaveLength(1);
+    // the letter tapped is the pivot, even in the pair the reader opens on
+    fireEvent.click(view.container.querySelectorAll<HTMLElement>('[data-step="0"]')[1]!);
+    expect(pivots(view.container)[0]?.textContent).toBe("a");
+    fireEvent.click(letter!);
+
     // these two are the outer pair, so each tint is its own half's
     expect(pivots(view.container)[0]?.className).toContain("letter-tint-first");
     expect(mirrors(view.container)[0]?.className).toContain("letter-tint-second");
@@ -87,12 +92,13 @@ describe("Reader", () => {
     await screen.findByText("Copy text");
     vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false } as Selection);
 
-    fireEvent.click(view.container.querySelector<HTMLElement>('[data-step="0"]')!);
+    fireEvent.click(view.container.querySelector<HTMLElement>('[data-step="1"]')!);
     // the swipe accelerant shares the guard: a selection is never stepped
-    fireEvent.touchStart(view.container.querySelector('[role="region"]')!);
-    fireEvent.touchEnd(view.container.querySelector('[role="region"]')!);
+    fireEvent.touchStart(region(view.container)!, { touches: [{ clientX: 200, clientY: 9 }] });
+    fireEvent.touchEnd(region(view.container)!, { changedTouches: [{ clientX: 90, clientY: 9 }] });
 
-    expect(pivots(view.container)).toHaveLength(0);
+    // still on the pair it opened with
+    expect(pivots(view.container)[0]?.textContent).toBe("A");
   });
 
   test("the stepper steps, centres and stops at the boundaries", async () => {
@@ -102,11 +108,9 @@ describe("Reader", () => {
 
     const next = screen.getByRole("button", { name: "Next pair" });
     const prev = screen.getByRole("button", { name: "Previous pair" });
-    // nothing is selected yet
-    expect(label()).toBe("Choose a pair");
-
-    fireEvent.click(next);
+    // it opens on the first pair, so the first step goes to the second
     expect(label()).toBe("Pair 1 of 2");
+    expect(prev.hasAttribute("disabled")).toBe(true);
     fireEvent.click(next);
     // the innermost even pair is the centre, and the end is a boundary
     expect(label()).toBe("Center pair");
@@ -126,7 +130,7 @@ describe("Reader", () => {
     const label = () => document.getElementById("reader-step-label")!.textContent;
 
     fireEvent.click(screen.getByRole("button", { name: "Next pair" }));
-    expect(label()).toBe("Pair 1 of 2");
+    expect(label()).toBe("Center pair");
   });
 
   test("the pair label counts pairs, excluding a lone center", async () => {
@@ -137,7 +141,6 @@ describe("Reader", () => {
     const label = () => document.getElementById("reader-step-label")!.textContent;
 
     const next = screen.getByRole("button", { name: "Next pair" });
-    fireEvent.click(next);
     expect(label()).toBe("Pair 1 of 2");
     fireEvent.click(next);
     expect(label()).toBe("Pair 2 of 2");
@@ -154,26 +157,40 @@ describe("Reader", () => {
 
       expect(screen.queryByRole("button", { name: "Next pair" })).toBeNull();
       expect(view.container.querySelector("#reader-step-label")).toBeNull();
+      // nor an arc
+      expect(view.container.querySelector("[data-mirror-arc]")).toBeNull();
+      expect(pivots(view.container)).toHaveLength(0);
       cleanup();
     }
   });
 
-  test("does not focus the reader on load", async () => {
+  test("opens on the first pair without taking the focus", async () => {
     const view = await renderRouted(<Reader text="A b, b a" />);
     await screen.findByText("Copy text");
 
-    expect(document.activeElement).not.toBe(region(view.container));
+    expect(pivots(view.container)[0]?.textContent).toBe("A");
+    expect(mirrors(view.container)[0]?.textContent).toBe("a");
+    expect(view.container.querySelector("[data-mirror-arc]")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    expect(document.activeElement).toBe(document.body);
   });
 
   test("resets the step and announces the heading when the text changes", async () => {
     const view = await renderRouted(<ChangingReader />);
     await screen.findByText("Copy text");
-    fireEvent.click(view.container.querySelector<HTMLElement>('[data-step="0"]')!);
-    expect(pivots(view.container)).toHaveLength(1);
+    fireEvent.click(view.container.querySelector<HTMLElement>('[data-step="1"]')!);
+    const before = document.getElementById("reader-step-label");
+    expect(before?.textContent).toBe("Center pair");
 
     fireEvent.click(screen.getByText("swap"));
 
-    expect(pivots(view.container)).toHaveLength(0);
+    // the new text opens on its own first pair, in a new live region: a changed
+    // one would announce it
+    expect(pivots(view.container)[0]?.textContent).toBe("x");
+    const after = document.getElementById("reader-step-label");
+    expect(after?.textContent).toBe("Pair 1 of 1");
+    expect(after).not.toBe(before);
     expect(document.activeElement?.tagName).toBe("H1");
   });
 
@@ -185,6 +202,15 @@ describe("Reader", () => {
     expect(copy.closest("button")?.getAttribute("title")).toBe("Copy text");
     const edit = screen.getByText("Edit this");
     expect(edit.getAttribute("href")).toBe("/#t=A%20b%2C%20b%20a");
+    expect(screen.getByText("Make your own").getAttribute("href")).toBe("/");
+  });
+
+  test("a library reading leads back to its document instead", async () => {
+    await renderRouted(<Reader text="A b, b a" sourceDocId="mine" />);
+    await screen.findByText("Copy text");
+
+    expect(screen.getByText("Edit this").getAttribute("href")).toBe("/d/mine");
+    expect(screen.queryByText("Make your own")).toBeNull();
   });
 });
 

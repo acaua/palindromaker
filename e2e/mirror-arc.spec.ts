@@ -1,8 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { editor, loadExample, replaceAll, typeText } from "./helpers";
-
-const arc = (page: Page) => page.locator("[data-mirror-arc] [data-curve]");
+import { LONG_TEXT, arc, editor, loadExample, replaceAll, typeText } from "./helpers";
 
 // the browser's own caret, `letters` characters into the text
 const moveCaret = async (page: Page, letters: number) => {
@@ -83,10 +81,7 @@ test("between distant lines the arc passes behind the text, clear of every lette
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await replaceAll(
-    page,
-    "Doc, note: I dissent. A fast never prevents a fatness. I diet on cod. Was it a car or a cat I saw? Doc, note: I dissent. A fast never prevents a fatness. I diet on cod.",
-  );
+  await replaceAll(page, LONG_TEXT);
   await moveCaret(page, 2);
   await expect(arc(page)).toHaveCount(1);
 

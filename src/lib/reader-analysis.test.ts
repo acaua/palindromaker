@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { analyzeDoc } from "@/lib/doc-analysis";
-import { analyzeReaderText } from "@/lib/reader-analysis";
+import { mirroredStretch } from "@/lib/letter-space";
+import { activeOrdinal, analyzeReaderText } from "@/lib/reader-analysis";
 import { buildDoc } from "@/test/schema";
 
 const values = (raw: string) =>
@@ -51,6 +52,26 @@ describe("analyzeReaderText", () => {
     // the separators are not letters and take no part
     expect(analysis.isPalindrome).toBe(true);
     expect(analysis.steps).toHaveLength(2);
+  });
+
+  test("a line break keeps the words on either side apart", () => {
+    // the first word is "ab", not "abc"
+    const { reading, normalized } = analyzeReaderText("ab\ncba");
+    expect(normalized).toBe("ab\ncba");
+    expect(mirroredStretch(reading, normalized, 0)).toEqual({ first: [0, 1], second: [3, 4] });
+  });
+
+  test("finds the letter a step was chosen on, in either half", () => {
+    const analysis = analyzeReaderText("A b, b a");
+    const [outer, inner] = analysis.steps;
+    const ordinals = (step: number, graphemes: number[]) =>
+      graphemes.map((pivot) => activeOrdinal(analysis, { step, pivot }));
+    expect(ordinals(0, outer.graphemes)).toEqual([0, 3]);
+    expect(ordinals(1, inner.graphemes)).toEqual([1, 2]);
+
+    // a lone center is one letter
+    const odd = analyzeReaderText("aba");
+    expect(activeOrdinal(odd, { step: 1, pivot: 1 })).toBe(1);
   });
 
   test("reads accents like the checker: precomposed and decomposed agree", () => {

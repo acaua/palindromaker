@@ -6,17 +6,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { ClipboardDocumentIcon } from "@heroicons/react/24/solid";
 import { Link } from "@tanstack/react-router";
 
 import CopyButton from "@/components/copy-button";
-import PageHeading from "@/components/page-heading";
 import PalindromeStatus from "@/components/palindrome-status";
+import ReaderArc from "@/components/reader-arc";
 import ReaderStepper from "@/components/reader-stepper";
-import { buttonClass, cardClass, palindromeSurfaceClass } from "@/components/ui";
+import { buttonClass, cardClass, readingSurfaceClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { useSwipeStep } from "@/hooks/use-swipe-step";
-import { analyzeReaderText } from "@/lib/reader-analysis";
+import { activeOrdinal, analyzeReaderText } from "@/lib/reader-analysis";
 import type { ActiveStep, ReaderGrapheme } from "@/lib/reader-analysis";
 import { letterClasses } from "@/lib/letter-palette";
 import type { MirrorSide } from "@/lib/letter-palette";
@@ -34,25 +33,26 @@ const gapRuns = (graphemes: ReaderGrapheme[]): ReaderGrapheme[][] => {
   return runs;
 };
 
-// The reader: the same card, typography and letter marks as the editor, rendered as static semantic text instead of a locked
-// ProseMirror view. Read-only-ness is now structural — nothing is editable,
-// so no input event needs claiming and no mutation can slip through — and
-// the mirror exploration is pointer-friendly: tap a letter to light its
-// mirror pair, or step with the buttons below (the accessible path). Native
-// selection, copy and vertical scroll are never intercepted.
+// up to here a text is set in the larger size
+const SHORT_TEXT = 40;
+
+// The reader: the text fills the page as static semantic text, with the same
+// letter marks as the editor. Read-only-ness is structural: nothing is
+// editable, so no input event needs claiming and no mutation can slip through.
+// It opens on the first pair, joined by the Mirror arc, so the idea is visible
+// before any tap; tapping a letter or stepping with the buttons below (the
+// accessible path) moves both. Native selection, copy and vertical scroll are
+// never intercepted.
 export default function Reader({
   text,
   extraFooter,
-  hint,
   sourceDocId,
   author,
   title,
 }: {
   text: string;
-  // the post view adds Copy link / View on Bluesky to the same footer
+  // the post view adds Copy link / View on Bluesky under the same actions
   extraFooter?: ReactNode;
-  // the post view swaps the shared-link line for its own
-  hint?: string;
   // when the reader was opened from the library, Edit this returns to that
   // document instead of creating a duplicate from the fragment
   sourceDocId?: string;
@@ -64,11 +64,12 @@ export default function Reader({
 }) {
   const { t } = useI18n();
   const analysis = useMemo(() => analyzeReaderText(text), [text]);
-  // the active step is held with the text it was chosen on, so a new shared
-  // link drops it during render instead of through a reset effect
-  const [activeState, setActiveState] = useState<{ text: string; value: ActiveStep } | null>(null);
-  const active = activeState?.text === text ? activeState.value : null;
   const hasSteps = analysis.pairCount > 0;
+  // the chosen step is held with the text it was chosen on, so a new shared
+  // link drops it during render instead of through a reset effect
+  const [chosen, setChosen] = useState<{ text: string; value: ActiveStep } | null>(null);
+  const opening = hasSteps ? { step: 0, pivot: analysis.steps[0].graphemes[0] } : null;
+  const active: ActiveStep | null = chosen?.text === text ? chosen.value : opening;
   const rootRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const previousTextRef = useRef(text);
@@ -84,31 +85,20 @@ export default function Reader({
   }, [text]);
 
   const pivotTo = useCallback(
-    (step: number, chosen?: number) => {
-      setActiveState({
-        text,
-        value: {
-          step,
-          pivot: chosen ?? analysis.steps[step]?.graphemes[0] ?? 0,
-        },
-      });
+    (step: number, pivot = analysis.steps[step].graphemes[0]) => {
+      setChosen({ text, value: { step, pivot } });
     },
     [text, analysis],
   );
 
-  // Move one step: from no active step, Prev enters at the center and Next at
-  // the outermost pair; otherwise clamp so the boundaries never loop.
+  // one step inward or outward, clamped so the boundaries never loop
+  const activeStep = active?.step;
   const stepTo = useCallback(
     (direction: 1 | -1) => {
-      const last = analysis.steps.length - 1;
-      if (last < 0) return;
-      if (!active) {
-        pivotTo(direction === 1 ? 0 : last);
-        return;
-      }
-      pivotTo(Math.min(last, Math.max(0, active.step + direction)));
+      if (activeStep === undefined) return;
+      pivotTo(Math.min(analysis.steps.length - 1, Math.max(0, activeStep + direction)));
     },
-    [active, analysis, pivotTo],
+    [activeStep, analysis, pivotTo],
   );
 
   // The swipe is the accelerant, and unlike the buttons it must yield to a
@@ -164,65 +154,81 @@ export default function Reader({
   );
 
   return (
-    <div ref={rootRef} className="mx-auto w-full max-w-3xl">
-      <PageHeading>{title ?? t("reader.title")}</PageHeading>
-      <p className="mt-2.5 max-w-xl text-sm leading-5 text-muted md:mt-3 md:text-base md:leading-6">
-        {hint ?? t("reader.hint")}
-      </p>
-      <p className="mt-1 max-w-xl text-sm leading-5 text-muted">
-        {t("reader.normalizationHint")}
-        {hasSteps && ` ${t("reader.tapHint")}`}
-      </p>
-      <div className={`mt-5 overflow-hidden md:mt-8 ${cardClass}`}>
-        <div
-          ref={surfaceRef}
-          role="region"
-          aria-label={title ?? t("reader.ariaLabel")}
-          onClick={onSurfaceClick}
-          className={`min-h-32 break-words whitespace-pre-wrap md:min-h-40 pb-8 md:pb-10 ${palindromeSurfaceClass}`}
-        >
-          {analysis.lines.map((line) => (
-            <p key={line.id}>
-              {gapRuns(line.graphemes).map((run) =>
-                run[0].role.gap ? (
-                  <span key={run[0].index} className={letterClasses({ gap: "broken" })}>
-                    {run.map(renderGrapheme)}
-                  </span>
-                ) : (
-                  run.map(renderGrapheme)
-                ),
-              )}
-            </p>
-          ))}
+    <div ref={rootRef} className="flex w-full flex-1 flex-col">
+      <h1 tabIndex={-1} className="sr-only outline-none">
+        {title ?? t("reader.title")}
+      </h1>
+      <div className={`grid min-h-[14.375rem] flex-1 md:min-h-[18.75rem] ${cardClass}`}>
+        <div className="relative mx-auto grid w-full max-w-[56.25rem] min-w-0">
+          {active && (
+            <ReaderArc
+              textRef={surfaceRef}
+              analysis={analysis}
+              ordinal={activeOrdinal(analysis, active)}
+            />
+          )}
+          {/* positioned, so the text is painted over the arc */}
+          <div
+            ref={surfaceRef}
+            role="region"
+            aria-label={title ?? t("reader.ariaLabel")}
+            onClick={onSurfaceClick}
+            className={`relative flex min-w-0 flex-col justify-center break-words whitespace-pre-wrap ${readingSurfaceClass(text.length <= SHORT_TEXT)}`}
+          >
+            {analysis.lines.map((line) => (
+              <p key={line.id}>
+                {gapRuns(line.graphemes).map((run) =>
+                  run[0].role.gap ? (
+                    <span key={run[0].index} className={letterClasses({ gap: "broken" })}>
+                      {run.map(renderGrapheme)}
+                    </span>
+                  ) : (
+                    run.map(renderGrapheme)
+                  ),
+                )}
+              </p>
+            ))}
+          </div>
         </div>
-        <footer className="flex flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-line bg-wash px-4 py-2.5 md:justify-between md:px-5">
+      </div>
+      <footer className="pt-2">
+        <div className="flex min-h-11 flex-wrap items-center gap-x-1 pl-1.5">
           <PalindromeStatus
             hasLetters={analysis.hasLetters}
             isPalindrome={analysis.isPalindrome}
             clash={analysis.clash}
           />
+          {/* keyed by the text: a new link opens on its own first pair, and a
+              fresh live region does not announce it */}
+          {hasSteps && active && (
+            <ReaderStepper key={text} steps={analysis.steps} active={active} onStep={stepTo} />
+          )}
+        </div>
+        {hasSteps && <p className="pl-1.5 text-sm leading-5 text-muted">{t("reader.tapHint")}</p>}
+        <div className="mt-2 flex flex-wrap items-center gap-y-2">
+          <CopyButton
+            variant="link"
+            label={t("reader.copyText")}
+            title={t("reader.copyText")}
+            copiedLabel={t("share.copied")}
+            failedLabel={t("share.copyFailed")}
+            className="-ml-1.5"
+            getText={() => text}
+          />
           {/* A library read knows the source document and returns to it
-              directly; a shared link has no source and the launcher creates
-              a new document from the fragment. */}
-          <div className="flex flex-wrap items-center gap-2">
-            <CopyButton
-              label={t("reader.copyText")}
-              title={t("reader.copyText")}
-              copiedLabel={t("share.copied")}
-              failedLabel={t("share.copyFailed")}
-              className="max-md:min-h-11"
-              icon={<ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-muted" />}
-              getText={() => text}
-            />
-            {sourceDocId ? (
-              <Link
-                to="/d/$id"
-                params={{ id: sourceDocId }}
-                className={buttonClass({ variant: "link", size: "sm" })}
-              >
-                {t("reader.edit")}
-              </Link>
-            ) : (
+              directly, as its main action: it is already the reader's own. A
+              shared link has no source, so the launcher creates a new document
+              from the fragment. */}
+          {sourceDocId ? (
+            <Link
+              to="/d/$id"
+              params={{ id: sourceDocId }}
+              className={`ml-auto ${buttonClass({ size: "lg" })}`}
+            >
+              {t("reader.edit")}
+            </Link>
+          ) : (
+            <>
               <Link
                 to="/"
                 hash={textHash(text)}
@@ -231,19 +237,16 @@ export default function Reader({
               >
                 {t(author === undefined ? "reader.edit" : "reader.openInEditor")}
               </Link>
-            )}
-            {extraFooter}
-          </div>
-        </footer>
-      </div>
-      {hasSteps && <ReaderStepper steps={analysis.steps} active={active} onStep={stepTo} />}
-      {!sourceDocId && (
-        <p className="mt-6">
-          <Link to="/" className={buttonClass({ size: "lg" })}>
-            {t("reader.back")}
-          </Link>
-        </p>
-      )}
+              <Link to="/" className={`ml-auto ${buttonClass({ size: "lg" })}`}>
+                {t("reader.makeOwn")}
+              </Link>
+            </>
+          )}
+        </div>
+        {extraFooter && (
+          <div className="mt-2 -ml-1.5 flex flex-wrap items-center gap-y-2">{extraFooter}</div>
+        )}
+      </footer>
     </div>
   );
 }
