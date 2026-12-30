@@ -25,7 +25,7 @@ for (const [name, width, height] of breakpoints) {
   await page.screenshot({
     path: new URL(`../screenshots/app-${name}.png`, import.meta.url).pathname,
   });
-  // the panel with results. At xl it is already the permanent sidebar; below
+  // the panel with results. At xl it is already open beside the sheet; below
   // xl open it first (a first visit starts closed).
   const finderTrigger = page.getByRole("button", { name: "Find words" });
   if (await finderTrigger.isVisible()) await finderTrigger.click();
@@ -37,7 +37,7 @@ for (const [name, width, height] of breakpoints) {
   await page.screenshot({
     path: new URL(`../screenshots/app-${name}-finder.png`, import.meta.url).pathname,
   });
-  // below xl, the closed state: no panel, the column re-centers full width
+  // the closed state: the text has the page to itself
   const close = page.getByRole("button", { name: "Close word finder" });
   if (await close.isVisible()) {
     await close.click();

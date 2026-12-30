@@ -9,7 +9,7 @@ import { useI18n } from "@/hooks/use-i18n";
 import type { EditorFacts } from "@/lib/editor-facts";
 import type { MessageKey } from "@/lib/i18n";
 
-// the card's footer: what the text is now, undo, the word finder and
+// the row under the sheet: what the text is now, undo, the word finder and
 // Share; everything occasional is behind More. It is
 // presentational — the editor state arrives as `facts` and the origin as a
 // prop, so it can be tested without ProseMirror or a real location and the
@@ -32,11 +32,19 @@ const saveMessages: Record<Exclude<SaveStatus, "idle">, MessageKey> = {
   unavailable: "save.unavailable",
 };
 
+// the way back to the palindrome this text was a moment ago
+export interface RestoreOffer {
+  // what Restore brings back, for its tooltip and screen readers
+  message: string;
+  failed: boolean;
+  onRestore: () => void;
+}
+
 export default function StatusBar({
   facts,
   origin,
   finderOpen,
-  onToggleFinder,
+  onShowFinder,
   triggerRef,
   onToggleFavorite,
   favorite,
@@ -50,11 +58,13 @@ export default function StatusBar({
   canRedo,
   onUndo,
   onRedo,
+  restore = null,
+  shareLit = false,
 }: {
   facts: EditorFacts;
   origin: string;
   finderOpen: boolean;
-  onToggleFinder: () => void;
+  onShowFinder: () => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
   onToggleFavorite: () => void;
   favorite: boolean;
@@ -68,17 +78,36 @@ export default function StatusBar({
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  restore?: RestoreOffer | null;
+  shareLit?: boolean;
 }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-line bg-wash px-4 py-2.5 md:px-5">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1.5 pt-2.5 max-md:gap-x-0">
       {/* takes the free space and wraps inside it: its length changes with
-          every letter, and the controls must not jump while typing */}
-      <WritingStatus
-        facts={facts}
-        notice={saveStatus === "idle" ? null : t(saveMessages[saveStatus])}
-        className="min-w-0 flex-1"
-      />
+          every letter, and the controls must not jump while typing. Where a
+          narrow phone has no room beside it, Restore goes under the status. */}
+      <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2">
+        <WritingStatus
+          facts={facts}
+          notice={saveStatus === "idle" ? null : t(saveMessages[saveStatus])}
+          className="min-w-0"
+        />
+        {restore && (
+          <button
+            type="button"
+            title={restore.message}
+            onClick={restore.onRestore}
+            className={`${buttonClass({ variant: "link", size: "sm" })} shrink-0 max-md:-mx-2 max-md:px-2`}
+          >
+            {t("history.restore")}
+          </button>
+        )}
+        {/* always present, so a screen reader hears the offer arrive */}
+        <span aria-live="polite" className="sr-only">
+          {restore?.message}
+        </span>
+      </div>
       {/* the shortcut should not be folklore; it refocuses the editor in
           editor.tsx. Session-scoped: the durable recovery is the history. */}
       <button
@@ -94,9 +123,22 @@ export default function StatusBar({
       </button>
       {/* on phones these two take a row of their own, under the status, undo
           and the menu */}
-      <div className="flex items-center gap-2 max-md:order-last max-md:w-full">
-        <FindWordsTrigger ref={triggerRef} expanded={finderOpen} onToggle={onToggleFinder} />
-        <ShareMenu facts={facts} origin={origin} onShared={onShared} />
+      <div className="flex items-center gap-2 order-last max-md:w-full">
+        {!finderOpen && (
+          <button
+            type="button"
+            ref={triggerRef}
+            title={t("findWords")}
+            onClick={onShowFinder}
+            className={`${buttonClass({ variant: "link", size: "sm" })} max-md:-ml-3`}
+          >
+            <MagnifyingGlassIcon aria-hidden="true" className="h-4 w-4" />
+            {t("findWords")}
+          </button>
+        )}
+        <div className="ml-auto">
+          <ShareMenu facts={facts} origin={origin} onShared={onShared} lit={shareLit} />
+        </div>
       </div>
       <MoreMenu
         triggerRef={historyTriggerRef}
@@ -108,36 +150,11 @@ export default function StatusBar({
         historyOpen={historyOpen}
         onToggleHistory={onToggleHistory}
       />
+      {restore?.failed && (
+        <p role="alert" className="order-last w-full text-sm text-amber-900">
+          {t("history.restoreFailed")}
+        </p>
+      )}
     </div>
   );
 }
-
-const FindWordsTrigger = ({
-  ref,
-  expanded,
-  onToggle,
-}: {
-  ref: RefObject<HTMLButtonElement | null>;
-  expanded: boolean;
-  onToggle: () => void;
-}) => {
-  const { t } = useI18n();
-  return (
-    <button
-      type="button"
-      ref={ref}
-      aria-expanded={expanded}
-      // the closed panel is unmounted, not hidden — so the attribute must
-      // not point at a node that is not there
-      aria-controls={expanded ? "word-finder-panel" : undefined}
-      title={t("findWords")}
-      onClick={onToggle}
-      // at xl the finder is the permanent sidebar; this toggle is only for
-      // the in-flow panel below that breakpoint
-      className={`${buttonClass({ variant: "ghost", size: "sm" })} xl:hidden`}
-    >
-      <MagnifyingGlassIcon aria-hidden="true" className="h-4 w-4 text-muted" />
-      {t("findWords")}
-    </button>
-  );
-};

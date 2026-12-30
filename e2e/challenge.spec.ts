@@ -4,7 +4,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { challengeForDay } from "@/lib/challenge";
 import { CHALLENGES } from "@/lib/challenges";
 import { dayKey } from "@/lib/local-day";
-import { editor, expectNoHorizontalOverflow, saved, typeText, writeFreely } from "./helpers";
+import {
+  animationsDone,
+  editor,
+  expectNoHorizontalOverflow,
+  saved,
+  typeText,
+  writeFreely,
+} from "./helpers";
 
 // Pin the calendar so "today's challenge" is the same in the test and in the
 // app; setFixedTime fixes Date without freezing timers (autosave, debounce).
@@ -114,8 +121,8 @@ test("today's challenge completes, records the streak and returns as completed",
   await typeText(page, seed ? solution.slice(seed.length) : solution);
 
   await expect(page.getByText("Challenge complete — streak 1")).toBeVisible();
-  // the finished prompt offers the Share menu where the result is announced
-  await page.getByRole("button", { name: "Share this palindrome" }).click();
+  // the footer's Share is the only one
+  await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -222,7 +229,8 @@ test("the daily page and the challenge banner pass the accessibility audit", asy
   await writeFreely(page);
   await editor(page).click();
   await typeText(page, containsText[chosen.id]);
-  await expect(page.getByRole("button", { name: "Share this palindrome" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share", exact: true })).toBeEnabled();
+  await animationsDone(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
@@ -240,11 +248,10 @@ test("the challenge banner fits a phone without horizontal overflow", async ({ p
 
   await expectNoHorizontalOverflow(page);
 
-  // the completed banner's menu opens from the left of the screen
   await writeFreely(page);
   await editor(page).click();
   await typeText(page, containsText[chosen.id]);
-  await page.getByRole("button", { name: "Share this palindrome" }).click();
+  await page.getByRole("button", { name: "Share", exact: true }).click();
   const box = await page.getByRole("button", { name: "Copy link" }).boundingBox();
   expect(box?.x).toBeGreaterThanOrEqual(0);
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);

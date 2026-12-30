@@ -9,7 +9,6 @@ import {
 import { CopyStatus } from "@/components/copy-button";
 import MenuAction, { menuPanelClass } from "@/components/menu-action";
 import { buttonClass } from "@/components/ui";
-import type { ButtonVariant } from "@/components/ui";
 import { useAnchoredPanel } from "@/hooks/use-anchored-panel";
 import { useCopyFeedback } from "@/hooks/use-copy-feedback";
 import { useDisclosure } from "@/hooks/use-disclosure";
@@ -30,24 +29,19 @@ const BlueskyIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-// The Share control, in the card's footer and in a completed challenge's
-// banner: one disclosure that copies the text, copies the /p
-// link, or opens Bluesky's composer.
+// The Share control in the editor's footer: one disclosure that copies the
+// text, copies the /p link, makes an image or opens Bluesky's composer.
 export default function ShareMenu({
   facts,
   origin,
   onShared,
-  label,
-  variant = "ghost",
-  className = "",
+  lit = false,
 }: {
   facts: EditorFacts;
   origin: string;
   onShared: () => void;
-  // the resting label; the copy feedback still replaces it for a moment
-  label?: string;
-  variant?: ButtonVariant;
-  className?: string;
+  // the text was finished a moment ago
+  lit?: boolean;
 }) {
   const { t } = useI18n();
   const { copied, failed, copy } = useCopyFeedback();
@@ -71,13 +65,11 @@ export default function ShareMenu({
         : t("share.disabled");
   // when the menu is open, shareable is true, so a missing URL means too long
   const postDisabled = blueskyUrl === null;
-  // the filled button needs its icons in the label's own colour
-  const iconTone = variant === "primary" ? "" : "text-muted";
   const triggerLabel = failed
     ? t("share.copyFailed")
     : copied
       ? t("share.copied")
-      : (label ?? t("share.label"));
+      : t("share.label");
 
   return (
     <>
@@ -92,14 +84,11 @@ export default function ShareMenu({
         disabled={!shareable}
         title={triggerTitle}
         onClick={toggle}
-        className={`${buttonClass({ variant, size: "sm" })} ${className}`}
+        className={`${buttonClass()} ${lit && shareable ? "share-lit" : ""}`}
       >
-        <LinkIcon aria-hidden="true" className={`h-4 w-4 ${iconTone}`} />
+        <LinkIcon aria-hidden="true" className="h-4 w-4" />
         {triggerLabel}
-        <ChevronDownIcon
-          aria-hidden="true"
-          className={`h-3 w-3 ${variant === "primary" ? "" : "text-muted"}`}
-        />
+        <ChevronDownIcon aria-hidden="true" className="h-3 w-3" />
       </button>
       {/* the status badge above already says why sharing is unavailable;
           keep the full reason as the button's accessible description so it

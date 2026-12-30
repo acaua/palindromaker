@@ -43,7 +43,7 @@ export default function WritingStatus({
         ) : null}
         {t(
           !hasLetters
-            ? "status.startTyping"
+            ? "status.noLetters"
             : isPalindrome
               ? "status.palindrome"
               : "status.unfinished",

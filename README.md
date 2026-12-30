@@ -4,8 +4,8 @@ A tiny editor for crafting palindromes with live feedback: it highlights the
 center characters, counts the letters still to match, and mirrors your caret
 position against its matching character. **Mirror as I type**, the default,
 duplicates every letter you type — and every letter you delete — at its mirror
-position, keeping the text a palindrome as you write; **Write freely** turns
-that off.
+position, keeping the text a palindrome as you write; the switch beside the
+title turns that off.
 
 Beyond the editor: the word finder inserts dictionary words straight into the
 mirror; a finished palindrome can be shared as a link (the text rides in the
@@ -74,13 +74,10 @@ emulated run as iOS coverage. The manual checklist lives in
 
 ## Word finder
 
-The "find words" panel — the editor's permanent right-rail sidebar from `xl`
-up, and a toggleable in-flow block below the editor at smaller sizes. Below
-`xl` it starts closed on a first visit, with the choice remembered as a pref;
-the status bar's "Find words" trigger toggles it, and opening the in-flow panel
-scrolls it into view. From `xl` up the rail is always the finder, so there is
-no empty closed state and no toggle. It
-searches a dictionary of words — by prefix, suffix, or substring,
+The "find words" panel — a rail beside the text from `xl` up, open by default,
+and a block below the editor at smaller sizes, closed by default. Each choice is
+remembered on its own. **Find words** in the footer opens it while it is closed;
+below `xl` that also scrolls it into view. It searches a dictionary of words — by prefix, suffix, or substring,
 accent-insensitively — and shows each result's mirror (the reversed word). It
 starts in your UI language until you choose a dictionary language — the same
 choice the daily challenge uses — and can be switched to português (BR),

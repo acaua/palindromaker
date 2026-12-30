@@ -1,13 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
+import BlankPage from "@/components/blank-page";
 import DeletedDocument from "@/components/deleted-document";
 import type { FinderHandle } from "@/components/editor";
 import OpenElsewhere from "@/components/open-elsewhere";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
-import { buttonClass, taglineClass } from "@/components/ui";
+import { buttonClass, cardClass } from "@/components/ui";
 import { useDockedFinder } from "@/hooks/use-docked-finder";
 import { useI18n } from "@/hooks/use-i18n";
 import { useToday } from "@/hooks/use-today";
@@ -81,42 +83,49 @@ const prefetchEditor = (): void => {
   void loadEditor().catch(() => undefined);
 };
 
-// the editor's footprint while its chunk loads, inside the page's own <main>
-const EditorSkeleton = ({ showTagline }: { showTagline: boolean }) => {
+// The page around the editor. The column leaves room for the rail only while the
+// finder is beside it, so closing the finder gives the text the whole width.
+const EditorMain = ({ rail, children }: { rail: boolean; children: ReactNode }) => (
+  <main className="flex flex-1 flex-col bg-page px-5 pt-5 pb-5">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col xl:max-w-[77rem] xl:px-5">
+      <div className={`flex w-full flex-1 flex-col ${rail ? "xl:max-w-3xl" : ""}`}>
+        <h1 tabIndex={-1} className="sr-only outline-none">
+          Palindromaker
+        </h1>
+        {children}
+      </div>
+    </div>
+  </main>
+);
+
+// The editor's footprint while its chunk loads. A document the library does not
+// know is a blank one, whose page can already be read.
+const EditorSkeleton = ({ blank, challenge }: { blank: boolean; challenge: boolean }) => {
   const { t } = useI18n();
   return (
     <>
-      {showTagline && <p className={taglineClass}>{t("app.tagline")}</p>}
-      <div className={showTagline ? "mt-3" : "mt-1"}>
-        <div
-          aria-hidden="true"
-          className="h-11 w-40 rounded bg-line motion-safe:animate-pulse md:h-9"
-        />
+      <div className="flex min-h-[3.25rem] items-center">
+        {!blank && (
+          <div aria-hidden="true" className="h-6 w-40 rounded bg-line motion-safe:animate-pulse" />
+        )}
       </div>
-      <div aria-hidden="true" className="mt-5 overflow-hidden rounded-sheet bg-white md:mt-8">
-        <div className="min-h-32 p-6 md:min-h-40 md:p-10">
-          <div className="h-5 w-2/3 rounded bg-line motion-safe:animate-pulse" />
-        </div>
+      <div className={`grid min-h-[14.375rem] flex-1 md:min-h-[18.75rem] ${cardClass}`}>
+        {blank ? (
+          <BlankPage example={!challenge} />
+        ) : (
+          <div aria-hidden="true" className="px-5 pt-8 md:px-9 md:pt-11">
+            <div className="h-6 w-2/3 rounded bg-line motion-safe:animate-pulse" />
+          </div>
+        )}
       </div>
+      {/* the footer's height, so the sheet keeps its own when it arrives */}
+      <div aria-hidden="true" className="h-[6.375rem] md:h-[3.375rem]" />
       <p role="status" className="sr-only">
         {t("home.opening")}
       </p>
     </>
   );
 };
-
-const DocumentLoading = ({ showTagline }: { showTagline: boolean }) => (
-  <main className="flex flex-1 flex-col bg-page px-5 py-5">
-    <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
-      <div className="w-full xl:max-w-3xl">
-        <h1 tabIndex={-1} className="sr-only outline-none">
-          Palindromaker
-        </h1>
-        <EditorSkeleton showTagline={showTagline} />
-      </div>
-    </div>
-  </main>
-);
 
 type DocumentViewState =
   | { status: "loading" }
@@ -432,7 +441,11 @@ function DocumentView({ id }: { id: string }) {
     );
   }
   if (state.status === "loading") {
-    return <DocumentLoading showTagline={(documents.meta(id)?.title ?? "").trim() === ""} />;
+    return (
+      <EditorMain rail={prefs.read().dockedFinderOpen}>
+        <EditorSkeleton blank={documents.meta(id) === null} challenge={challengeId !== undefined} />
+      </EditorMain>
+    );
   }
   if (state.status === "not-found") return <DocumentNotFound id={id} raw={state.raw} />;
   if (state.status === "elsewhere") {
@@ -459,7 +472,7 @@ function DocumentView({ id }: { id: string }) {
 }
 
 function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
-  const { prefs, storage, windowSession, documents } = useAppEnvironment();
+  const { prefs, storage, windowSession } = useAppEnvironment();
   const { challenge: challengeId } = useSearch({ from: "/d/$id" });
   const today = dayKey(useToday());
   const navigate = useNavigate();
@@ -477,9 +490,13 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
     };
   }, [challengeId, storage, today]);
 
-  const [finderOpen, setFinderOpen] = useState(session.finderOpen);
+  // two layouts, two remembered choices: beside the sheet the finder starts
+  // open, below it it starts closed
+  const [panelOpen, setPanelOpen] = useState(session.finderOpen);
+  const [railOpen, setRailOpen] = useState(() => prefs.read().dockedFinderOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const docked = useDockedFinder();
+  const finderOpen = docked ? railOpen : panelOpen;
 
   useEffect(() => {
     windowSession.write({ currentDocId: id });
@@ -529,19 +546,28 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
 
   const setFinder = useCallback(
     (open: boolean) => {
-      setFinderOpen(open);
-      prefs.write({ finderOpen: open });
+      if (docked) setRailOpen(open);
+      else setPanelOpen(open);
+      prefs.write(docked ? { dockedFinderOpen: open } : { finderOpen: open });
     },
-    [prefs],
+    [docked, prefs],
   );
-  const toggleFinder = useCallback(() => setFinder(!finderOpen), [setFinder, finderOpen]);
+  const showFinder = useCallback(() => setFinder(true), [setFinder]);
+  // the control that closed it vanished, and Find words only comes back with
+  // the next render, so the focus moves there afterwards
+  const returnFocusRef = useRef(false);
   const closeFinder = useCallback(() => {
+    returnFocusRef.current = true;
     setFinder(false);
-    triggerRef.current?.focus();
   }, [setFinder]);
+  useEffect(() => {
+    if (finderOpen || !returnFocusRef.current) return;
+    returnFocusRef.current = false;
+    triggerRef.current?.focus();
+  }, [finderOpen]);
 
   useEffect(() => {
-    // At xl the finder is a permanent sidebar; Escape has nothing to close.
+    // Beside the sheet the finder covers nothing, so Escape leaves it alone.
     if (!finderOpen || docked) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeFinder();
@@ -552,33 +578,24 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
 
   const finder: FinderHandle = {
     open: finderOpen,
-    toggle: toggleFinder,
+    show: showFinder,
     close: closeFinder,
     triggerRef,
   };
 
   return (
-    <main className="flex flex-1 flex-col bg-page px-5 py-5">
-      <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
-        <div className="w-full xl:max-w-3xl">
-          <h1 tabIndex={-1} className="sr-only outline-none">
-            Palindromaker
-          </h1>
-          <Suspense
-            fallback={
-              <EditorSkeleton showTagline={(documents.meta(id)?.title ?? "").trim() === ""} />
-            }
-          >
-            <Editor
-              session={session}
-              finder={finder}
-              challenge={challenge}
-              onForked={onForked}
-              onContinue={onContinue}
-            />
-          </Suspense>
-        </div>
-      </div>
-    </main>
+    <EditorMain rail={railOpen}>
+      <Suspense
+        fallback={<EditorSkeleton blank={session.text === ""} challenge={challenge !== null} />}
+      >
+        <Editor
+          session={session}
+          finder={finder}
+          challenge={challenge}
+          onForked={onForked}
+          onContinue={onContinue}
+        />
+      </Suspense>
+    </EditorMain>
   );
 }

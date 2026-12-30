@@ -66,11 +66,9 @@ const FinderNote = ({ children }: { children: ReactNode }) => (
 );
 
 // The finder panel. Below xl it is an ordinary block in the page flow,
-// rendered below the editor card, so it never covers the editor and the user
-// scrolls down to reach it. From xl up it is the editor's permanent 25rem
-// sidebar: the rail is always reserved, so there is no closed state to hide
-// or placeholder to fill. Below xl the app's finderOpen state decides whether
-// it is rendered.
+// rendered below the editor, so it never covers it and the user scrolls down to
+// reach it. From xl up it sits beside the sheet as a 25rem rail. Either can be
+// closed; the page keeps the two choices apart and says which one applies.
 export default function WordFinder({
   open,
   onClose,
@@ -102,19 +100,21 @@ export default function WordFinder({
   // aria-expanded: the panel was just off-screen, so a tap looked like it did
   // nothing. Scroll it under the sticky header, but only for a user-opened
   // panel (a persisted open panel must not move the page on load).
-  const wasOpenRef = useRef(open);
+  // Crossing the breakpoint can also show it, and must not take the focus.
+  const beforeRef = useRef({ open, docked });
   useEffect(() => {
-    const opening = open && !wasOpenRef.current;
-    wasOpenRef.current = open;
+    const before = beforeRef.current;
+    beforeRef.current = { open, docked };
+    const opening = open && !before.open && docked === before.docked;
     if (!opening) return;
     // On a mouse/trackpad the search is the obvious next place for the caret.
     // preventScroll keeps the explicit scroll below in charge, and a coarse
     // pointer skips this so the phone does not pop its keyboard.
-    if (window.matchMedia("(pointer: fine)").matches) {
-      panelRef.current
-        ?.querySelector<HTMLInputElement>('input[type="text"]')
-        ?.focus({ preventScroll: true });
-    }
+    // The panel takes the focus there instead: the button that had it is gone.
+    const search = window.matchMedia("(pointer: fine)").matches
+      ? panelRef.current?.querySelector<HTMLInputElement>('input[type="text"]')
+      : null;
+    (search ?? panelRef.current)?.focus({ preventScroll: true });
     if (docked) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     panelRef.current?.scrollIntoView?.({
@@ -122,12 +122,11 @@ export default function WordFinder({
       behavior: reduced ? "auto" : "smooth",
     });
   }, [open, docked]);
-  const shown = open || docked;
-  const inView = useInView(panelRef, { enabled: shown });
-  // Below xl the panel loads when it is opened into view. The always-on
-  // sidebar waits for a real interaction, so visiting the editor does not
-  // download a large dictionary on its own.
-  const enabled = shown && (interacted || (!docked && inView && !reducedData));
+  const inView = useInView(panelRef, { enabled: open });
+  // Below xl the panel loads when it is opened into view. The rail
+  // waits for a real interaction, so visiting the editor does not download a
+  // large dictionary on its own.
+  const enabled = open && (interacted || (!docked && inView && !reducedData));
   const state = useDictionary(language, enabled);
   const dictionary = state.status === "ready" ? state.dictionary : null;
   // searching every keystroke would scan hundreds of thousands of words
@@ -173,7 +172,7 @@ export default function WordFinder({
 
   const hasQuery = search.trim() !== "";
 
-  if (!shown) return null;
+  if (!open) return null;
 
   // On phones the panel is in the page flow, so nothing reserves its space;
   // the results list caps its own height and scrolls internally instead.
@@ -181,8 +180,9 @@ export default function WordFinder({
     <aside
       ref={panelRef}
       id="word-finder-panel"
+      tabIndex={-1}
       aria-label={t("finder.aria")}
-      className={`z-20 mt-5 flex scroll-mt-16 flex-col overflow-hidden rounded-sheet bg-white xl:bottom-12 xl:mt-0 ${dockedRailClass}`}
+      className={`z-20 mt-5 flex scroll-mt-16 flex-col overflow-hidden rounded-sheet bg-white outline-none xl:bottom-5 xl:mt-0 ${dockedRailClass}`}
     >
       <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
         <span className="font-semibold text-main">{t("findWords")}</span>
@@ -190,7 +190,7 @@ export default function WordFinder({
           type="button"
           aria-label={t("finder.close")}
           onClick={onClose}
-          className={`${iconButtonClass} xl:hidden`}
+          className={iconButtonClass}
         >
           <XMarkIcon aria-hidden="true" className="h-4 w-4" />
         </button>

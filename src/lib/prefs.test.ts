@@ -9,6 +9,7 @@ describe("readPrefs", () => {
     expect(readPrefs(new MemoryStorage())).toEqual(DEFAULT_PREFS);
     // the finder is an invitation, not the opening state
     expect(DEFAULT_PREFS.finderOpen).toBe(false);
+    expect(DEFAULT_PREFS.dockedFinderOpen).toBe(true);
   });
 
   test("returns the stored prefs", () => {
@@ -20,6 +21,7 @@ describe("readPrefs", () => {
         uiLang: "es",
         mirrorEnabled: true,
         finderOpen: false,
+        dockedFinderOpen: false,
       }),
     );
 
@@ -29,6 +31,7 @@ describe("readPrefs", () => {
       uiLang: "es",
       mirrorEnabled: true,
       finderOpen: false,
+      dockedFinderOpen: false,
     });
   });
 
@@ -79,13 +82,15 @@ describe("writePrefs", () => {
     const storage = new MemoryStorage();
     writePrefs(storage, { lang: "de" });
     writePrefs(storage, { mirrorEnabled: true });
-    writePrefs(storage, { finderOpen: false });
+    writePrefs(storage, { finderOpen: true });
+    writePrefs(storage, { dockedFinderOpen: false });
 
     expect(readPrefs(storage)).toEqual({
       lang: "de",
       langChosen: true,
       mirrorEnabled: true,
-      finderOpen: false,
+      finderOpen: true,
+      dockedFinderOpen: false,
     });
   });
 

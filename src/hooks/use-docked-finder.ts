@@ -18,7 +18,7 @@ const subscribe = (onStoreChange: () => void) => {
 
 const getSnapshot = () => matchMediaOrNull()?.matches ?? false;
 
-// True while the finder is a permanent sidebar (xl and up). Below that it is
+// True where the finder sits beside the sheet (xl and up). Below that it is
 // an in-flow panel that the user opens.
 export const useDockedFinder = (): boolean =>
   useSyncExternalStore(subscribe, getSnapshot, () => false);

@@ -212,9 +212,15 @@ test("leaving before the first version does not consume the hint", async ({ page
 test("a titled blank document has no reader", async ({ page }) => {
   await openSaved(page);
   await page.getByRole("button", { name: "New document" }).click();
-  await expect(editor(page)).toBeVisible();
+  await editor(page).click();
+  await page.keyboard.type("a");
   await titleInput(page).fill("Only a title");
   await titleInput(page).press("Enter");
+  // the title stays when its letters go
+  await editor(page).click();
+  await page.keyboard.press("Backspace");
+  await expect(editor(page)).toHaveText("");
+  await expect(titleInput(page)).toHaveValue("Only a title");
 
   await openSaved(page);
   await expect(page.getByRole("link", { name: "Only a title", exact: true })).toBeVisible();

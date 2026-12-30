@@ -1,6 +1,6 @@
 # 02 Editor layout
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 - Title and switch in one row; the switch is a real `role="switch"` that keeps the

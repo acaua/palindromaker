@@ -8,7 +8,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vite-plus/test";
 
 vi.mock("@/lib/download", () => ({ downloadBlob: vi.fn() }));
 
@@ -63,6 +63,12 @@ afterEach(() => {
 });
 
 describe("DocumentPage", () => {
+  // the page loads the editor lazily; on a busy machine that first load can
+  // outlast a query's one-second wait
+  beforeAll(async () => {
+    await import("@/components/editor");
+  });
+
   test("a blocked-storage document starts blank and is marked live", async () => {
     const environment = openAppEnvironment({ storage: null, detectedLanguages: ["en"] });
 
@@ -88,7 +94,7 @@ describe("DocumentPage", () => {
     await waitFor(() => expect(liveDocumentId()).toBe(id));
   });
 
-  test("the tagline is only shown until the document has a title", async () => {
+  test("the tagline is only shown on a blank page", async () => {
     const environment = openAppEnvironment({
       storage: new MemoryStorage(),
       detectedLanguages: ["en"],
