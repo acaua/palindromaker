@@ -56,7 +56,7 @@ export default function ReaderPage() {
       <ReaderMain>
         <div className="mx-auto w-full max-w-3xl">
           <PageHeading>{t("reader.empty.title")}</PageHeading>
-          <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+          <p className="mt-4 text-sm leading-6 text-muted md:text-base md:leading-7">
             {t("reader.empty.body")}
           </p>
           <div className={`mt-6 p-4 ${cardClass}`}>
@@ -130,7 +130,7 @@ function LocalDocReader({ id }: { id: string }) {
       <ReaderMain mainRef={mainRef}>
         <div className="mx-auto w-full max-w-3xl">
           <PageHeading>{t("reader.localTitle")}</PageHeading>
-          <p role="status" className="mt-4 text-sm text-gray-500">
+          <p role="status" className="mt-4 text-sm text-muted">
             {t("home.opening")}
           </p>
         </div>
@@ -143,7 +143,7 @@ function LocalDocReader({ id }: { id: string }) {
       <ReaderMain mainRef={mainRef}>
         <div className="mx-auto w-full max-w-3xl">
           <PageHeading>{t("editor.notFoundTitle")}</PageHeading>
-          <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+          <p className="mt-4 text-sm leading-6 text-muted md:text-base md:leading-7">
             {t("editor.notFound")}
           </p>
           <p className="mt-6">

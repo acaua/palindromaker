@@ -11,7 +11,7 @@ export const en = {
   "about.body1":
     "Palindromaker is a palindrome editor: phrases that read the same forward and backward. Spaces, punctuation, accents and capitals don’t count; only letters do.",
   "about.body2":
-    "As you type, the editor colors the mirror: the center glows blue, the letter that mirrors your cursor is purple, and the stretch still to match turns amber. With “Mirror as I type” on, every letter you type also lands at its mirror spot, so a palindrome stays a palindrome while you write it.",
+    "As you type, the editor shows the mirror: the first half is violet, the second is green, and a finished palindrome gets a solid block at its center. The letter at your cursor and its mirror are tinted and underlined, and the stretch still to match turns amber. With “Mirror as I type” on, every letter you type also lands at its mirror spot, so a palindrome stays a palindrome while you write it.",
   "about.body3":
     "The word finder searches its dictionaries; with “Mirror as I type” on, choosing a word puts it in at the cursor and mirrors it. Your text and settings stay in your browser — nothing you write leaves it.",
   "about.body4":
@@ -35,6 +35,7 @@ export const en = {
   "status.startTyping": "Start typing",
   "status.palindrome": "Palindrome",
   "status.notPalindrome": "Not a palindrome",
+  "status.clash": "“{a}” and “{b}” don’t match",
   "status.unfinished": "Not a palindrome yet",
   "status.leftOne": "{count} letter left to match",
   "status.leftMany": "{count} letters left to match",
@@ -76,11 +77,6 @@ export const en = {
   "finder.mirror": "Mirror",
   "finder.resultOne": "{count} result",
   "finder.resultMany": "{count} results",
-  "legend.editorAria": "editor legend",
-  "legend.center": "center of the palindrome",
-  "legend.breaks": "still breaks the symmetry",
-  "legend.toMatch": "still to match",
-  "legend.caretMirror": "mirror of your cursor",
   "legend.pair": "its mirror is also a word",
   "legend.palindromeWord": "the word is a palindrome",
   "openElsewhere.title": "This palindrome is open in another tab",
@@ -147,18 +143,14 @@ export const en = {
   "reader.pairLabel": "Pair {n} of {m}",
   "reader.stepperIdle": "Choose a pair",
   "reader.centerPair": "Center pair",
-  "reader.legendMirror": "current mirror pair",
-  "reader.legendAria": "reader legend",
   "reader.empty.title": "Nothing shared here",
   "reader.empty.body":
     "This link doesn’t point to a palindrome. Ask for a new link or make your own.",
   "reader.back": "Make your own palindrome",
   "nav.explore": "Explore",
-  "nav.discover": "Discover",
   "daily.title": "Palindrome of the day",
   "daily.open": "Open post",
-  "explore.title": "Palindromes on Bluesky",
-  "explore.hint": "Palindromes found in public posts tagged with palindrome hashtags.",
+  "explore.subtitle": "Palindromes on Bluesky",
   "explore.openPanel": "Open a post or account",
   "explore.sortTop": "Top",
   "explore.sortRecent": "Recent",

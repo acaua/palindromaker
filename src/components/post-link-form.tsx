@@ -31,10 +31,10 @@ export default function PostLinkForm({ onSubmitUrl }: { onSubmitUrl: (uri: strin
 
   return (
     <section aria-labelledby={titleId}>
-      <h2 id={titleId} className="text-lg font-semibold text-gray-900">
+      <h2 id={titleId} className="text-lg font-semibold text-main">
         {t("post.checkTitle")}
       </h2>
-      <p className="mt-1 text-sm text-gray-600">{t("post.checkHint")}</p>
+      <p className="mt-1 text-sm text-muted">{t("post.checkHint")}</p>
       <form onSubmit={submit} className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input
           type="text"

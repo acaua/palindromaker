@@ -132,17 +132,6 @@ describe("Editor", () => {
     }
   });
 
-  test("the legend explains only the colors on screen", async () => {
-    renderEditor(makeSession());
-    expect(await screen.findByText("center of the palindrome")).not.toBeNull();
-    expect(screen.queryByText("still to match")).toBeNull();
-
-    cleanup();
-    renderEditor(makeSession({ content: textToDoc("hello world") }));
-    expect(await screen.findByText("still to match")).not.toBeNull();
-    expect(screen.queryByText("center of the palindrome")).toBeNull();
-  });
-
   test("the footer reports a palindrome", async () => {
     renderEditor(makeSession({ content: textToDoc("A b, b a") }));
 

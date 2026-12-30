@@ -75,16 +75,16 @@ const ExploreSearchMode = () => {
 
   return (
     <>
-      <PageHeading>{t("explore.title")}</PageHeading>
-      <p className="mt-2 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
-        {t("explore.hint")}
+      <PageHeading>{t("nav.explore")}</PageHeading>
+      <p className="mt-2 max-w-xl text-sm leading-5 text-muted md:mt-3 md:text-base md:leading-6">
+        {t("explore.subtitle")}
       </p>
 
       {/* Opening one post or account is secondary to the feed itself, so it
           stays one compact disclosure above the list instead of pushing the
           first post below the fold on a phone. */}
       <details className="group mt-3">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-violet-700 hover:text-violet-900 max-md:min-h-11 [&::-webkit-details-marker]:hidden">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-second hover:text-main max-md:min-h-11 [&::-webkit-details-marker]:hidden">
           {t("explore.openPanel")}
           <ChevronDownIcon
             aria-hidden="true"
@@ -93,7 +93,7 @@ const ExploreSearchMode = () => {
         </summary>
         <div className={`mt-2 p-4 ${cardClass}`}>
           <PostLinkForm onSubmitUrl={openPost} />
-          <div aria-hidden="true" className="my-4 h-px bg-gray-100" />
+          <div aria-hidden="true" className="my-4 h-px bg-page" />
           <AccountForm
             onSubmitAccount={(account) => {
               void navigate({ to: "/explore", search: { account } });
@@ -109,7 +109,11 @@ const ExploreSearchMode = () => {
       )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label={t("explore.filter")} className={segmentedTrackClass}>
+        <div
+          role="group"
+          aria-label={t("explore.filter")}
+          className={`inline-flex ${segmentedTrackClass("page")}`}
+        >
           {([false, true] as const).map((option) => (
             <button
               key={String(option)}
@@ -123,7 +127,11 @@ const ExploreSearchMode = () => {
             </button>
           ))}
         </div>
-        <div role="group" aria-label={t("explore.sort")} className={segmentedTrackClass}>
+        <div
+          role="group"
+          aria-label={t("explore.sort")}
+          className={`inline-flex ${segmentedTrackClass("page")}`}
+        >
           {(["top", "latest"] as const).map((option) => (
             <button
               key={option}
@@ -139,7 +147,7 @@ const ExploreSearchMode = () => {
       </div>
 
       {state.status === "ready" && state.items.length > 0 && (
-        <p className="mt-2 text-sm text-gray-600">
+        <p className="mt-2 text-sm text-muted">
           {interpolate(t("explore.contents"), {
             palindromes: formatCount(lang, palindromes.length),
             total: formatCount(lang, state.items.length),
@@ -148,7 +156,7 @@ const ExploreSearchMode = () => {
       )}
 
       {state.status === "ready" && state.items.length > 0 && state.restricted > 0 && (
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-muted">
           {interpolate(t(state.restricted === 1 ? "explore.hiddenOne" : "explore.hiddenMany"), {
             count: formatCount(lang, state.restricted),
           })}
@@ -163,17 +171,17 @@ const ExploreSearchMode = () => {
 
       <div className="mt-4" ref={listRef}>
         {state.status === "loading" && (
-          <PostSkeletonGrid label={t("explore.loading")} itemClassName="h-36 shadow-card" />
+          <PostSkeletonGrid label={t("explore.loading")} itemClassName="h-36" />
         )}
 
         {state.status === "ready" && state.items.length === 0 && (
-          <p role="status" className="text-sm text-gray-500">
+          <p role="status" className="text-sm text-muted">
             {t(state.allRestricted ? "explore.allHidden" : "explore.empty")}
           </p>
         )}
 
         {state.status === "ready" && state.items.length > 0 && visible.length === 0 && (
-          <div className="text-sm text-gray-500">
+          <div className="text-sm text-muted">
             <p role="status">{t("explore.noPalindromes")}</p>
             <button
               type="button"

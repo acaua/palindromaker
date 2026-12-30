@@ -18,7 +18,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     activeWhen: (pathname) => pathname === "/" || pathname.startsWith("/d/"),
   },
   { path: "/daily", labelKey: "nav.daily" },
-  { path: "/explore", labelKey: "nav.discover" },
+  { path: "/explore", labelKey: "nav.explore" },
   { path: "/saved", labelKey: "nav.saved" },
 ];
 

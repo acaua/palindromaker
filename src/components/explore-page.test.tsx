@@ -74,7 +74,7 @@ describe("ExplorePage", () => {
     });
     renderExplorePage();
 
-    expect(await screen.findByRole("heading", { name: "Palindromes on Bluesky" })).not.toBeNull();
+    expect(await screen.findByRole("heading", { name: "Explore" })).not.toBeNull();
     const summary = screen.getByText("Open a post or account");
     const details = summary.closest("details");
     expect(details).not.toBeNull();
@@ -427,7 +427,7 @@ describe("ExplorePage", () => {
       retry: () => {},
     });
     const { container } = renderExplorePage();
-    await screen.findByRole("heading", { name: "Palindromes on Bluesky" });
+    await screen.findByRole("heading", { name: "Explore" });
 
     // the skeleton is decorative; the list's own skeleton carries the status
     const slot = container.querySelector('section[aria-hidden="true"]');

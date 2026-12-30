@@ -50,7 +50,7 @@ const DocumentNotFound = ({ id, raw = null }: { id?: string; raw?: string | null
       <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
         <div className="w-full xl:max-w-3xl">
           <PageHeading>{t("editor.notFoundTitle")}</PageHeading>
-          <p className="mt-4 text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+          <p className="mt-4 text-sm leading-6 text-muted md:text-base md:leading-7">
             {raw !== null ? t("editor.rawAvailable") : t("editor.notFound")}
           </p>
           {raw !== null && (
@@ -81,38 +81,42 @@ const prefetchEditor = (): void => {
   void loadEditor().catch(() => undefined);
 };
 
-const DocumentLoading = ({ showTagline }: { showTagline: boolean }) => {
+// the editor's footprint while its chunk loads, inside the page's own <main>
+const EditorSkeleton = ({ showTagline }: { showTagline: boolean }) => {
   const { t } = useI18n();
   return (
-    <main className="flex flex-1 flex-col bg-paper px-5 py-5">
-      <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
-        <div className="w-full xl:max-w-3xl">
-          <h1 tabIndex={-1} className="sr-only outline-none">
-            Palindromaker
-          </h1>
-          {showTagline && <p className={taglineClass}>{t("app.tagline")}</p>}
-          <div className={showTagline ? "mt-3" : "mt-1"}>
-            <div
-              aria-hidden="true"
-              className="h-11 w-40 rounded bg-gray-200/50 motion-safe:animate-pulse md:h-9"
-            />
-          </div>
-          <div
-            aria-hidden="true"
-            className="mt-5 overflow-hidden rounded-xl bg-white shadow-raised md:mt-8"
-          >
-            <div className="min-h-32 p-6 md:min-h-40 md:p-10">
-              <div className="h-5 w-2/3 rounded bg-gray-200/60 motion-safe:animate-pulse" />
-            </div>
-          </div>
-          <p role="status" className="sr-only">
-            {t("home.opening")}
-          </p>
+    <>
+      {showTagline && <p className={taglineClass}>{t("app.tagline")}</p>}
+      <div className={showTagline ? "mt-3" : "mt-1"}>
+        <div
+          aria-hidden="true"
+          className="h-11 w-40 rounded bg-line motion-safe:animate-pulse md:h-9"
+        />
+      </div>
+      <div aria-hidden="true" className="mt-5 overflow-hidden rounded-sheet bg-white md:mt-8">
+        <div className="min-h-32 p-6 md:min-h-40 md:p-10">
+          <div className="h-5 w-2/3 rounded bg-line motion-safe:animate-pulse" />
         </div>
       </div>
-    </main>
+      <p role="status" className="sr-only">
+        {t("home.opening")}
+      </p>
+    </>
   );
 };
+
+const DocumentLoading = ({ showTagline }: { showTagline: boolean }) => (
+  <main className="flex flex-1 flex-col bg-page px-5 py-5">
+    <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
+      <div className="w-full xl:max-w-3xl">
+        <h1 tabIndex={-1} className="sr-only outline-none">
+          Palindromaker
+        </h1>
+        <EditorSkeleton showTagline={showTagline} />
+      </div>
+    </div>
+  </main>
+);
 
 type DocumentViewState =
   | { status: "loading" }
@@ -434,7 +438,7 @@ function DocumentView({ id }: { id: string }) {
   if (state.status === "elsewhere") {
     const label = documents.meta(id)?.title ?? previewOf(state.seed.text);
     return (
-      <main className="flex flex-1 flex-col bg-paper px-5 py-5">
+      <main className="flex flex-1 flex-col bg-page px-5 py-5">
         <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
           <div className="w-full xl:max-w-3xl">
             <OpenElsewhere
@@ -554,7 +558,7 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
   };
 
   return (
-    <main className="flex flex-1 flex-col bg-paper px-5 py-5">
+    <main className="flex flex-1 flex-col bg-page px-5 py-5">
       <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
         <div className="w-full xl:max-w-3xl">
           <h1 tabIndex={-1} className="sr-only outline-none">
@@ -562,7 +566,7 @@ function DocumentEditor({ id, session }: { id: string; session: SessionSeed }) {
           </h1>
           <Suspense
             fallback={
-              <DocumentLoading showTagline={(documents.meta(id)?.title ?? "").trim() === ""} />
+              <EditorSkeleton showTagline={(documents.meta(id)?.title ?? "").trim() === ""} />
             }
           >
             <Editor

@@ -26,10 +26,10 @@ afterEach(() => {
 
 describe("Reader", () => {
   const region = (container: HTMLElement) => container.querySelector('[role="region"]');
-  const purplePivot = (container: HTMLElement) =>
-    region(container)?.querySelectorAll(".bg-purple-200") ?? [];
-  const purpleMirror = (container: HTMLElement) =>
-    region(container)?.querySelectorAll(".bg-purple-400") ?? [];
+  const pivots = (container: HTMLElement) =>
+    region(container)?.querySelectorAll(".letter-pivot") ?? [];
+  const mirrors = (container: HTMLElement) =>
+    region(container)?.querySelectorAll(".letter-mirror") ?? [];
 
   test("renders the shared text as static semantic text with center marks", async () => {
     const view = await renderRouted(<Reader text="A b, b a" />);
@@ -41,8 +41,8 @@ describe("Reader", () => {
     expect(region(view.container)?.textContent).toContain("A b, b a");
     // the shared content is always a palindrome when produced by the share
     // button, so both center halves stay marked
-    expect(region(view.container)?.querySelectorAll("span.pm-center1.bg-blue-200")).toHaveLength(1);
-    expect(region(view.container)?.querySelectorAll("span.pm-center2.bg-blue-200")).toHaveLength(1);
+    expect(region(view.container)?.querySelectorAll("span.letter-center-first")).toHaveLength(1);
+    expect(region(view.container)?.querySelectorAll("span.letter-center-second")).toHaveLength(1);
     expect(region(view.container)?.querySelectorAll("p")).toHaveLength(1);
   });
 
@@ -57,9 +57,14 @@ describe("Reader", () => {
 
     await renderRouted(<Reader text="hello world" />);
     await screen.findByText("Copy text");
-    expect(screen.getByRole("status").textContent).toBe("Not a palindrome");
-    const gap = document.querySelector(".bg-red-300");
-    expect(gap?.className).toContain("decoration-wavy");
+    // the first and last letters disagree at once: the status names them and
+    // the text shows them as black blocks
+    expect(screen.getByRole("status").textContent).toBe("“h” and “d” don’t match");
+    const clash = [...document.querySelectorAll(".letter-clash")];
+    expect(clash.map((letter) => letter.textContent)).toEqual(["h", "d"]);
+    const broken = [...document.querySelectorAll(".letter-broken")];
+    expect(broken.map((run) => run.textContent)).toEqual(["hello world"]);
+    expect(document.querySelector("[class*=letter-center]")).toBeNull();
   });
 
   test("tapping a letter lights its mirror pair", async () => {
@@ -70,10 +75,11 @@ describe("Reader", () => {
     expect(letter).not.toBeNull();
     fireEvent.click(letter!);
 
-    expect(purplePivot(view.container)).toHaveLength(1);
-    expect(purpleMirror(view.container)).toHaveLength(1);
-    expect(purplePivot(view.container)[0]?.className).not.toContain("decoration-dotted");
-    expect(purpleMirror(view.container)[0]?.className).toContain("decoration-dotted");
+    expect(pivots(view.container)).toHaveLength(1);
+    expect(mirrors(view.container)).toHaveLength(1);
+    // these two are the outer pair, so each tint is its own half's
+    expect(pivots(view.container)[0]?.className).toContain("letter-tint-first");
+    expect(mirrors(view.container)[0]?.className).toContain("letter-tint-second");
   });
 
   test("does not pivot while text is selected", async () => {
@@ -86,7 +92,7 @@ describe("Reader", () => {
     fireEvent.touchStart(view.container.querySelector('[role="region"]')!);
     fireEvent.touchEnd(view.container.querySelector('[role="region"]')!);
 
-    expect(purplePivot(view.container)).toHaveLength(0);
+    expect(pivots(view.container)).toHaveLength(0);
   });
 
   test("the stepper steps, centres and stops at the boundaries", async () => {
@@ -163,11 +169,11 @@ describe("Reader", () => {
     const view = await renderRouted(<ChangingReader />);
     await screen.findByText("Copy text");
     fireEvent.click(view.container.querySelector<HTMLElement>('[data-step="0"]')!);
-    expect(purplePivot(view.container)).toHaveLength(1);
+    expect(pivots(view.container)).toHaveLength(1);
 
     fireEvent.click(screen.getByText("swap"));
 
-    expect(purplePivot(view.container)).toHaveLength(0);
+    expect(pivots(view.container)).toHaveLength(0);
     expect(document.activeElement?.tagName).toBe("H1");
   });
 

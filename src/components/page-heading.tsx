@@ -14,7 +14,7 @@ export default function PageHeading({
     <h1
       ref={headingRef}
       tabIndex={-1}
-      className="text-2xl font-bold tracking-tight text-gray-900 outline-none md:text-3xl"
+      className="text-2xl font-bold tracking-tight text-main outline-none md:text-3xl"
     >
       {children}
     </h1>

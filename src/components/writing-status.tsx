@@ -24,23 +24,20 @@ export default function WritingStatus({
   const count = unfinished && lettersLeft !== null ? lettersLeftText(lang, lettersLeft) : null;
 
   return (
-    <span className={`flex items-center gap-2 text-sm font-medium text-gray-700 ${className}`}>
+    <span className={`flex items-center gap-2 text-sm font-medium text-main ${className}`}>
       {notice !== null && <span role="status">{notice}</span>}
       {notice === null && unfinished && (
-        <EllipsisHorizontalCircleIcon
-          aria-hidden="true"
-          className="h-4 w-4 shrink-0 text-gray-500"
-        />
+        <EllipsisHorizontalCircleIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
       )}
       <span
         role="status"
         aria-live="polite"
         className={`flex items-center gap-2 ${
-          !hasLetters ? "text-gray-500" : isPalindrome ? "text-green-700" : ""
+          !hasLetters ? "text-muted" : isPalindrome ? "text-second" : ""
         } ${count === null && notice === null ? "" : "sr-only"}`}
       >
         {!hasLetters ? (
-          <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-full bg-gray-300" />
+          <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-full bg-off" />
         ) : isPalindrome ? (
           <CheckCircleIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
         ) : null}

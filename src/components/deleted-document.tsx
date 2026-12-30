@@ -43,17 +43,17 @@ export default function DeletedDocument({
     <div className="mx-auto w-full max-w-3xl xl:max-w-[77rem] xl:px-5">
       <div className="w-full xl:max-w-3xl">
         <PageHeading>{t("deleted.title")}</PageHeading>
-        <p className="mt-4 max-w-2xl text-sm leading-6 text-gray-600 md:text-base md:leading-7">
+        <p className="mt-4 max-w-2xl text-sm leading-6 text-muted md:text-base md:leading-7">
           {t("deleted.hint")}
         </p>
         {entry && (entry.meta.title || entry.meta.preview) && (
-          <p className="mt-4 line-clamp-3 whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-3 text-sm text-gray-900">
+          <p className="mt-4 line-clamp-3 whitespace-pre-wrap break-words rounded-xl bg-wash p-3 text-sm text-main">
             {entry.meta.title ?? entry.meta.preview}
           </p>
         )}
 
         {state === "gone" ? (
-          <p role="status" className="mt-5 text-sm text-gray-600">
+          <p role="status" className="mt-5 text-sm text-muted">
             {t("deleted.gone")}
           </p>
         ) : (

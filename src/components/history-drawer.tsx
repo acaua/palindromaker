@@ -126,7 +126,7 @@ export default function HistoryDrawer({
           id={headingId}
           ref={headingRef}
           tabIndex={-1}
-          className="text-base font-semibold text-gray-900 outline-none"
+          className="text-base font-semibold text-main outline-none"
         >
           {t("history.title")}
         </h2>
@@ -141,7 +141,7 @@ export default function HistoryDrawer({
         </button>
       </div>
 
-      <p className="mt-2 text-sm text-gray-600">{t("history.hint")}</p>
+      <p className="mt-2 text-sm text-muted">{t("history.hint")}</p>
 
       {refused && (
         <p role="alert" className="mt-2 text-sm text-amber-900">
@@ -150,11 +150,11 @@ export default function HistoryDrawer({
       )}
 
       {read === null ? (
-        <p role="status" className="mt-4 text-sm text-gray-500">
+        <p role="status" className="mt-4 text-sm text-muted">
           {t("history.loading")}
         </p>
       ) : read.corrupt ? (
-        <div className="mt-3 rounded-lg bg-amber-50 p-3">
+        <div className="mt-3 rounded-xl bg-amber-50 p-3">
           <p role="alert" className="text-sm text-amber-900">
             {t("history.corrupt")}
           </p>
@@ -165,7 +165,7 @@ export default function HistoryDrawer({
                 ref={resetConfirmRef}
                 type="button"
                 onClick={resetAll}
-                className="rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
+                className="rounded-full bg-amber-900 px-4 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
               >
                 {t("history.resetAllAction")}
               </button>
@@ -182,14 +182,14 @@ export default function HistoryDrawer({
               ref={resetTriggerRef}
               type="button"
               onClick={() => setConfirmResetAll(true)}
-              className="mt-2 rounded-lg bg-amber-900 px-3 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
+              className="mt-2 rounded-full bg-amber-900 px-4 py-2 text-sm font-medium text-white hover:bg-amber-950 max-md:min-h-11"
             >
               {t("history.resetAll")}
             </button>
           )}
         </div>
       ) : rows.length === 0 ? (
-        <p role="status" className="mt-4 text-sm text-gray-500">
+        <p role="status" className="mt-4 text-sm text-muted">
           {t("history.empty")}
         </p>
       ) : (
@@ -197,8 +197,8 @@ export default function HistoryDrawer({
           {rows.map(({ entry, newer }) => {
             const change = textChange(entry.text, newer);
             return (
-              <li key={entry.id} className="rounded-lg bg-gray-50 p-3">
-                <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm text-gray-900">
+              <li key={entry.id} className="rounded-xl bg-wash p-3">
+                <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm text-main">
                   {entry.text}
                 </p>
                 {(change.removed !== "" || change.added !== "") && (
@@ -207,14 +207,12 @@ export default function HistoryDrawer({
                       <span className="text-red-700">− {truncateChange(change.removed)}</span>
                     )}
                     {change.added !== "" && (
-                      <span className="text-green-700">+ {truncateChange(change.added)}</span>
+                      <span className="text-second">+ {truncateChange(change.added)}</span>
                     )}
                   </p>
                 )}
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-gray-500">
-                    {formatRelativeTime(entry.at, lang)}
-                  </span>
+                  <span className="text-xs text-muted">{formatRelativeTime(entry.at, lang)}</span>
                   <button
                     type="button"
                     onClick={() => restore(entry.text)}

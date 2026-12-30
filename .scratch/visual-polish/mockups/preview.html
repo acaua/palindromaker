@@ -1,0 +1,1611 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Palindromaker design preview</title>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,800&display=swap"
+  />
+  <style>
+    :root {
+      --page: #e3efec;
+      --text: #3b1673;
+      --one: #4c1d95;
+      --two: #0b6e5f;
+      --muted: #4d5f62;
+      --t1: #d8cdea;
+      --t2: #cfe5df;
+      --amber: #fdeebb;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font:
+        400 17px/1.45 "Bricolage Grotesque",
+        system-ui,
+        sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    button,
+    select,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      min-height: 44px;
+    }
+    :focus-visible {
+      outline: 3px solid var(--two);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+    .demo {
+      background: #15161c;
+      color: #fff;
+      font: 14px/1.3 system-ui;
+      padding: 6px 14px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .demo select {
+      color: #fff;
+      background: #33353f;
+      border: 0;
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 16px;
+      flex: 1;
+      max-width: 330px;
+      min-width: 0;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      padding: 8px 20px;
+      gap: 28px;
+      position: relative;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 19px;
+    }
+    nav {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+    }
+    nav button {
+      padding: 0 13px;
+      border-radius: 22px;
+      font-weight: 500;
+    }
+    nav button[aria-current] {
+      background: #fff;
+    }
+    .burger {
+      display: none;
+      margin-left: auto;
+      width: 44px;
+      font-size: 22px;
+    }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 4px 20px 20px;
+      min-height: 0;
+    }
+    .pill {
+      background: var(--text);
+      color: #fff;
+      font-weight: 500;
+      border-radius: 22px;
+      padding: 0 20px;
+    }
+    .pill[disabled] {
+      background: #c6dbd6;
+      color: #3f5e58;
+      cursor: default;
+    }
+    .lk {
+      color: var(--two);
+      font-weight: 600;
+    }
+    .mu {
+      color: var(--muted);
+    }
+    .sheet {
+      background: #fff;
+      border-radius: 22px;
+      position: relative;
+    }
+    /* palindrome text */
+    .pt {
+      font-weight: 500;
+      font-kerning: none;
+      font-variant-ligatures: none;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      position: relative;
+      z-index: 1;
+    }
+    .a {
+      color: var(--one);
+    }
+    .z {
+      color: var(--two);
+    }
+    .c1,
+    .c2 {
+      color: #fff;
+      border-radius: 3px;
+      background: var(--one);
+    }
+    .c2 {
+      background: var(--two);
+    }
+    .t1 {
+      background: var(--t1);
+    }
+    .t2 {
+      background: var(--t2);
+    }
+    .piv {
+      text-decoration: underline 2px;
+      text-underline-offset: 5px;
+    }
+    .mir {
+      text-decoration: underline dotted 2px;
+      text-underline-offset: 5px;
+    }
+    .g {
+      background: var(--amber);
+      text-decoration: underline dashed #a16207 2px;
+      text-underline-offset: 6px;
+    }
+    .x {
+      color: #3d4152;
+      background: repeating-linear-gradient(135deg, #dfe2ea 0 2px, #fff 2px 7px);
+    }
+    .e {
+      color: #fff;
+      background: #15161c;
+      border-radius: 3px;
+    }
+    .arc {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 0;
+      fill: none;
+      stroke: var(--two);
+      stroke-opacity: 0.7;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+    }
+    .arc path {
+      animation: in 0.25s;
+    }
+    @keyframes in {
+      from {
+        opacity: 0;
+      }
+    }
+    .pop .c1,
+    .pop .c2 {
+      animation: pop 0.7s;
+    }
+    @keyframes pop {
+      40% {
+        box-shadow: 0 0 0 9px var(--t1);
+      }
+    }
+    .pill.lit {
+      animation: lit 0.9s 0.45s backwards;
+    }
+    @keyframes lit {
+      0% {
+        background: #c6dbd6;
+        color: #3f5e58;
+      }
+      50% {
+        box-shadow: 0 0 0 8px var(--t2);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation: none !important;
+      }
+    }
+    /* editor */
+    .write {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      min-height: 0;
+    }
+    .write.open {
+      grid-template-columns: 1fr 370px;
+    }
+    .col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-height: 52px;
+    }
+    .top input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: none;
+      padding: 8px 6px;
+      font-size: 18px;
+      font-weight: 500;
+      text-overflow: ellipsis;
+      border-radius: 8px;
+    }
+    .top input::placeholder {
+      color: var(--muted);
+      font-weight: 400;
+      opacity: 1;
+    }
+    .sw {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-left: auto;
+      white-space: nowrap;
+      font-size: 16px;
+    }
+    .sw i {
+      width: 38px;
+      height: 23px;
+      border-radius: 12px;
+      background: #8a80a3;
+      position: relative;
+    }
+    .sw i::after {
+      content: "";
+      position: absolute;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: #fff;
+      top: 3px;
+      left: 3px;
+      transition: left 0.15s;
+    }
+    .sw[aria-checked="true"] i {
+      background: var(--two);
+    }
+    .sw[aria-checked="true"] i::after {
+      left: 18px;
+    }
+    #ed {
+      flex: 1;
+      min-height: 300px;
+      display: flex;
+      flex-direction: column;
+      cursor: text;
+    }
+    .stack {
+      display: grid;
+      flex: 1;
+      position: relative;
+      font-size: 32px;
+      line-height: 1.85;
+    }
+    .stack > * {
+      grid-area: 1/1;
+      padding: 26px 34px 44px;
+    }
+    .stack > .arc {
+      padding: 0;
+    }
+    .stack textarea {
+      border: 0;
+      background: none;
+      resize: none;
+      outline: none;
+      color: transparent;
+      caret-color: #111;
+      font-weight: 500;
+      font-kerning: none;
+      font-variant-ligatures: none;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      overflow: hidden;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      font-size: inherit;
+      line-height: inherit;
+      letter-spacing: inherit;
+    }
+    .stack textarea::selection {
+      background: #4c1d9533;
+    }
+    #ed:focus-within {
+      box-shadow: 0 0 0 2px #4c1d9540;
+    }
+    .blank {
+      z-index: 3;
+      pointer-events: none;
+      color: var(--muted);
+    }
+    .blank button {
+      pointer-events: auto;
+      font-weight: 600;
+      color: var(--two);
+      min-height: 0;
+    }
+    .blank p {
+      font-size: 18px;
+      line-height: 1.45;
+      margin: 10px 0 0;
+      max-width: 34em;
+    }
+    .hint {
+      padding: 0 34px 18px;
+      margin: 0;
+      font-size: 16px;
+      color: var(--muted);
+    }
+    .foot {
+      display: flex;
+      align-items: center;
+      gap: 6px 18px;
+      padding: 10px 6px 0;
+      flex-wrap: wrap;
+    }
+    .foot .st {
+      flex: 1;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      min-width: 0;
+    }
+    .ic {
+      width: 44px;
+      font: 400 24px/1 system-ui;
+      display: inline-grid;
+      place-items: center;
+    }
+    .step {
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+    .ic[disabled] {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .menu {
+      position: relative;
+    }
+    .pop-up {
+      position: absolute;
+      right: 0;
+      bottom: 48px;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 8px 30px #3b167333;
+      padding: 6px;
+      z-index: 20;
+      min-width: 170px;
+    }
+    .pop-up button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 0 14px;
+      border-radius: 9px;
+    }
+    .pop-up button:hover {
+      background: var(--page);
+    }
+    /* finder */
+    #finder {
+      background: #fff;
+      border-radius: 22px;
+      padding: 14px 16px 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      height: max(430px, calc(100dvh - 190px));
+      margin-top: 52px;
+    }
+    .fh {
+      display: flex;
+      align-items: center;
+      font-weight: 600;
+    }
+    .fh button {
+      margin-left: auto;
+    }
+    .ctl {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding-bottom: 9px;
+    }
+    .ctl input {
+      flex: 1;
+      min-width: 0;
+      background: var(--page);
+      border: 0;
+      border-radius: 22px;
+      padding: 10px 16px;
+      font-size: 17px;
+    }
+    .ctl input::placeholder {
+      color: var(--muted);
+      opacity: 1;
+    }
+    .ctl select {
+      border: 0;
+      background: none;
+      font-size: 16px;
+      min-height: 44px;
+      max-width: 118px;
+    }
+    .rows {
+      overflow: auto;
+      flex: 1;
+      overscroll-behavior: contain;
+    }
+    .rows button {
+      display: flex;
+      width: 100%;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #e6ecec;
+      padding: 0 4px;
+      font-weight: 500;
+      color: var(--one);
+      font-size: 18px;
+    }
+    .rows span {
+      color: #5d6d6f;
+      font-weight: 400;
+    }
+    .rows .ok {
+      color: var(--two);
+      font-weight: 600;
+    }
+    .rows button:hover {
+      background: #f3f8f7;
+    }
+    .pin {
+      display: none;
+    }
+    /* reader */
+    .rd {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 360px;
+    }
+    .rd .in {
+      position: relative;
+      max-width: 900px;
+      width: 100%;
+    }
+    .rd .pt {
+      cursor: pointer;
+      padding: 34px 36px 60px;
+    }
+    /* pages */
+    h1 {
+      font-size: 34px;
+      font-weight: 800;
+      margin: 8px 4px 6px;
+      line-height: 1.15;
+    }
+    .pg {
+      max-width: 760px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .tabs button {
+      padding: 0 16px;
+      border-radius: 22px;
+      font-weight: 500;
+    }
+    .tabs [aria-pressed="true"] {
+      background: var(--text);
+      color: #fff;
+    }
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 16px 20px 10px;
+    }
+    .card .pt {
+      font-size: 23px;
+      line-height: 1.5;
+    }
+    .meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 15.5px;
+      min-height: 44px;
+    }
+    .meta > :first-child {
+      flex: 1;
+    }
+    .hero {
+      background: var(--text);
+      color: #fff;
+      border-radius: 22px;
+      padding: 24px;
+    }
+    .hero h2 {
+      font-size: 32px;
+      line-height: 1.15;
+      font-weight: 800;
+      margin: 10px 0 22px;
+      max-width: 16em;
+    }
+    .hero button {
+      background: #fff;
+      color: var(--text);
+    }
+    .two {
+      display: grid;
+      gap: 12px;
+    }
+    /* share */
+    dialog {
+      border: 0;
+      border-radius: 22px;
+      padding: 18px;
+      color: inherit;
+      max-width: min(94vw, 400px);
+      width: 100%;
+      background: var(--page);
+    }
+    dialog:focus {
+      outline: 0;
+    }
+    dialog::backdrop {
+      background: #1a0b3399;
+    }
+    .im {
+      width: 100%;
+      aspect-ratio: 4/5;
+      position: relative;
+      overflow: hidden;
+      font-weight: 800;
+      margin: 10px 0 14px;
+      font-kerning: none;
+    }
+    .im .wm {
+      position: absolute;
+      bottom: 22px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 90px;
+      transform: translateX(-50%);
+      background: #15161c;
+      color: #fff;
+      border-radius: 22px;
+      padding: 10px 18px;
+      font-size: 15px;
+      z-index: 50;
+      white-space: nowrap;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 899px) {
+      .burger {
+        display: block;
+      }
+      nav {
+        display: none;
+        position: absolute;
+        right: 14px;
+        top: 52px;
+        background: #fff;
+        border-radius: 16px;
+        padding: 8px;
+        box-shadow: 0 8px 30px #3b167333;
+        z-index: 30;
+        flex-direction: column;
+        min-width: 190px;
+      }
+      nav.open {
+        display: flex;
+      }
+      nav button {
+        text-align: left;
+      }
+      nav button[aria-current] {
+        background: var(--page);
+      }
+      header {
+        padding: 2px 16px 0 20px;
+      }
+      main {
+        padding: 0 12px 12px;
+      }
+      .stack {
+        font-size: 27px;
+      }
+      .stack > * {
+        padding: 18px 20px 40px;
+      }
+      .hint {
+        padding: 0 20px 14px;
+      }
+      #ed {
+        min-height: 230px;
+      }
+      .top {
+        padding: 0 6px;
+      }
+      .foot {
+        padding: 6px 8px 0;
+      }
+      .foot .fw {
+        order: 9;
+      }
+      .foot .sh {
+        order: 10;
+        margin-left: auto;
+      }
+      .foot .st {
+        flex: 1 0 50%;
+      }
+      .foot .st.r {
+        flex: 1;
+      }
+      .write.open {
+        grid-template-columns: 1fr;
+      }
+      #finder {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: var(--vt, 0);
+        height: var(--vh, 100dvh);
+        margin: 0;
+        z-index: 40;
+        background: var(--page);
+        border-radius: 0;
+        padding: 0;
+      }
+      .fh {
+        display: none;
+      }
+      .pin {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 12px;
+        height: 60px;
+      }
+      .pin .ln {
+        flex: 1;
+        min-width: 0;
+        background: #fff;
+        border-radius: 14px;
+        padding: 6px 14px;
+        overflow: hidden;
+        white-space: nowrap;
+        font-size: 21px;
+        line-height: 32px;
+      }
+      .pin .ln .pt {
+        white-space: pre;
+        display: inline-block;
+      }
+      .cur {
+        display: inline-block;
+        width: 2px;
+        height: 1.1em;
+        background: #111;
+        margin: 0 -1px;
+        vertical-align: -0.18em;
+      }
+      .fb {
+        background: #fff;
+        border-radius: 18px 18px 0 0;
+        padding: 9px 12px 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .rd .pt {
+        padding: 26px 22px 56px;
+      }
+    }
+    .fb {
+      display: contents;
+    }
+    @media (max-width: 899px) {
+      .fb {
+        display: flex;
+      }
+    }
+  </style>
+  <div class="demo">
+    <label for="go">Show</label
+    ><select id="go">
+      <optgroup label="Writing">
+        <option value="blank">Blank page
+        <option value="writing">Writing, mirror on
+        <option value="long">Long text
+        <option value="unfinished">Unfinished, mirror off
+        <option value="paused">Mirroring paused
+        <option value="finder">Finding a word
+      </optgroup>
+      <optgroup label="Reading a shared link">
+        <option value="read">Short text
+        <option value="readlong">Long text
+        <option value="broken">Broken text
+      </optgroup>
+      <optgroup label="Other pages">
+        <option value="library">Library
+        <option value="challenge">Challenge
+        <option value="explore">Explore
+        <option value="share">Share image
+      </optgroup>
+    </select>
+  </div>
+  <header>
+    <span class="brand">Palindromaker</span
+    ><button class="burger" aria-label="Menu" aria-expanded="false">≡</button>
+    <nav aria-label="Main navigation">
+      <button data-go="blank">Write</button><button data-go="challenge">Challenge</button
+      ><button data-go="explore">Explore</button><button data-go="library">Library</button
+      ><button data-x>About</button>
+    </nav>
+  </header>
+  <main id="main"></main>
+  <dialog id="dlg" tabindex="-1"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <script>
+    const $ = (s, r = document) => r.querySelector(s),
+      $$ = (s, r = document) => [...r.querySelectorAll(s)],
+      esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+    const LONG =
+      "Draw no evil, live: was I? Are we not drawn onward, we few, drawn onward to new era? I saw evil. Live onward.";
+    const isL = (c) => /\p{L}/u.test(c),
+      norm = (c) => c.normalize("NFD")[0].toLowerCase(),
+      rev = (s) => [...s].filter(isL).reverse().join("");
+    const small = () => innerWidth < 900;
+    function analyze(t) {
+      const L = [];
+      let i = 0;
+      for (const c of t) {
+        if (isL(c)) L.push({ i, e: i + c.length, n: norm(c), c });
+        i += c.length;
+      }
+      const n = L.length;
+      let k = 0;
+      while (k < n >> 1 && L[k].n === L[n - 1 - k].n) k++;
+      const pal = n > 0 && k === n >> 1;
+      return { L, n, pal, gap: n && !pal ? [k, n - 1 - k] : null };
+    }
+    function left(A) {
+      if (!A.gap) return 0;
+      const s = A.L.slice(A.gap[0], A.gap[1] + 1).map((l) => l.n),
+        m = s.length;
+      let p = Array(m).fill(0);
+      for (let i = m - 1; i >= 0; i--) {
+        const q = Array(m).fill(0);
+        q[i] = 1;
+        for (let j = i + 1; j < m; j++)
+          q[j] = s[i] === s[j] ? (p[j - 1] || 0) + 2 : Math.max(p[j], q[j - 1]);
+        p = q;
+      }
+      return m - p[m - 1];
+    }
+    const mirrorOf = (A, p) =>
+      p == null || (A.gap && p >= A.gap[0] && p <= A.gap[1]) ? null : A.n - 1 - p;
+    // p: the active letter. solid keeps the center blocks (the reader has no cursor to hide)
+    function paint(t, A, { p = null, solid = false, read = false, caret = null } = {}) {
+      const { L, n, gap, pal } = A,
+        q = mirrorOf(A, p),
+        h = n >> 1,
+        own = new Map();
+      const lone = n % 2 === 1,
+        cen = pal ? (lone ? [h] : [h - 1, h]) : [];
+      cen.forEach((o, k) => own.set(L[o].i, k ? "c2" : "c1"));
+      if (gap && read) {
+        own.set(L[gap[0]].i, "e");
+        own.set(L[gap[1]].i, "e");
+      }
+      if (q != null) {
+        const isC = cen.includes(p);
+        for (const [o, u] of [
+          [p, "piv"],
+          [q, "mir"],
+        ]) {
+          if (isC && solid) own.set(L[o].i, own.get(L[o].i) + " " + u);
+          else own.set(L[o].i, (o < n / 2 ? "a t1 " : "z t2 ") + u);
+        }
+      }
+      let out = "",
+        i = 0,
+        cur = "",
+        buf = "";
+      const flush = () => {
+        if (buf) out += cur ? `<span class="${cur}">${esc(buf)}</span>` : esc(buf);
+        buf = "";
+      };
+      const turn = pal ? (lone ? L[h].e : L[h].i) : 0;
+      for (const c of t) {
+        const k =
+          own.get(i) ??
+          (n === 0
+            ? ""
+            : gap
+              ? i < L[gap[0]].i
+                ? "a"
+                : i < L[gap[1]].e
+                  ? read
+                    ? "x"
+                    : "g"
+                  : "z"
+              : i < turn
+                ? "a"
+                : "z");
+        if (caret === i) {
+          flush();
+          out += '<span class="cur"></span>';
+        }
+        if (k !== cur) {
+          flush();
+          cur = k;
+        }
+        buf += c;
+        i += c.length;
+      }
+      flush();
+      if (caret === i) out += '<span class="cur"></span>';
+      return out;
+    }
+    // the run of letters around p, cut at the center; null when any letter has no mirror
+    function word(t, A, p) {
+      if (p == null || mirrorOf(A, p) == null || mirrorOf(A, p) === p) return null;
+      let a = p,
+        b = p;
+      const L = A.L;
+      while (a > 0 && L[a - 1].e === L[a].i) a--;
+      while (b < A.n - 1 && L[b + 1].i === L[b].e) b++;
+      const half = A.n / 2;
+      if (p < half) while (b >= Math.floor(half)) b--;
+      else while (a < Math.ceil(half)) a++;
+      for (let o = a; o <= b; o++) if (mirrorOf(A, o) == null) return null;
+      return p < half ? [a, b] : [A.n - 1 - b, A.n - 1 - a];
+    }
+    function rects(el, A, a, b) {
+      const w = document.createTreeWalker(el, 4),
+        map = [];
+      let s = 0,
+        nd;
+      while ((nd = w.nextNode())) {
+        map.push([s, nd]);
+        s += nd.length;
+      }
+      const at = (i) => {
+          let m = map[0];
+          for (const x of map) if (x[0] <= i) m = x;
+          return [m[1], i - m[0]];
+        },
+        base = el.getBoundingClientRect(),
+        out = [];
+      for (let o = a; o <= b; o++) {
+        const r = document.createRange();
+        r.setStart(...at(A.L[o].i));
+        const [en, eo] = at(A.L[o].e - 1);
+        r.setEnd(en, eo + 1);
+        const q = r.getBoundingClientRect(),
+          v = {
+            l: q.left - base.left,
+            r: q.right - base.left,
+            t: q.top - base.top,
+            b: q.bottom - base.top,
+          },
+          z = out.at(-1);
+        if (z && Math.abs(z.t - v.t) < 6) {
+          z.r = v.r;
+        } else out.push(v);
+      }
+      return out;
+    }
+    function drawArc(box, el, t, A, p) {
+      $(".arc", box)?.remove();
+      const w = word(t, A, p);
+      if (!w) return;
+      const U = rects(el, A, ...w),
+        V = rects(el, A, A.n - 1 - w[1], A.n - 1 - w[0]),
+        big = (R) => R.reduce((m, r) => (r.r - r.l > m.r - m.l ? r : m)),
+        u = big(U),
+        v = big(V),
+        off = 3;
+      let d = [...U, ...V].map((r) => `M${r.l + 1} ${r.b + off}H${r.r - 1}`).join("");
+      const x = (u.l + u.r) / 2,
+        X = (v.l + v.r) / 2,
+        y = u.b + off,
+        Y = v.b + off,
+        lh = parseFloat(getComputedStyle(el).lineHeight),
+        all = el.getClientRects()[0],
+        last = rects(el, A, A.n - 1, A.n - 1)[0].t - u.t < 6;
+      if (Math.abs(u.t - v.t) < 6) {
+        const D = last ? Math.min(70, 14 + (X - x) * 0.3) : Math.min(lh - (u.b - u.t) - 2, 14);
+        d += `M${x} ${y}C${x} ${y + D},${X} ${y + D},${X} ${y}`;
+      } else if (v.t - u.t < lh * 1.5) {
+        const g = v.t - y;
+        d += `M${x} ${y}C${x} ${y + g * 0.9},${X} ${v.t - g * 0.6},${X} ${v.t + 3}`;
+      } else {
+        const m = 9,
+          B = Y + 7;
+        d += `M${u.l + 1} ${y}H${m + 10}Q${m} ${y},${m} ${y + 10}V${B - 10}Q${m} ${B},${m + 10} ${B}H${X - 8}Q${X} ${B},${X} ${Y}`;
+      }
+      box.insertAdjacentHTML(
+        "beforeend",
+        `<svg class="arc" aria-hidden="true"><path d="${d}"/></svg>`,
+      );
+    }
+    let tt;
+    const toast = (m) => {
+      const e = $("#toast");
+      e.textContent = m;
+      e.hidden = false;
+      clearTimeout(tt);
+      tt = setTimeout(() => (e.hidden = true), 1800);
+    };
+    const inert = () => toast("Not part of this preview");
+    /* ---------- editor ---------- */
+    const S = {
+      t: "",
+      c: 0,
+      mirror: true,
+      title: "",
+      open: true,
+      sheet: false,
+      undo: [],
+      lastPal: null,
+      off: null,
+      q: "",
+      how: "starts",
+    };
+    let arcT;
+    const active = (A) => {
+      if (S.sel) return null;
+      let p = A.L.findIndex((l) => l.e === S.c);
+      if (p < 0) p = A.L.findIndex((l) => l.i === S.c);
+      return p < 0 ? null : p;
+    };
+    function edit(prev, s, del, ins) {
+      let A = analyze(prev);
+      if (!S.mirror || A.gap) {
+        return [prev.slice(0, s) + ins + prev.slice(s + del), s + ins.length];
+      }
+      let cut = new Set();
+      A.L.forEach((l, o) => {
+        if (l.i >= s && l.i < s + del) cut.add(A.n - 1 - o);
+      });
+      let T = "",
+        c = s,
+        i = 0;
+      const gone = new Set([...cut].map((o) => A.L[o].i));
+      for (const ch of prev) {
+        const inR = i >= s && i < s + del;
+        if (inR || gone.has(i)) {
+          if (!inR && i < s) c -= ch.length;
+        } else T += ch;
+        i += ch.length;
+      }
+      if (!ins) return [T, c];
+      A = analyze(T);
+      const k = A.L.filter((l) => l.i < c).length,
+        m = A.n - k,
+        r = rev(ins);
+      if (k === m) return [T.slice(0, c) + ins + r + T.slice(c), c + ins.length];
+      if (k < m) {
+        const x = A.L[m - 1].e;
+        return [T.slice(0, c) + ins + T.slice(c, x) + r + T.slice(x), c + ins.length];
+      }
+      const x = A.L[m].i;
+      return [T.slice(0, x) + r + T.slice(x, c) + ins + T.slice(c), c + r.length + ins.length];
+    }
+    function set(t, c, { typed = false, push = true } = {}) {
+      const was = analyze(S.t);
+      if (push && t !== S.t) S.undo.push([S.t, S.c]);
+      if (was.pal && S.t) S.lastPal = S.t;
+      S.t = t;
+      S.c = c;
+      S.sel = false;
+      const now = analyze(t);
+      if (now.pal || !now.n) S.off = null;
+      else if (was.pal) S.off = S.lastPal;
+      draw({ typed, done: typed && !S.mirror && !was.pal && now.pal && now.n > 2 });
+    }
+    function draw({ typed = false, done = false } = {}) {
+      const A = analyze(S.t),
+        p = active(A),
+        ta = $("#ta");
+      if (!ta) return;
+      if (ta.value !== S.t) ta.value = S.t;
+      if (!S.sel && (ta.selectionStart !== S.c || ta.selectionEnd !== S.c))
+        ta.setSelectionRange(S.c, S.c);
+      const el = $("#pt");
+      el.innerHTML = paint(S.t, A, { p }) + (S.t.endsWith("\n") ? " " : "");
+      $(".arc", $("#st"))?.remove();
+      clearTimeout(arcT);
+      const go = () => drawArc($("#st"), el, S.t, A, p);
+      if (typed) arcT = setTimeout(go, 600);
+      else go();
+      $("#blank").hidden = !!S.t;
+      $("#title").hidden = !A.n && !S.title;
+      const paused = S.mirror && !!A.gap;
+      $("#hint").hidden = !(paused || (!S.t && S.mirror));
+      $("#hint").textContent = paused
+        ? "Mirroring waits until every letter has a match."
+        : "Each letter you type also appears on the other side.";
+      const n = left(A);
+      $("#status").textContent = !A.n
+        ? "No letters yet"
+        : A.pal
+          ? "Palindrome"
+          : n === 1
+            ? "1 letter left"
+            : n + " letters left";
+      $("#restore").hidden = !S.off;
+      $("#undo").disabled = !S.undo.length;
+      $("#mir").setAttribute("aria-checked", S.mirror);
+      const sh = $("#share");
+      sh.disabled = !A.pal;
+      sh.classList.toggle("lit", done);
+      $("#st").classList.toggle("pop", done);
+      const L = $("#line");
+      if (L) {
+        L.innerHTML = `<span class="pt">${paint(S.t, A, { p, caret: S.c })}</span>`;
+        const c = $(".cur", L);
+        if (c) L.scrollLeft = c.offsetLeft - L.clientWidth / 2;
+      }
+    }
+    const WORDS =
+        "deed deer dam day decal deliver denim desserts devil diaper dog door draw drawer emit even evil eye flow god gum kayak keep lemon level live lived livery liver livid living lively lizard loop loot mad madam mat melon meet mood moor mug nap net never no noon not now nuts odd on onward pan part parts pets pit plug pool pot pots radar rat raw reed refer repaid reward room rotor saw snap spot star stare stars start stats step stop story strap stressed swap taps tar teem ten tide tile time tip tool top tops tram trap wall war ward was wolf won wonder".split(
+          " ",
+        ),
+      HAS = new Set(
+        [
+          ...WORDS,
+          "mart",
+          "gulp",
+          "peek",
+          "edit",
+          "item",
+          "paws",
+          "spat",
+          "stun",
+          "step",
+          "tam",
+          "lap",
+          "llaw",
+          "stop",
+          "spots",
+          "spans",
+          "pans",
+          "lamina",
+        ].filter((w) => w !== "llaw"),
+      );
+    function rows() {
+      const q = S.q.toLowerCase().trim(),
+        f = {
+          starts: (w) => w.startsWith(q),
+          ends: (w) => w.endsWith(q),
+          has: (w) => w.includes(q),
+        }[S.how],
+        r = WORDS.filter(f).sort();
+      $("#rows").innerHTML =
+        r
+          .map((w) => {
+            const m = rev(w),
+              ok = HAS.has(m);
+            return `<button data-w="${w}">${w}<span class="${ok ? "ok" : ""}">${m}${ok ? " ✓" : ""}</span></button>`;
+          })
+          .join("") || '<p class="mu">No matches</p>';
+    }
+    function insert(w) {
+      const A = analyze(S.t),
+        b = S.t.slice(0, S.c),
+        a = S.t.slice(S.c);
+      const J = (...x) =>
+        x
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .join(" ");
+      if (!S.mirror || A.gap) {
+        const l = J(b, w);
+        return set(J(l, a), l.length);
+      }
+      const k = A.L.filter((l) => l.i < S.c).length,
+        m = A.n - k,
+        r = rev(w);
+      if (k === m) {
+        const l = J(b, w);
+        return set(J(l, r, a), l.length);
+      }
+      if (k < m) {
+        const x = A.L[m - 1].e,
+          l = J(b, w);
+        return set(J(l, S.t.slice(S.c, x), r, S.t.slice(x)), l.length);
+      }
+      const x = A.L[m].i,
+        l = J(S.t.slice(0, x), r, S.t.slice(x, S.c), w);
+      set(J(l, a), l.length);
+    }
+    const finderHTML = () =>
+      `<aside id="finder" aria-label="Find words"><div class="pin"><div class="ln" id="line"></div><button class="lk" data-close>Done</button></div><div class="fb"><div class="fh">Find words<button class="ic" aria-label="Close" data-close>×</button></div><div class="ctl"><input id="q" aria-label="Search words" placeholder="Search words" autocomplete="off" autocapitalize="off" value="${esc(S.q)}"><select id="how" aria-label="Search by"><option value="starts">Starts with<option value="ends">Ends with<option value="has">Contains</select><select aria-label="Language"><option>EN<option>PT</select></div><div class="rows" id="rows"></div></div></aside>`;
+    function editor() {
+      const shown = small() ? S.sheet : S.open;
+      $("#main").innerHTML =
+        `<div class="write ${shown ? "open" : ""}"><div class="col"><div class="top"><input id="title" aria-label="Title" placeholder="Add a title" value="${esc(S.title)}"><button class="sw" id="mir" role="switch"><i></i>Mirror as I type</button></div>
+ <div class="sheet" id="ed"><div class="stack" id="st"><div class="pt" id="pt"></div><textarea id="ta" aria-label="Your palindrome" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea><div class="blank" id="blank">Start typing, or <button id="ex">try an example</button><p>Write a phrase and see where its letters mirror each other.</p></div></div><p class="hint" id="hint"></p></div>
+ <div class="foot"><div class="st"><span id="status"></span><button class="lk" id="restore">Restore</button></div><button class="ic" id="undo" aria-label="Undo"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h9a5 5 0 0 1 0 10H8"/></svg></button><div class="menu"><button class="ic" id="more" aria-label="More">⋯</button></div>${shown ? "" : '<button class="lk fw" id="find">Find words</button>'}<button class="pill sh" id="share">Share</button></div></div>${shown ? finderHTML() : ""}</div>`;
+      const ta = $("#ta");
+      ta.value = S.t;
+      ta.oninput = () => {
+        const v = ta.value,
+          c = ta.selectionStart,
+          suf = v.length - c;
+        let s = 0;
+        while (s < c && s < S.t.length - suf && v[s] === S.t[s]) s++;
+        const del = Math.max(0, S.t.length - suf - s);
+        const [T, C] = edit(S.t, s, del, v.slice(s, c));
+        set(T, C, { typed: true });
+      };
+      const move = () => {
+        if (document.activeElement !== ta || ta.value !== S.t) return;
+        const sel = ta.selectionStart !== ta.selectionEnd;
+        if (ta.selectionStart !== S.c || sel !== !!S.sel) {
+          S.c = ta.selectionStart;
+          S.sel = sel;
+          draw();
+        }
+      };
+      ta.onkeyup = ta.onclick = ta.onselect = move;
+      document.onselectionchange = move;
+      $("#mir").onmousedown = (e) => e.preventDefault();
+      $("#mir").onclick = () => {
+        S.mirror = !S.mirror;
+        draw();
+      };
+      $("#title").oninput = (e) => (S.title = e.target.value);
+      $("#ex").onclick = () => {
+        set("never odd or even", 3);
+        ta.focus();
+        draw();
+      };
+      $("#undo").onclick = () => {
+        const u = S.undo.pop();
+        if (u) {
+          set(...u, { push: false });
+          ta.focus();
+        }
+      };
+      $("#restore").onclick = () => {
+        set(S.off, S.off.length);
+        ta.focus();
+      };
+      $("#share").onclick = () => share(S.t);
+      $("#more").onclick = () => {
+        const o = $(".pop-up");
+        if (o) return o.remove();
+        $(".menu").insertAdjacentHTML(
+          "beforeend",
+          '<div class="pop-up"><button data-x>Redo</button><button data-x>Favorite</button><button data-x>History</button></div>',
+        );
+      };
+      $("#find")?.addEventListener("click", () => {
+        small() ? (S.sheet = true) : (S.open = true);
+        editor();
+        $("#q").focus();
+      });
+      if (shown) {
+        $$("[data-close]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              small() ? (S.sheet = false) : (S.open = false);
+              editor();
+              $("#find")?.focus();
+            }),
+        );
+        $("#q").oninput = (e) => {
+          S.q = e.target.value;
+          rows();
+        };
+        $("#how").value = S.how;
+        $("#how").onchange = (e) => {
+          S.how = e.target.value;
+          rows();
+        };
+        $("#rows").onclick = (e) => {
+          const b = e.target.closest("[data-w]");
+          if (b) {
+            insert(b.dataset.w);
+            if (small()) document.activeElement.blur();
+            else ($("#ta").focus(), draw());
+          }
+        };
+        rows();
+      }
+      $("#ed").onclick = (e) => {
+        if (e.target.id === "ed" || e.target.id === "hint") ta.focus();
+      };
+      draw();
+    }
+    /* ---------- reader ---------- */
+    let R = null;
+    function reader(t) {
+      const A = analyze(t);
+      R = { t, A, p: A.pal && A.n > 1 ? 0 : null };
+      const m = A.n >> 1,
+        long = t.length > 40;
+      $("#main").innerHTML =
+        `<div class="sheet rd"><div class="in" id="rb"><div class="pt" id="rt" style="font-size:${long ? (small() ? 23 : 32) : small() ? 30 : 46}px;line-height:1.95"></div></div></div>
+ <div class="foot"><div class="st r"><span id="rs"></span></div>${A.pal ? '<div class="step"><button class="ic" id="pv" aria-label="Previous pair">‹</button><span id="pn"></span><button class="ic" id="nx" aria-label="Next pair">›</button></div>' : ""}</div>${A.pal ? '<p class="mu" style="margin:2px 8px 0;font-size:16px">Tap a letter to see its mirror</p>' : ""}
+ <div class="foot"><button class="lk" data-x>Copy text</button><button class="lk" id="edt">Edit this</button><button class="pill" id="own" style="margin-left:auto">Make your own</button></div>`;
+      const up = () => {
+        const el = $("#rt");
+        el.innerHTML = paint(t, A, { p: R.p, solid: true, read: true });
+        drawArc($("#rb"), el, t, A, null);
+        if (R.p != null) drawArc($("#rb"), el, t, A, R.p);
+        $("#rs").textContent = A.pal
+          ? "Palindrome"
+          : `“${A.L[A.gap[0]].c}” and “${A.L[A.gap[1]].c}” don’t match`;
+        if (A.pal) {
+          const k = Math.min(R.p, A.n - 1 - R.p);
+          $("#pn").textContent = k < m ? `Pair ${k + 1} of ${m}` : "Center";
+          $("#pv").disabled = k === 0;
+          $("#nx").disabled = k >= Math.ceil(A.n / 2) - 1;
+        }
+      };
+      up();
+      R.up = up;
+      $("#rt").onclick = (e) => {
+        if (!A.pal) return;
+        const X = e.clientX,
+          Y = e.clientY,
+          b = $("#rt").getBoundingClientRect();
+        let hit = null;
+        for (let o = 0; o < A.n; o++) {
+          const r = rects($("#rt"), A, o, o)[0];
+          if (
+            X - b.left >= r.l &&
+            X - b.left <= r.r &&
+            Y - b.top >= r.t - 6 &&
+            Y - b.top <= r.b + 6
+          )
+            hit = o;
+        }
+        if (hit != null) {
+          R.p = hit;
+          up();
+        }
+      };
+      if (A.pal) {
+        $("#pv").onclick = () => {
+          R.p = Math.max(0, Math.min(R.p, A.n - 1 - R.p) - 1);
+          up();
+        };
+        $("#nx").onclick = () => {
+          R.p = Math.min(Math.ceil(A.n / 2) - 1, Math.min(R.p, A.n - 1 - R.p) + 1);
+          up();
+        };
+      }
+      $("#own").onclick = () => go("blank");
+      $("#edt").onclick = () => {
+        Object.assign(S, { t, c: t.length, undo: [], off: null, sheet: false });
+        nav("blank");
+        editor();
+      };
+    }
+    /* ---------- share ---------- */
+    function share(t) {
+      const A = analyze(t),
+        d = $("#dlg");
+      let look = "fold";
+      const one = t.length <= 24;
+      const render = () => {
+        d.innerHTML = `<div style="display:flex;align-items:center"><b style="flex:1;font-size:20px">Share image</b><button class="ic" id="dx" aria-label="Close">×</button></div><div class="tabs">${[["fold", "The fold"], ["poster", "Poster"], ...(one ? [["arcs", "Arcs"]] : [])].map(([k, n]) => `<button data-k="${k}" aria-pressed="${k === look}">${n}</button>`).join("")}</div><div class="im" id="im"></div><div style="display:flex;justify-content:space-between"><button class="lk" data-x>Copy link</button><button class="pill" data-x>Save image</button></div>`;
+        if (!d.open) {
+          d.showModal();
+          d.focus();
+        }
+        $("#dx").onclick = () => d.close();
+        $$("[data-k]", d).forEach(
+          (b) =>
+            (b.onclick = () => {
+              look = b.dataset.k;
+              render();
+            }),
+        );
+        image($("#im"), t, A, look);
+      };
+      render();
+    }
+    function image(im, t, A, look) {
+      const H = im.clientHeight,
+        W = im.clientWidth,
+        P = 26,
+        full = paint(t, A);
+      if (look !== "fold") {
+        im.style.background = look === "poster" ? "#fff" : "#d3e6e1";
+        im.innerHTML = `<div class="pt" style="position:absolute;left:${P}px;width:${W - 2 * P}px;top:0;font-weight:800;line-height:1.3">${full}</div><span class="wm" style="left:${P}px">Palindromaker</span>`;
+        const el = $(".pt", im);
+        let f = 64;
+        if (look === "arcs") {
+          el.style.whiteSpace = "nowrap";
+          el.style.width = "max-content";
+        }
+        const fit = () => {
+          el.style.fontSize = f + "px";
+          return look === "arcs"
+            ? el.offsetWidth <= W - 2 * P
+            : el.offsetHeight <= H - 130 &&
+                t.split(/\s/).every(() => el.scrollWidth <= el.clientWidth);
+        };
+        while (!fit() && f > 10) f--;
+        if (look === "poster" && f > 58) ((f = 58), fit());
+        el.style.top = (look === "arcs" ? H * 0.3 : (H - 40 - el.offsetHeight) / 2) + "px";
+        if (look === "arcs") {
+          let d = "";
+          const h = A.n >> 1;
+          for (let o = 0; o < h; o++) {
+            const u = rects(el, A, o, o)[0],
+              v = rects(el, A, A.n - 1 - o, A.n - 1 - o)[0],
+              x = (u.l + u.r) / 2,
+              X = (v.l + v.r) / 2,
+              D = (X - x) * 0.55;
+            d += `M${x} ${u.b + 4}C${x} ${u.b + 4 + D},${X} ${u.b + 4 + D},${X} ${u.b + 4}`;
+          }
+          el.insertAdjacentHTML(
+            "beforeend",
+            `<svg class="arc" style="stroke-opacity:1;stroke-width:2"><path d="${d}"/></svg>`,
+          );
+        }
+        return;
+      }
+      const h = A.n >> 1,
+        lone = A.n % 2,
+        c1 = A.L[lone ? h : h - 1],
+        c2 = A.L[h];
+      let s = c1.i,
+        e = c2.e;
+      const between = /\s/.test(t.slice(c1.i, c2.e));
+      im.style.background = "linear-gradient(var(--one) 50%,var(--two) 50%)";
+      im.style.color = "#fff";
+      const blk = (a, b) => {
+        let o = "",
+          i = a;
+        for (const c of t.slice(a, b)) {
+          const k = i === c1.i ? "one" : i === c2.i ? "two" : 0;
+          o += k
+            ? `<span style="background:#fff;border-radius:3px;color:var(--${between ? k : "one"})">${esc(c)}</span>`
+            : esc(c);
+          i += c.length;
+        }
+        return o;
+      };
+      let top,
+        mid = "",
+        bot;
+      if (between) {
+        const cut = t.indexOf(" ", c1.i);
+        top = blk(0, cut);
+        bot = blk(cut + 1, t.length);
+      } else {
+        while (s > 0 && !/\s/.test(t[s - 1])) s--;
+        while (e < t.length && !/\s/.test(t[e])) e++;
+        top = blk(0, s).trim();
+        mid = blk(s, e);
+        bot = blk(e, t.length).trim();
+      }
+      im.innerHTML = `<div id="fo" style="position:absolute;inset:0 ${P}px;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);line-height:1.2"><div style="align-self:end"><div>${top}</div></div><div style="white-space:nowrap;font-size:${t.length > 40 ? 1.4 : 1.25}em"><span>${mid}</span></div><div><div>${bot}</div></div></div><span class="wm" style="right:${P}px">Palindromaker</span>`;
+      const f = $("#fo"),
+        [a, m, b] = f.children;
+      let z = 54;
+      const ok = () => {
+        f.style.fontSize = z + "px";
+        const half = (H - m.offsetHeight) / 2;
+        return (
+          a.firstChild.offsetHeight <= half - P &&
+          b.firstChild.offsetHeight <= half - 54 &&
+          m.firstChild.offsetWidth <= W - 2 * P &&
+          a.scrollWidth <= W - 2 * P &&
+          b.scrollWidth <= W - 2 * P
+        );
+      };
+      while (!ok() && z > 10) z--;
+    }
+    /* ---------- pages ---------- */
+    const P = (t, read) => `<div class="pt">${paint(t, analyze(t), { read })}</div>`;
+    const pages = {
+      library:
+        () => `<div class="pg"><div style="display:flex;align-items:center"><h1 style="flex:1">Library</h1><button class="pill" data-go="blank">New palindrome</button></div><input aria-label="Search" placeholder="Search your documents" style="border:0;border-radius:24px;padding:12px 20px;background:#fff"><div class="tabs"><button aria-pressed="true">All</button><button aria-pressed="false" data-x>Favorites</button><button aria-pressed="false" data-x>Palindromes</button></div>
+${[
+  ["never odd or even", "Today, 2 versions", "★"],
+  ["was it a rat", "Yesterday, 4 letters left", "☆"],
+  [LONG, "Dec 27, 6 versions", "★", "The onward one"],
+  ["No lemon, no melon", "Dec 22, 1 version", "☆"],
+]
+  .map(
+    ([t, m, s, n]) =>
+      `<div class="card">${n ? `<b>${n}</b>` : ""}${P(t)}<div class="meta"><span>${m}</span><button class="ic" data-x aria-label="Favorite">${s}</button><button class="ic" data-x aria-label="More">⋯</button></div></div>`,
+  )
+  .join(
+    "",
+  )}<div class="meta" style="padding:0 6px"><span>Not backed up yet</span><button class="lk" data-x style="margin-right:14px">Import</button><button class="lk" data-x>Back up</button></div></div>`,
+      challenge: () =>
+        `<div class="pg"><h1>Challenge</h1><div class="hero">Wednesday, December 30<h2>Write a palindrome that contains the word “star”.</h2><button class="pill" data-go="blank">Start writing</button></div><div class="meta" style="padding:0 6px;font-size:17px"><span>Streak: 4</span><span style="flex:1">Longest: 9</span><button class="lk" data-x>English</button></div><div class="card"><b style="font-size:20px">Liga Ágil’s weekly challenge</b><div class="meta"><span>A new theme on Bluesky every week</span><button class="lk" data-x>See it</button></div></div><button class="lk" data-x style="text-align:left;margin-left:6px">Past challenges</button></div>`,
+      explore:
+        () => `<div class="pg"><h1>Explore</h1><span class="mu" style="margin:-8px 4px 0">Palindromes on Bluesky</span><div class="tabs"><button aria-pressed="true">Top</button><button aria-pressed="false" data-x>Recent</button><button class="lk" data-x style="margin-left:auto">Open a post</button></div>
+${[
+  ["Was it a car or a cat I saw?", "@author, 20 hours ago", 209, "Pick of the day"],
+  ["No lemon, no melon", "@author, 3 days ago", 28],
+  ["Step on no pets", "@author, 4 days ago", 17],
+  ["never odd or even", "@author, 5 days ago", 12],
+]
+  .map(
+    ([t, m, l, k]) =>
+      `<div class="card">${k ? `<b style="color:var(--two)">${k}</b>` : ""}${P(t)}<div class="meta"><span>${m}</span><span>♥ ${l}</span></div></div>`,
+  )
+  .join("")}</div>`,
+    };
+    const NAV = { challenge: "challenge", explore: "explore", library: "library" };
+    let cur;
+    function nav(k) {
+      cur = k;
+      $("#go").value = k;
+      $$("nav [data-go]").forEach((b) =>
+        b.toggleAttribute(
+          "aria-current",
+          b.dataset.go === (NAV[k] || (["read", "readlong", "broken"].includes(k) ? "" : "blank")),
+        ),
+      );
+      $("nav").classList.remove("open");
+      history.replaceState(null, "", "#" + k);
+      scrollTo(0, 0);
+    }
+    function go(k) {
+      nav(k);
+      R = null;
+      document.onselectionchange = null;
+      $("#dlg").open && $("#dlg").close();
+      const E = (o) => {
+        Object.assign(
+          S,
+          {
+            t: "",
+            c: 0,
+            mirror: true,
+            title: "",
+            sheet: false,
+            undo: [],
+            lastPal: null,
+            off: null,
+            q: "",
+            sel: false,
+          },
+          o,
+        );
+        editor();
+        if (!small() && k !== "finder") $("#ta").focus();
+      };
+      (
+        {
+          blank: () => E({}),
+          writing: () => E({ t: "never odd or even", c: 3 }),
+          long: () => E({ t: LONG, c: 41, title: "The onward one" }),
+          unfinished: () =>
+            E({
+              t: "never odd or",
+              c: 12,
+              mirror: false,
+              off: "never odd or even",
+              lastPal: "never odd or even",
+            }),
+          paused: () => E({ t: "step on no pet", c: 14, off: "step on no pets" }),
+          finder: () => E({ t: "no on", c: 2, q: "liv", sheet: true }),
+          read: () => reader("never odd or even"),
+          readlong: () => reader(LONG),
+          broken: () => reader("never odd or eleven"),
+          share: () => {
+            E({ t: "never odd or even", c: 17 });
+            share(S.t);
+          },
+        }[k] ||
+        (() => {
+          $("#main").innerHTML = pages[k]();
+        })
+      )();
+    }
+    $("#go").onchange = (e) => go(e.target.value);
+    $(".burger").onclick = () => $("nav").classList.toggle("open");
+    document.addEventListener("click", (e) => {
+      const g = e.target.closest("[data-go]");
+      if (g) return go(g.dataset.go);
+      if (e.target.closest("[data-x]")) {
+        inert();
+        $(".pop-up")?.remove();
+      } else if (!e.target.closest(".menu")) $(".pop-up")?.remove();
+      if (!e.target.closest("header")) $("nav").classList.remove("open");
+    });
+    let ws = small();
+    addEventListener("resize", () => {
+      if (ws !== small()) {
+        ws = small();
+        if ($("#ta")) editor();
+      } else if ($("#ta")) draw();
+      R?.up?.();
+    });
+    const vv = () => {
+      const v = visualViewport;
+      if (v) {
+        document.documentElement.style.setProperty("--vh", v.height + "px");
+        document.documentElement.style.setProperty("--vt", v.offsetTop + "px");
+      }
+    };
+    visualViewport?.addEventListener("resize", vv);
+    visualViewport?.addEventListener("scroll", vv);
+    vv();
+    document.fonts
+      .load('500 20px "Bricolage Grotesque"')
+      .catch(() => {})
+      .then(() => {
+        go(location.hash.slice(1) || "blank");
+        document.body.dataset.ready = 1;
+      });
+  </script>
+</html>

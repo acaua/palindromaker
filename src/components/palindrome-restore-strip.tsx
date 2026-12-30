@@ -19,10 +19,7 @@ export default function PalindromeRestoreStrip({
 }) {
   const { lang, t } = useI18n();
   return (
-    <div
-      role="status"
-      className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-950"
-    >
+    <div role="status" className="mt-3 rounded-xl bg-white px-4 py-2 text-sm text-main">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 flex-1">
           {interpolate(t("palindromeRestore.message"), {

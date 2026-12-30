@@ -13,7 +13,7 @@ export default function LanguageSwitcher() {
 
   return (
     <label className="flex items-center justify-between gap-3">
-      <span className="text-sm font-medium text-gray-600">{t("language.interface")}</span>
+      <span className="text-sm font-medium text-muted">{t("language.interface")}</span>
       <select
         aria-label={t("language.interface")}
         value={lang}

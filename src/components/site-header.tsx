@@ -11,10 +11,10 @@ import { ABOUT_ENTRY, NAV_ENTRIES } from "@/lib/navigation";
 import type { NavEntry } from "@/lib/navigation";
 
 const desktopLinkClass = (active: boolean) =>
-  `whitespace-nowrap text-sm ${active ? "font-semibold text-violet-700" : "font-medium text-gray-600 transition hover:text-gray-900"}`;
+  `whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium text-main ${active ? "bg-white" : "transition hover:bg-white/60"}`;
 
 const panelLinkClass = (active: boolean) =>
-  `block rounded-lg px-3 py-2.5 text-sm max-md:min-h-11 ${active ? "bg-violet-50 font-semibold text-violet-700" : "font-medium text-gray-700 transition hover:bg-gray-50"}`;
+  `block rounded-xl px-3 py-2.5 text-sm max-md:min-h-11 ${active ? "bg-page font-semibold text-main" : "font-medium text-main transition hover:bg-wash"}`;
 
 // On an open document the brand is the document itself, so the editor is not
 // remounted and its undo history and caret survive. Off the editor it opens
@@ -23,22 +23,14 @@ const panelLinkClass = (active: boolean) =>
 // heading, so each page carries its own h1
 const BrandLink = ({ docId }: { docId?: string }) => {
   const className =
-    "flex items-center gap-2 text-xl font-bold tracking-tight text-gray-900 max-md:min-h-11 md:text-2xl";
-  const content = (
-    <>
-      <span aria-hidden="true" className="text-2xl font-bold text-violet-600 md:text-3xl">
-        ↔
-      </span>
-      Palindromaker
-    </>
-  );
+    "flex items-center text-xl font-extrabold tracking-tight text-main max-md:min-h-11";
   return docId ? (
     <Link to="/d/$id" params={{ id: docId }} search={(previous) => previous} className={className}>
-      {content}
+      Palindromaker
     </Link>
   ) : (
     <Link to="/saved" className={className}>
-      {content}
+      Palindromaker
     </Link>
   );
 };
@@ -106,7 +98,7 @@ const HeaderMenu = ({ pathname, docId }: { pathname: string; docId?: string }) =
         aria-label={t("nav.menu")}
         title={t("nav.menu")}
         onClick={toggle}
-        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 transition hover:bg-gray-50 max-md:ml-auto max-md:min-h-11 max-md:min-w-11"
+        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-main transition hover:bg-white/60 max-md:ml-auto max-md:min-h-11 max-md:min-w-11"
       >
         <Icon aria-hidden="true" className="h-5 w-5" />
       </button>
@@ -114,9 +106,9 @@ const HeaderMenu = ({ pathname, docId }: { pathname: string; docId?: string }) =
         id={panelId}
         ref={panelRef}
         hidden={!open}
-        className="absolute inset-x-0 top-full max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-gray-200 bg-white px-5 pb-4 pt-2 shadow-lg md:left-auto md:right-5 md:mt-1 md:w-80 md:rounded-xl md:border md:p-2"
+        className="absolute inset-x-0 top-full max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-line bg-white px-5 pb-4 pt-2 shadow-pop md:left-auto md:right-5 md:mt-1 md:w-80 md:rounded-sheet md:border md:p-2"
       >
-        <div className="mb-2 border-b border-gray-100 pb-2 md:hidden">
+        <div className="mb-2 border-b border-line pb-2 md:hidden">
           {NAV_ENTRIES.map((entry) => (
             <NavLink
               key={entry.path}
@@ -162,7 +154,7 @@ export default function SiteHeader() {
   const docId = liveDocId !== null && pathDocId === liveDocId ? pathDocId : undefined;
 
   return (
-    <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/90 shadow-sm backdrop-blur">
+    <header className="sticky top-0 z-20 bg-page/90 backdrop-blur">
       {/* 50.5rem = the 48rem content column + the page's 2x1.25rem gutters.
           At xl the header matches the editor's 77rem shell (the 48rem column
           plus the 25rem finder rail) on every page, so the brand and links
@@ -172,7 +164,7 @@ export default function SiteHeader() {
         className="relative mx-auto flex h-14 w-full items-center gap-3 px-5 md:max-w-[50.5rem] md:gap-5 xl:max-w-[77rem]"
       >
         <BrandLink docId={docId} />
-        <div className="ml-auto hidden items-center gap-5 md:flex">
+        <div className="ml-auto hidden items-center gap-1 md:flex">
           {NAV_ENTRIES.map((entry) => (
             <NavLink
               key={entry.path}

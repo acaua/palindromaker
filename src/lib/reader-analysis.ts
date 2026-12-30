@@ -1,5 +1,6 @@
 import { normalizedUnits } from "@/lib/check-palindrome";
 import { buildLetterSpace, centerHalves } from "@/lib/letter-space";
+import type { CenterHalf, Ink } from "@/lib/letter-space";
 
 // the reader's one analysis: the shared raw text seen the way the editor and
 // the checker see it, but rendered as stable grapheme clusters. Segmentation
@@ -8,11 +9,15 @@ import { buildLetterSpace, centerHalves } from "@/lib/letter-space";
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 export interface GraphemeRole {
-  // which half of the center this grapheme is, for the pm-center1/pm-center2
-  // brackets; "both" when a lone letter is its own center
-  center?: "left" | "right" | "both";
+  // the half this grapheme belongs to, punctuation included; none in the gap
+  ink?: Ink;
+  // which half of the center this grapheme is; "both" when a lone letter is
+  // its own center. Only in a palindrome: a broken text has no center
+  center?: CenterHalf;
   // inside the span the reading failed to pair
   gap?: boolean;
+  // one of the two letters that disagree
+  clash?: boolean;
 }
 
 export interface ReaderGrapheme {
@@ -50,6 +55,8 @@ export interface ReaderAnalysis {
   pairCount: number;
   hasLetters: boolean;
   isPalindrome: boolean;
+  // the two letters that disagree first, as written, in reading order
+  clash: [string, string] | undefined;
 }
 
 // the reader's current mirror step: `step` indexes `ReaderAnalysis.steps`,
@@ -108,11 +115,19 @@ export const analyzeReaderText = (raw: string): ReaderAnalysis => {
 
   const center = reading.center;
   const halves = centerHalves(center);
-  if (center && halves) {
+  if (reading.isPalindrome && center && halves) {
     const start = graphemeOf(center[0]);
     const end = graphemeOf(center[1]);
     if (start !== undefined) graphemes[start].role.center = halves.start;
     if (end !== undefined && end !== start) graphemes[end].role.center = halves.end;
+  }
+  if (reading.inks) {
+    const { firstEnd, secondStart } = reading.inks;
+    for (const [textIndex, index] of textGrapheme.entries()) {
+      const { role } = graphemes[index];
+      if (textIndex < firstEnd) role.ink ??= "first";
+      else if (textIndex >= secondStart) role.ink ??= "second";
+    }
   }
   // the gap covers punctuation between the outermost disagreeing letters too,
   // so every normalized unit in the checker's range marks its grapheme
@@ -121,6 +136,16 @@ export const analyzeReaderText = (raw: string): ReaderAnalysis => {
     for (let i = gapStart; i <= gapEnd; i++) {
       const grapheme = textGrapheme[i];
       if (grapheme !== undefined) graphemes[grapheme].role.gap = true;
+    }
+  }
+
+  let clash: ReaderAnalysis["clash"];
+  if (reading.gap) {
+    const [start, end] = reading.gap.map(graphemeOf);
+    if (start !== undefined && end !== undefined) {
+      graphemes[start].role.clash = true;
+      graphemes[end].role.clash = true;
+      clash = [graphemes[start].value, graphemes[end].value];
     }
   }
 
@@ -165,5 +190,6 @@ export const analyzeReaderText = (raw: string): ReaderAnalysis => {
     pairCount: steps.filter((step) => !step.loneCenter).length,
     hasLetters: reading.letters.length > 0,
     isPalindrome: reading.isPalindrome,
+    clash,
   };
 };

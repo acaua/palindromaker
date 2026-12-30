@@ -89,8 +89,8 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
       {/* a zero-height target, because the section it gates may not exist yet */}
       <div ref={sentinelRef} aria-hidden="true" className="h-px" />
       {visible && (
-        <section aria-labelledby={headingId} className="mt-8 border-t border-gray-200 pt-6">
-          <h2 id={headingId} className="text-base font-semibold text-gray-900">
+        <section aria-labelledby={headingId} className="mt-8 border-t border-line pt-6">
+          <h2 id={headingId} className="text-base font-semibold text-main">
             {t("thread.title")}
           </h2>
 
@@ -105,7 +105,7 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
           )}
 
           {showLoading && (
-            <p role="status" className="mt-2 text-sm text-gray-500">
+            <p role="status" className="mt-2 text-sm text-muted">
               {t("thread.loading")}
             </p>
           )}
@@ -116,7 +116,7 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
                 <ThrottledRetry throttle={failure} onRetry={retryInPlace} />
               ) : failure.reason === "notFound" ? (
                 // the post vanished mid-read: retrying cannot bring it back
-                <p className="mt-2 text-sm text-gray-500" role="status">
+                <p className="mt-2 text-sm text-muted" role="status">
                   {t("thread.gone")}
                 </p>
               ) : (
@@ -133,19 +133,17 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
           {showRows && rows !== null && (
             <>
               {!allHidden && (rows.total > 0 || rows.hidden > 0) && (
-                <p className="mt-1 text-sm text-gray-600" role="status">
+                <p className="mt-1 text-sm text-muted" role="status">
                   {rows.total > 0 && headline}
                   {rows.total > 0 && hiddenLine !== null && " · "}
                   {hiddenLine}
                 </p>
               )}
 
-              {rows.truncated && (
-                <p className="mt-1 text-sm text-gray-500">{t("thread.truncated")}</p>
-              )}
+              {rows.truncated && <p className="mt-1 text-sm text-muted">{t("thread.truncated")}</p>}
 
               {rows.total === 0 && (
-                <p className="mt-2 text-sm text-gray-500" role="status">
+                <p className="mt-2 text-sm text-muted" role="status">
                   {allHidden ? t("thread.allHidden") : t("thread.empty")}
                 </p>
               )}
@@ -155,13 +153,13 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
                   <ul className="mt-3 list-none space-y-2 p-0">
                     {rows.items.map((item) => (
                       <li key={item.post.uri} className={`p-3 ${cardClass}`}>
-                        <p className="font-mono text-sm break-words text-emerald-950">
+                        <p className="palindrome-text text-base break-words text-main">
                           {item.view.palindrome}
                         </p>
-                        <p className="mt-1 line-clamp-2 text-xs break-words text-gray-600">
+                        <p className="mt-1 line-clamp-2 text-xs break-words text-muted">
                           {item.view.segments.map((segment) =>
                             segment.annotation ? (
-                              <span key={segment.start} className="text-gray-600">
+                              <span key={segment.start} className="text-muted">
                                 {segment.text}
                               </span>
                             ) : (
@@ -170,7 +168,7 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
                           )}
                         </p>
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                          <p className="min-w-0 truncate text-xs text-gray-500">
+                          <p className="min-w-0 truncate text-xs text-muted">
                             @{item.post.author.handle}
                             {item.alsoPosted > 0 && (
                               <>
@@ -193,7 +191,7 @@ export default function ThreadPalindromes({ post }: { post: BlueskyPost }) {
                               palindrome: palindromeExcerpt(item.view.palindrome ?? ""),
                               handle: item.post.author.handle,
                             })}
-                            className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-medium text-violet-700 hover:bg-gray-100 max-md:min-h-11"
+                            className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium text-second hover:bg-wash max-md:min-h-11"
                           >
                             {t("thread.read")}
                           </Link>

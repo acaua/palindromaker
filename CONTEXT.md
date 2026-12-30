@@ -21,6 +21,10 @@ The innermost matching letters: a pair, or a single letter when it is its own mi
 **Gap**:
 The inclusive span the reading left unpaired: from the outermost two letters that disagree inward. Absent while the text reads the same both ways.
 
+**Clash**:
+The outermost two letters that disagree: the two ends of the Gap, and the first thing to fix.
+_Avoid_: error, mismatch
+
 **Letters left**:
 The fewest letters that would complete an unfinished text. Not the size of the Gap, which spans everything after the first disagreement.
 _Avoid_: errors, missing letters
@@ -38,7 +42,7 @@ For a letter, the letter at the symmetric point in letter space: its partner. A 
 _Avoid_: reflection, twin
 
 **Caret mirror**:
-The letter at the caret and its mirror, highlighted together while the caret rests on one. Shown, not typed; absent when the caret's letter has no mirror.
+The letter at the caret (the one before it, or the one after when nothing is before it) and its mirror, highlighted together. Shown, not typed; absent when the caret's letter has no mirror.
 _Avoid_: cursor mirror, caret highlight
 
 **Mirror editing**:
@@ -46,10 +50,21 @@ Typing or deleting as though the text is always a palindrome: a letter is duplic
 _Avoid_: mirror typing, mirror mode, mirror toggle, or "mirror" alone for the toggle.
 
 **Writing mode**:
-The writer's choice at the top of the card, remembered across visits: **Mirror as I type** (mirror editing on, the default) or **Write freely** (off).
+Whether **Mirror as I type** is on (mirror editing, the default) or off (free writing). One named switch beside the title, remembered across visits.
+_Avoid_: Write freely, as the name of a second mode
+
+**Inks**:
+The two colors of a matched text: violet up to the center, green after it. Letters in the Gap have no ink.
+
+**Mirrored stretch**:
+The letters that mirror a given word. It often crosses word boundaries: in "never odd or even", "never" is mirrored by "r even". A word across the center is cut there, and its two parts mirror each other.
+_Avoid_: mirror word, which is a word spelled backwards
+
+**Mirror arc**:
+The curve joining a word to its mirrored stretch: the word at the caret in the editor, the chosen one in the reader.
 
 **Highlight cue**:
-The non-colour part of a letter's role styling, so colour never carries the meaning alone: the center keeps its brackets, the gap has a wavy red underline (a dashed amber one in the editor, where it is unfinished rather than broken), the pivot a solid purple underline and the mirror a dotted purple underline. The legend shows sample letters with the same cues.
+The non-color part of a letter's role, so color never carries the meaning alone: a solid block for the center of a finished text, a dashed underline for an unfinished Gap, hatching for a broken one, black blocks for the Clash, and a solid and a dotted underline for the caret's letter and its mirror.
 
 **Mirror word**:
 A word spelled with its letters reversed — its mirror at the word scale. A word that reverses to itself is its own mirror.
@@ -137,10 +152,16 @@ The document `/d/:id` edits.
 The per-window pointers kept in `sessionStorage`: the current document this window is editing and the pending document it created. `/` always starts a new palindrome, and a blank one offers to continue the document edited last; cleaning up a pending document never touches another window's or one live in another tab (a duplicated tab inherits a copy of the pointers). Preferences stay shared.
 
 **Share card**:
-The picture the Share menu renders from a finished palindrome: its text with the center and outermost mirror pair highlighted, a brand mark, an optional QR code linking to the `/p` link, and a clear non-colour cue for each highlighted role. The QR code is opt-in and off by default.
+The picture the Share menu renders from a finished palindrome: its text in the two **Inks** with the center marked, a brand mark, and an optional QR code linking to the `/p` link. The QR code is opt-in and off by default.
 
 **Share card look**:
-One of the visual styles a **Share card** can be painted in — **Paper** (the default, matching the app palette), **Violet**, **Editorial** or **Ink** — each with its own typography, background and highlight rendering.
+One of the visual styles a **Share card** can be painted in: **The fold** (the default, two colored halves meeting at the center), **Poster** or **Arcs** (only for a text that fits on one line).
+
+### Exploring
+
+**Explore**:
+The page of public Bluesky posts that contain a palindrome, browsed by hashtag or by account.
+_Avoid_: Discover
 
 ### Word finder
 

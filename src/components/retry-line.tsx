@@ -24,7 +24,7 @@ export const RetryLine = ({
   retryLabel,
   disabled = false,
 }: RetryLineProps) => (
-  <p className={`text-sm ${tone === "warn" ? "text-amber-700" : "text-red-700"}`}>
+  <p className={`text-sm ${tone === "warn" ? "text-amber-800" : "text-red-700"}`}>
     <span role="status">{message}</span>{" "}
     <button
       type="button"

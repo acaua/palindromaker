@@ -79,7 +79,7 @@ export default function ImportDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-xl bg-white p-5 text-gray-900 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.4)] backdrop:bg-black/30"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-sheet bg-white p-5 text-main shadow-pop backdrop:bg-main/40"
     >
       <div className="flex items-start justify-between gap-3">
         <h2
@@ -101,9 +101,9 @@ export default function ImportDialog({
         </button>
       </div>
 
-      <p className="mt-1 text-sm text-gray-600">{t("saved.importHint")}</p>
+      <p className="mt-1 text-sm text-muted">{t("saved.importHint")}</p>
 
-      <label className="mt-4 block text-sm font-medium text-gray-700">
+      <label className="mt-4 block text-sm font-medium text-main">
         {t("saved.importFile")}
         <input
           type="file"
@@ -112,9 +112,9 @@ export default function ImportDialog({
           className={`${fieldClass} mt-1 block w-full cursor-pointer`}
         />
       </label>
-      {fileName && <p className="mt-1 truncate text-xs text-gray-500">{fileName}</p>}
+      {fileName && <p className="mt-1 truncate text-xs text-muted">{fileName}</p>}
 
-      <label className="mt-4 block text-sm font-medium text-gray-700">
+      <label className="mt-4 block text-sm font-medium text-main">
         {t("saved.importPaste")}
         <textarea
           value={text}
@@ -123,7 +123,7 @@ export default function ImportDialog({
             setError(null);
           }}
           rows={6}
-          className={`${fieldClassXs} mt-1 block w-full font-mono`}
+          className={`${fieldClassXs} mt-1 block w-full`}
         />
       </label>
 

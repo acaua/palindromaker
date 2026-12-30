@@ -16,7 +16,7 @@ export default function BlueskyEmbed({ uri, title }: { uri: string; title: strin
         width="100%"
         height={height}
         scrolling="no"
-        className="block rounded-xl border-0 bg-white shadow-sm"
+        className="block rounded-sheet border-0 bg-white"
       />
     </div>
   );

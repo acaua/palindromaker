@@ -10,11 +10,10 @@ import { ClipboardDocumentIcon } from "@heroicons/react/24/solid";
 import { Link } from "@tanstack/react-router";
 
 import CopyButton from "@/components/copy-button";
-import { ReaderLegend } from "@/components/legend";
 import PageHeading from "@/components/page-heading";
 import PalindromeStatus from "@/components/palindrome-status";
 import ReaderStepper from "@/components/reader-stepper";
-import { buttonClass, raisedCardClass } from "@/components/ui";
+import { buttonClass, cardClass, palindromeSurfaceClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import { useSwipeStep } from "@/hooks/use-swipe-step";
 import { analyzeReaderText } from "@/lib/reader-analysis";
@@ -22,8 +21,20 @@ import type { ActiveStep, ReaderGrapheme } from "@/lib/reader-analysis";
 import { letterClasses } from "@/lib/letter-palette";
 import type { MirrorSide } from "@/lib/letter-palette";
 import { textHash } from "@/lib/share-link";
-// The reader: the same card, typography, center brackets and gap highlight
-// as the editor, rendered as static semantic text instead of a locked
+
+// A line cut where the gap starts and ends, so its hatching is one unbroken
+// pattern instead of restarting at every letter.
+const gapRuns = (graphemes: ReaderGrapheme[]): ReaderGrapheme[][] => {
+  const runs: ReaderGrapheme[][] = [];
+  for (const grapheme of graphemes) {
+    const run = runs.at(-1);
+    if (run && run[0].role.gap === grapheme.role.gap) run.push(grapheme);
+    else runs.push([grapheme]);
+  }
+  return runs;
+};
+
+// The reader: the same card, typography and letter marks as the editor, rendered as static semantic text instead of a locked
 // ProseMirror view. Read-only-ness is now structural — nothing is editable,
 // so no input event needs claiming and no mutation can slip through — and
 // the mirror exploration is pointer-friendly: tap a letter to light its
@@ -136,55 +147,59 @@ export default function Reader({
             ? "pivot"
             : "mirror"
         : undefined;
-    const classes = [
-      letterClasses({ center: grapheme.role.center, gap: grapheme.role.gap, mirror }),
-    ];
+    const classes = [letterClasses({ ...grapheme.role, gap: undefined, mirror })];
     if (grapheme.step !== undefined) classes.push("cursor-pointer");
     return classes.filter(Boolean).join(" ");
   };
 
+  const renderGrapheme = (grapheme: ReaderGrapheme) => (
+    <span
+      key={grapheme.index}
+      data-grapheme={grapheme.index}
+      data-step={grapheme.step}
+      className={highlightClasses(grapheme)}
+    >
+      {grapheme.value}
+    </span>
+  );
+
   return (
     <div ref={rootRef} className="mx-auto w-full max-w-3xl">
       <PageHeading>{title ?? t("reader.title")}</PageHeading>
-      <p className="mt-2.5 max-w-xl text-sm leading-5 text-gray-600 md:mt-3 md:text-base md:leading-6">
+      <p className="mt-2.5 max-w-xl text-sm leading-5 text-muted md:mt-3 md:text-base md:leading-6">
         {hint ?? t("reader.hint")}
       </p>
-      <p className="mt-1 max-w-xl text-sm leading-5 text-gray-500">
+      <p className="mt-1 max-w-xl text-sm leading-5 text-muted">
         {t("reader.normalizationHint")}
         {hasSteps && ` ${t("reader.tapHint")}`}
       </p>
-      <div className={`mt-5 overflow-hidden md:mt-8 ${raisedCardClass}`}>
+      <div className={`mt-5 overflow-hidden md:mt-8 ${cardClass}`}>
         <div
           ref={surfaceRef}
           role="region"
           aria-label={title ?? t("reader.ariaLabel")}
           onClick={onSurfaceClick}
-          className="min-h-32 p-6 pb-5 font-mono text-base leading-7 tracking-wide break-words whitespace-pre-wrap text-gray-900 outline-none md:min-h-40 md:p-10 md:pb-8 md:text-xl md:leading-10"
+          className={`min-h-32 break-words whitespace-pre-wrap md:min-h-40 ${palindromeSurfaceClass}`}
         >
           {analysis.lines.map((line) => (
             <p key={line.id}>
-              {line.graphemes.map((grapheme) => (
-                <span
-                  key={grapheme.index}
-                  data-grapheme={grapheme.index}
-                  data-step={grapheme.step}
-                  className={highlightClasses(grapheme)}
-                >
-                  {grapheme.value}
-                </span>
-              ))}
+              {gapRuns(line.graphemes).map((run) =>
+                run[0].role.gap ? (
+                  <span key={run[0].index} className={letterClasses({ gap: "broken" })}>
+                    {run.map(renderGrapheme)}
+                  </span>
+                ) : (
+                  run.map(renderGrapheme)
+                ),
+              )}
             </p>
           ))}
         </div>
-        <footer className="flex flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2.5 md:justify-between md:px-5">
+        <footer className="flex flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-line bg-wash px-4 py-2.5 md:justify-between md:px-5">
           <PalindromeStatus
             hasLetters={analysis.hasLetters}
             isPalindrome={analysis.isPalindrome}
-            labels={{
-              empty: "reader.noLetters",
-              palindrome: "status.palindrome",
-              notPalindrome: "status.notPalindrome",
-            }}
+            clash={analysis.clash}
           />
           {/* A library read knows the source document and returns to it
               directly; a shared link has no source and the launcher creates
@@ -196,7 +211,7 @@ export default function Reader({
               copiedLabel={t("share.copied")}
               failedLabel={t("share.copyFailed")}
               className="max-md:min-h-11"
-              icon={<ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-gray-500" />}
+              icon={<ClipboardDocumentIcon aria-hidden="true" className="h-4 w-4 text-muted" />}
               getText={() => text}
             />
             {sourceDocId ? (
@@ -222,7 +237,6 @@ export default function Reader({
         </footer>
       </div>
       {hasSteps && <ReaderStepper steps={analysis.steps} active={active} onStep={stepTo} />}
-      <ReaderLegend />
       {!sourceDocId && (
         <p className="mt-6">
           <Link to="/" className={buttonClass({ size: "lg" })}>

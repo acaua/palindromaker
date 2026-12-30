@@ -17,6 +17,7 @@
     "prepare": "vp config --no-agent"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
     "@heroicons/react": "^2.2.0",
     "@sentry/react": "^11.28.0",
     "@tanstack/react-query": "^5.108.9",

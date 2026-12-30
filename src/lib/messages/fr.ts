@@ -13,7 +13,7 @@ export const fr: Table = {
   "about.body1":
     "Palindromaker est un éditeur de palindromes : des phrases qui se lisent de la même façon dans les deux sens. Les espaces, la ponctuation, les accents et les majuscules ne comptent pas ; seules les lettres comptent.",
   "about.body2":
-    "Pendant que vous tapez, l’éditeur colore le miroir : le centre devient bleu, la lettre qui reflète votre curseur apparaît en violet, et le passage encore à apparier devient ambre. Avec « Refléter en écrivant », chaque lettre tapée se place aussi à sa position symétrique — le palindrome reste un palindrome pendant que vous écrivez.",
+    "Pendant que vous tapez, l’éditeur montre le miroir : la première moitié est violette, la seconde est verte, et un palindrome terminé porte un bloc plein en son centre. La lettre près du curseur et celle qui la reflète sont soulignées sur fond coloré, et le passage encore à apparier devient ambre. Avec « Refléter en écrivant », chaque lettre tapée se place aussi à sa position symétrique — le palindrome reste un palindrome pendant que vous écrivez.",
   "about.body3":
     "La recherche de mots interroge ses dictionnaires ; avec « Refléter en écrivant » activé, choisir un mot le place à la position du curseur, et son reflet dans le miroir. Votre texte et vos préférences restent dans votre navigateur — rien de ce que vous écrivez n’en sort.",
   "about.body4":
@@ -37,6 +37,7 @@ export const fr: Table = {
   "status.startTyping": "Commencez à écrire",
   "status.palindrome": "Palindrome",
   "status.notPalindrome": "Ce n’est pas un palindrome",
+  "status.clash": "« {a} » et « {b} » ne correspondent pas",
   "status.unfinished": "Pas encore un palindrome",
   "status.leftOne": "Encore {count} lettre à apparier",
   "status.leftMany": "Encore {count} lettres à apparier",
@@ -78,11 +79,6 @@ export const fr: Table = {
   "finder.mirror": "Miroir",
   "finder.resultOne": "{count} résultat",
   "finder.resultMany": "{count} résultats",
-  "legend.editorAria": "légende de l’éditeur",
-  "legend.center": "centre du palindrome",
-  "legend.breaks": "brise encore la symétrie",
-  "legend.toMatch": "encore à apparier",
-  "legend.caretMirror": "miroir de votre curseur",
   "legend.pair": "son miroir est aussi un mot",
   "legend.palindromeWord": "le mot est un palindrome",
   "openElsewhere.title": "Ce palindrome est ouvert dans un autre onglet",
@@ -151,20 +147,15 @@ export const fr: Table = {
   "reader.pairLabel": "Paire {n} sur {m}",
   "reader.stepperIdle": "Choisissez une paire",
   "reader.centerPair": "Paire centrale",
-  "reader.legendMirror": "paire miroir actuelle",
-  "reader.legendAria": "légende du lecteur",
   "reader.empty.title": "Rien n’est partagé ici",
   "reader.empty.body":
     "Ce lien ne mène à aucun palindrome. Demandez un nouveau lien ou écrivez le vôtre.",
   "reader.back": "Écrivez votre propre palindrome",
   "nav.explore": "Explorer",
-  "nav.discover": "Découvrir",
   "daily.title": "Palindrome du jour",
   "daily.open": "Ouvrir la publication",
-  "explore.title": "Palindromes sur Bluesky",
+  "explore.subtitle": "Palindromes sur Bluesky",
   "explore.openPanel": "Ouvrir une publication ou un compte",
-  "explore.hint":
-    "Palindromes trouvés dans des publications publiques taguées avec les hashtags de palindrome.",
   "explore.sortTop": "Populaires",
   "explore.sortRecent": "Récentes",
   "explore.sort": "Trier les publications",

@@ -29,12 +29,11 @@ const openImageDialog = async (page: Page) => {
   return dialog;
 };
 
-// the status line is plain text (role + color class), scoped apart from
-// the legend swatches that share the color
-const greenStatus = (page: Page) => page.locator('span[role="status"].text-green-700');
+// the status line is plain text (role + color class), which sets it
+// apart from other green text
+const greenStatus = (page: Page) => page.locator('span[role="status"].text-second');
 
-// the decorations live inside the reader; scoping keeps them apart from
-// the legend, whose swatches reuse the same classes
+// the letter marks live inside the text
 const readerDecoration = (page: Page, className: string) =>
   reader(page).locator(`span.${className}`);
 
@@ -217,8 +216,10 @@ test("the shared link opens the protective reader", async ({ page }) => {
   // no editor chrome: the status bar stays home
   await expect(shareButton(page)).toHaveCount(0);
   await expect(page.getByText("Find words")).toHaveCount(0);
-  // center marks survive the round-trip
-  await expect(readerDecoration(page, "bg-blue-200")).toHaveCount(2);
+  // both center blocks survive the round-trip
+  await expect(
+    readerDecoration(page, "letter-center-first, [data-step].letter-center-second"),
+  ).toHaveCount(2);
 });
 
 test("copy text puts the plain text on the clipboard", async ({ page }) => {
@@ -270,7 +271,9 @@ test("multi-paragraph palindromes round-trip through the fragment", async ({ pag
   const view = reader(page);
   await expect(view.locator("p")).toHaveCount(2);
   // the junction pair is the center
-  await expect(readerDecoration(page, "bg-blue-200")).toHaveCount(2);
+  await expect(
+    readerDecoration(page, "letter-center-first, [data-step].letter-center-second"),
+  ).toHaveCount(2);
 });
 
 test("the reader passes the accessibility audit", async ({ page }) => {

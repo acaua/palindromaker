@@ -28,9 +28,7 @@ export default function MenuAction({
       title={title}
       onClick={onClick}
       className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium max-md:min-h-11 ${
-        disabled
-          ? "cursor-not-allowed text-gray-400"
-          : "cursor-pointer text-gray-700 hover:bg-gray-50"
+        disabled ? "cursor-not-allowed text-muted" : "cursor-pointer text-main hover:bg-wash"
       }`}
     >
       <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
@@ -42,4 +40,4 @@ export default function MenuAction({
 }
 
 export const menuPanelClass =
-  "z-30 w-48 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-1 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.3)]";
+  "z-30 w-48 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl bg-white py-1.5 shadow-pop";

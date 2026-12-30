@@ -15,6 +15,8 @@ const ALLOWED = new Set([
   "0BSD",
   "CC0-1.0",
   "BlueOak-1.0.0",
+  // fonts: free to bundle and serve, and it does not reach the app's own code
+  "OFL-1.1",
 ]);
 
 const raw = execFileSync("pnpm", ["licenses", "list", "--prod", "--json"], {

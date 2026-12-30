@@ -1,3 +1,4 @@
+import { segmentedItemClass, segmentedTrackClass } from "@/components/ui";
 import { useI18n } from "@/hooks/use-i18n";
 import type { MessageKey } from "@/lib/i18n";
 import type { WordInsertMode } from "@/lib/word-insert";
@@ -26,11 +27,11 @@ export default function WritingMode({
     { name: "free", selected: !mirror, value: false, key: "mode.free" },
   ] as const;
   return (
-    <div className="flex flex-col gap-2 border-b border-gray-100 px-4 py-3 md:flex-row md:items-center md:gap-4 md:px-5">
+    <div className="flex flex-col gap-2 border-b border-line px-4 py-3 md:flex-row md:items-center md:gap-4 md:px-5">
       <div
         role="group"
         aria-label={t("mode.aria")}
-        className="grid shrink-0 grid-cols-2 rounded-lg bg-gray-200/70 p-1"
+        className={`grid shrink-0 grid-cols-2 ${segmentedTrackClass("sheet")}`}
       >
         {options.map(({ name, selected, value, key }) => (
           <button
@@ -43,15 +44,13 @@ export default function WritingMode({
             onClick={() => {
               if (!selected) onChange(value);
             }}
-            className={`min-h-9 cursor-pointer rounded-md px-3 py-1 text-sm font-medium max-md:min-h-11 ${
-              selected ? "bg-white text-violet-700 shadow-sm" : "text-gray-700 hover:text-gray-900"
-            }`}
+            className={segmentedItemClass(selected)}
           >
             {t(key)}
           </button>
         ))}
       </div>
-      <p className="text-xs leading-5 text-gray-600">{t(hintKeys[insertMode])}</p>
+      <p className="text-xs leading-5 text-muted">{t(hintKeys[insertMode])}</p>
     </div>
   );
 }

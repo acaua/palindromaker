@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>The finishing moment</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #e3efec;
+      color: #3b1673;
+      font-family: system-ui, sans-serif;
+      padding: 20px;
+    }
+    main {
+      max-width: 620px;
+      margin: auto;
+    }
+    button {
+      font: 600 16px system-ui;
+      background: #3b1673;
+      color: #fff;
+      border: 0;
+      border-radius: 22px;
+      padding: 12px 22px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    button:focus-visible {
+      outline: 3px solid #0b6e5f;
+      outline-offset: 3px;
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-height: 48px;
+      margin-bottom: 16px;
+    }
+    section {
+      background: #fff;
+      border-radius: 18px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+    }
+    h2 {
+      font-size: 17px;
+      margin: 0;
+    }
+    .t {
+      position: relative;
+      font-size: clamp(20px, 6vw, 32px);
+      font-weight: 500;
+      white-space: pre;
+      padding: 18px 0 100px;
+    }
+    .t > span {
+      transition: color 0.25s;
+    }
+    .open span {
+      background: #fdeebb;
+      color: #3b1673;
+    }
+    .a {
+      color: #4c1d95;
+    }
+    .z {
+      color: #0b6e5f;
+    }
+    .t .cen {
+      color: #fff;
+      border-radius: 3px;
+      display: inline-block;
+      line-height: 1.2;
+    }
+    .a.cen {
+      background: #4c1d95;
+    }
+    .z.cen {
+      background: #0b6e5f;
+    }
+    .pop {
+      animation: pop 0.5s;
+    }
+    @keyframes pop {
+      40% {
+        transform: scale(1.35);
+      }
+    }
+    svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      transition: opacity 0.6s;
+    }
+    .foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 16px;
+    }
+    .share {
+      padding: 9px 18px;
+      border-radius: 20px;
+      background: #c6dbd6;
+      color: #3f5e58;
+      transition:
+        background 0.4s,
+        color 0.4s;
+    }
+    .share.ready {
+      background: #3b1673;
+      color: #fff;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pop {
+        animation: none;
+      }
+      .t > span,
+      .share,
+      svg {
+        transition: none;
+      }
+    }
+  </style>
+  <main>
+    <div class="bar">
+      <button id="play">Play</button><span id="now" aria-live="polite">Typing the last letter</span>
+    </div>
+    <section>
+      <h2>A. Arcs open from the center</h2>
+      <div class="t" data-mode="arcs"></div>
+      <div class="foot"><span class="st"></span><span class="share">Share</span></div>
+    </section>
+    <section>
+      <h2>B. Ink spreads from the center</h2>
+      <div class="t" data-mode="ink"></div>
+      <div class="foot"><span class="st"></span><span class="share">Share</span></div>
+    </section>
+    <section>
+      <h2>C. The center pops</h2>
+      <div class="t" data-mode="pop"></div>
+      <div class="foot"><span class="st"></span><span class="share">Share</span></div>
+    </section>
+  </main>
+  <script>
+    const FULL = "never odd or even";
+    const STEP = 70;
+    const boxes = [...document.querySelectorAll(".t")];
+    let timers = [];
+    const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    const still = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+    function unfinished(text, left) {
+      for (const box of boxes) {
+        box.className = "t open";
+        box.innerHTML = `<span>${text}</span>`;
+        const foot = box.nextElementSibling;
+        foot.querySelector(".st").textContent = left;
+        foot.querySelector(".share").classList.remove("ready");
+      }
+    }
+    function finish(box) {
+      const n = 14;
+      let i = 0;
+      box.className = "t";
+      box.innerHTML = [...FULL]
+        .map((c) => {
+          if (c === " ") return "<span> </span>";
+          return `<span data-i="${i++}">${c}</span>`;
+        })
+        .join("");
+      const q = [...box.querySelectorAll("[data-i]")];
+      const paint = (k) => {
+        q[k].classList.add(k < n / 2 ? "a" : "z");
+        if (k === 6 || k === 7) q[k].classList.add("cen");
+      };
+      const mode = still() ? "none" : box.dataset.mode;
+      for (let d = 0; d < n / 2; d++) {
+        const show = () => {
+          paint(6 - d);
+          paint(7 + d);
+        };
+        if (mode === "ink") later(show, d * STEP * 1.4);
+        else show();
+      }
+      if (mode === "pop") [q[6], q[7]].forEach((e) => e.classList.add("pop"));
+      if (mode === "arcs") {
+        const base = box.getBoundingClientRect();
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "#0b6e5f");
+        svg.setAttribute("stroke-width", "2");
+        svg.setAttribute("aria-hidden", "true");
+        box.append(svg);
+        for (let d = 0; d < n / 2; d++)
+          later(() => {
+            const [u, v] = [q[6 - d], q[7 + d]].map((e) => e.getBoundingClientRect());
+            const x = u.left + u.width / 2 - base.left,
+              X = v.left + v.width / 2 - base.left,
+              y = q[0].getBoundingClientRect().bottom - base.top + 2;
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", `M${x} ${y}A${(X - x) / 2} ${(X - x) / 3.6} 0 0 0 ${X} ${y}`);
+            svg.append(path);
+          }, d * STEP);
+        later(() => {
+          svg.style.opacity = 0;
+        }, 1500);
+      }
+      later(
+        () => {
+          const foot = box.nextElementSibling;
+          foot.querySelector(".st").textContent = "Palindrome";
+          foot.querySelector(".share").classList.add("ready");
+        },
+        mode === "none" ? 0 : 500,
+      );
+    }
+    const now = document.getElementById("now");
+    document.getElementById("play").addEventListener("click", (event) => {
+      timers.forEach(clearTimeout);
+      timers = [];
+      event.currentTarget.textContent = "Play again";
+      now.textContent = "Typing the last letter";
+      unfinished("never odd or eve", "1 letter left");
+      later(() => {
+        boxes.forEach(finish);
+        now.textContent = "Finished";
+      }, 1000);
+    });
+    unfinished("never odd or eve", "1 letter left");
+  </script>
+</html>

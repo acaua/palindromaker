@@ -30,10 +30,10 @@ export default function AccountForm({
 
   return (
     <section aria-labelledby={titleId}>
-      <h2 id={titleId} className="text-lg font-semibold text-gray-900">
+      <h2 id={titleId} className="text-lg font-semibold text-main">
         {t("account.formTitle")}
       </h2>
-      <p className="mt-1 text-sm text-gray-600">{t("account.formHint")}</p>
+      <p className="mt-1 text-sm text-muted">{t("account.formHint")}</p>
       <form onSubmit={submit} className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input
           type="text"

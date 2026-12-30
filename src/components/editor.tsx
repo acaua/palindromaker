@@ -23,14 +23,12 @@ import { countEvent } from "@/lib/goatcounter";
 import type { SessionSeed } from "@/lib/editor-session";
 import { getUiLanguage, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
-import { NO_HIGHLIGHTS, highlightsIn } from "@/lib/palindrome-extension";
 import { isSample, sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
 import type { Version, VersionKind } from "@/lib/versions";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { editorDocumentAdapter, useDocumentSession } from "@/hooks/use-document-session";
-import { EditorLegend } from "@/components/legend";
-import { buttonClass, raisedCardClass, taglineClass } from "@/components/ui";
+import { buttonClass, cardClass, palindromeSurfaceClass, taglineClass } from "@/components/ui";
 import ShareMenu from "@/components/share-menu";
 import StatusBar from "@/components/status-bar";
 import type { SaveStatus } from "@/components/status-bar";
@@ -83,11 +81,7 @@ export default function Editor({
         "aria-multiline": "true",
         role: "textbox",
         spellcheck: "false",
-        class: [
-          "min-h-32 p-6 pb-5 outline-none md:min-h-40 md:p-10 md:pb-8",
-          "font-mono text-base leading-7 tracking-wide text-gray-900",
-          "md:text-xl md:leading-10",
-        ].join(" "),
+        class: `min-h-32 md:min-h-40 ${palindromeSurfaceClass}`,
       },
     }),
     [],
@@ -121,12 +115,6 @@ export default function Editor({
     selector: ({ editor }) => (editor ? editorFacts(editor.state) : EMPTY_FACTS),
   });
   const currentFacts = facts ?? (editor ? editorFacts(editor.state) : EMPTY_FACTS);
-
-  // which colors are on screen, for the legend
-  const highlights = useEditorState({
-    editor,
-    selector: ({ editor }) => (editor ? highlightsIn(editor.state) : NO_HIGHLIGHTS),
-  });
 
   // primitives, so a keystroke that does not change availability never
   // re-renders the footer because of the selectors themselves
@@ -459,7 +447,7 @@ export default function Editor({
           // the negative margin pulls the text back by its padding and border,
           // so the title lines up with the tagline and the card edge while the
           // hover/focus outline still has room around it
-          className="-mx-[5px] w-[calc(100%+10px)] rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-500 hover:border-gray-200 focus:border-violet-400 focus:bg-white focus:ring-2 focus:ring-violet-500 md:text-xl max-md:min-h-11"
+          className="-mx-[5px] w-[calc(100%+10px)] rounded-xl border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-main outline-none transition placeholder:font-normal placeholder:text-muted hover:border-line focus:border-second focus:bg-white focus:ring-2 focus:ring-second md:text-xl max-md:min-h-11"
         />
       </div>
       {challenge && challengeStatus && (
@@ -505,9 +493,7 @@ export default function Editor({
         />
       ) : null}
       <div
-        className={`overflow-hidden ${raisedCardClass} ${
-          challenge ? "mt-3 md:mt-4" : "mt-5 md:mt-8"
-        }`}
+        className={`overflow-hidden ${cardClass} ${challenge ? "mt-3 md:mt-4" : "mt-5 md:mt-8"}`}
       >
         <WritingMode
           mirror={currentFacts.mirrorEnabled}
@@ -553,7 +539,7 @@ export default function Editor({
       {hintVisible && (
         <p
           role="status"
-          className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900"
+          className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm text-main"
         >
           {t("versionHint.message")}
           <button
@@ -586,7 +572,6 @@ export default function Editor({
         onRestore={restoreReading}
       />
 
-      <EditorLegend show={highlights ?? NO_HIGHLIGHTS} />
       <WordFinder
         open={finder.open}
         onClose={finder.close}
