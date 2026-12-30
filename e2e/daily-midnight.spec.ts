@@ -30,7 +30,8 @@ test("an open challenge becomes practice after midnight", async ({ page }) => {
 
   await page.clock.install({ time: LATE });
   await page.goto(`/daily?c=${today.id}`);
-  await expect(page.getByText("Today’s challenge")).toBeVisible();
+  await expect(page.getByRole("heading", { name: today.title })).toBeVisible();
+  await expect(page.getByText("Practice challenge")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Start writing" }).click();
   await expect(page).toHaveURL(/\/d\/.+\?challenge=/);

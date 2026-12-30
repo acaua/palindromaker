@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import AccountExplore from "@/components/account-explore";
 import { useBlueskyAuthorFeed } from "@/hooks/use-bluesky-author-feed";
 import { makeItem, BSKY_DID } from "@/test/bluesky-post";
+import { cardLink } from "@/test/card-link";
 import { renderAtExplore } from "@/test/render-with-router";
 
 vi.mock("@/hooks/use-bluesky-author-feed", () => ({ useBlueskyAuthorFeed: vi.fn() }));
@@ -17,7 +18,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AccountExplore", () => {
-  test("shows the extracted palindrome and source preview", async () => {
+  test("shows each palindrome and links to its post, not to the account again", async () => {
     mockedFeed.mockReturnValue({
       status: "ready",
       failure: null,
@@ -34,10 +35,8 @@ describe("AccountExplore", () => {
     expect(
       await screen.findByRole("heading", { name: /Palindromes by @alice\.bsky\.social/ }),
     ).not.toBeNull();
-    // the card shows it twice (palindrome box + original text) and the
-    // stat line repeats the longest one above the list
-    expect(await screen.findAllByText("A man, a plan, a canal: Panama")).toHaveLength(3);
-    expect(await screen.findByText(/Original post/)).not.toBeNull();
+    expect(cardLink("A man, a plan, a canal: Panama")?.getAttribute("href")).toMatch(/^\/p#b=/);
+    expect(screen.queryByRole("link", { name: /^@/ })).toBeNull();
   });
 
   test("summarises the loaded palindromes", async () => {

@@ -4,7 +4,7 @@
 // class names, so these helpers return complete strings instead of composing
 // fragments. The colors are roles, defined in src/styles/globals.css.
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "link" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "link" | "danger" | "inverse";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const buttonBase =
@@ -24,6 +24,9 @@ const buttonVariants: Record<ButtonVariant, string> = {
   ghost: "text-main hover:bg-wash disabled:text-muted/70 disabled:hover:bg-transparent",
   link: "text-second hover:bg-wash disabled:text-muted/70 disabled:hover:bg-transparent",
   danger: "text-red-700 hover:bg-red-50 disabled:text-muted/70 disabled:hover:bg-transparent",
+  // the main button on a violet card, where the usual focus ring would not show
+  inverse:
+    "bg-white text-main hover:bg-first-tint focus-visible:outline-white disabled:bg-off disabled:text-off-text",
 };
 
 export const buttonClass = ({
@@ -57,6 +60,20 @@ export const fieldClassXs = `${fieldBase} text-xs`;
 
 export const selectClass = `min-h-10 cursor-pointer rounded-xl border border-line bg-white px-2 text-sm text-main ${fieldFocus}`;
 
+// The library's search: a white pill on the page. 16px, or iOS zooms in on focus.
+export const searchClass = `w-full min-w-0 rounded-full border border-white bg-white px-4 py-2.5 text-base text-main placeholder:text-muted max-md:placeholder:text-sm ${fieldFocus}`;
+
+// a palindrome leading a card, in the library and in Explore
+export const cardTextClass =
+  "palindrome-text text-xl leading-normal break-words text-main md:text-[1.4375rem]";
+
+// The quiet line under a card's text. Its controls set the height on a phone.
+export const cardMetaClass = "flex min-h-9 items-center gap-x-2 text-sm text-muted max-md:min-h-11";
+
+// A link that covers its whole card. The card is `relative`, and anything else
+// to press in it comes later in the markup and is `relative` too.
+export const cardLinkClass = "after:absolute after:inset-0 after:rounded-sheet";
+
 // The editor's 25rem rail at xl, starting level with the sheet. It is anchored
 // inside the 77rem editor shell (the 48rem column + 1.5rem gap + 25rem rail +
 // the page's 1.25rem gutters).
@@ -78,16 +95,14 @@ export const readingSurfaceClass = (short: boolean): string =>
     short ? "text-[1.875rem] md:text-[2.875rem]" : "text-[1.4375rem] md:text-[2rem]"
   }`;
 
-// The one segmented control. The track takes the color its background is not:
-// white on the page, the page's green on a white sheet. The caller sets the
-// layout (inline or a grid).
-export const segmentedTrackClass = (on: "page" | "sheet"): string =>
-  `rounded-full p-1 ${on === "page" ? "bg-white" : "bg-page"}`;
+// The segmented control's track on a white sheet. On the page its items stand
+// alone, as the tabs of the library and Explore. The caller sets the layout.
+export const segmentedTrackClass = "rounded-full bg-page p-1";
 
 // No colour transition: a mid-fade white-on-lavender frame drops below the
 // contrast floor, and an axe run right after a click would catch it. The
 // selected state snaps, like the library's filter always did.
 export const segmentedItemClass = (selected: boolean, size: "sm" | "md" = "md"): string =>
   `min-h-9 cursor-pointer rounded-full font-medium max-md:min-h-11 ${
-    size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1 text-sm md:px-4"
+    size === "sm" ? "px-2 py-1 text-xs" : "px-4 py-1 text-sm"
   } ${selected ? "bg-main text-white" : "text-main hover:bg-second-tint"}`;

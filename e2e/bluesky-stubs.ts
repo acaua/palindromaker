@@ -45,6 +45,26 @@ export const replyPost = (rkey: string, text: string, overrides: Record<string, 
   ...overrides,
 });
 
+// A post Explore finds under a hashtag: the text, then the tag.
+export const taggedPost = (rkey: string, text: string, tag: string) => {
+  const byteStart = Buffer.byteLength(`${text} `);
+  return {
+    ...post,
+    uri: `at://${DID}/app.bsky.feed.post/${rkey}`,
+    cid: `cid-${rkey}`,
+    record: {
+      ...post.record,
+      text: `${text} #${tag}`,
+      facets: [
+        {
+          index: { byteStart, byteEnd: byteStart + Buffer.byteLength(`#${tag}`) },
+          features: [{ $type: "app.bsky.richtext.facet#tag", tag }],
+        },
+      ],
+    },
+  };
+};
+
 // The embed iframe is served a blank page so it never reaches embed.bsky.app.
 export const stubEmbed = (page: Page) =>
   page.route("https://embed.bsky.app/**", (route) =>

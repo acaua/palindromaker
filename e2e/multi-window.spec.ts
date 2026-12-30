@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { editor, replaceAll, saved, writeFreely } from "./helpers";
+import { deleteNewest, editor, openActions, replaceAll, saved, writeFreely } from "./helpers";
 
 const openNewWindow = async (page: Page) => {
   const [popup] = await Promise.all([
@@ -30,8 +30,8 @@ test("New window opens a separate blank document and both windows edit independe
   await saved(popup, "Level");
 
   // the first window starts its own document while the popup stays open
-  await expect(page.getByRole("button", { name: "New document" })).toBeVisible();
-  await page.getByRole("button", { name: "New document" }).click();
+  await expect(page.getByRole("button", { name: "New palindrome" })).toBeVisible();
+  await page.getByRole("button", { name: "New palindrome" }).click();
   await expect(editor(page)).toBeVisible();
   await page.locator('[contenteditable="true"]').click();
   await page.keyboard.type("Noon", { delay: 20 });
@@ -57,13 +57,14 @@ test("New window opens a separate blank document and both windows edit independe
   await popup.close();
 });
 
-test("Open in new window reuses an existing document in a second window", async ({ page }) => {
+test("New window on a card reuses an existing document in a second window", async ({ page }) => {
   await page.goto("/");
   await replaceAll(page, "Level");
   await saved(page, "Level");
   const documentPath = new URL(page.url()).pathname;
 
   await page.goto("/saved");
+  await openActions(page);
   const [popup] = await Promise.all([
     page.waitForEvent("popup"),
     page.getByRole("link", { name: /^Open “.*” in a new window$/ }).click(),
@@ -89,18 +90,18 @@ test("deleting a document open in another window asks first and the live tab for
   await other.goto("/saved");
   await expect(other.getByRole("heading", { name: "Library" })).toBeVisible();
 
-  const deleteButton = other.getByRole("button", { name: /^Delete “/ });
-  await deleteButton.click();
+  const actions = other.getByRole("button", { name: "Actions for “level”" });
+  await deleteNewest(other);
   await expect(other.getByText(/This document is open in another tab/)).toBeVisible();
   await expect(other.getByRole("button", { name: "Delete anyway" })).toBeFocused();
 
-  // cancelling keeps the document and returns focus to Delete
+  // cancelling keeps the document and returns focus to the card
   await other.getByRole("button", { name: "Cancel" }).click();
   await expect(other.getByText(/This document is open in another tab/)).toHaveCount(0);
-  await expect(deleteButton).toBeFocused();
+  await expect(actions).toBeFocused();
   await expect(other.getByRole("link", { name: "level", exact: true })).toBeVisible();
 
-  await deleteButton.click();
+  await deleteNewest(other);
   await other.getByRole("button", { name: "Delete anyway" }).click();
   await expect(other.getByRole("heading", { name: "Recently deleted" })).toBeVisible();
 

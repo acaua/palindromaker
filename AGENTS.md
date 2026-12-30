@@ -40,7 +40,7 @@ Toolchain lives in `vp` (installed automatically as a devDependency; scripts run
 - Tests are colocated in `src/`, and the extension picks the environment (two Vitest projects in `vite.config.ts`): `*.test.ts` is plain logic in node, `*.test.tsx` renders React in happy-dom with Testing Library (`src/test/setup.ts` registers RTL's `cleanup`, which does not self-register without Vitest globals). `e2e/` is Playwright, excluded from Vitest. Note `test.exclude` at the root does not cascade into projects.
 - Tests import from `vite-plus/test` (Vite+ re-exports upstream Vitest); `declare module 'vitest'` augmentations stay on the upstream module.
 - Oxlint lint/format config lives in the `lint`/`fmt` blocks of `vite.config.ts` (the ESLint rules were ported by `vp migrate`; `@eslint-react` runs through Oxlint's JS-plugin bridge). `jsx-a11y` is enabled natively; `prefer-tag-over-role` is off because the virtualized list and the live-status wrappers use explicit roles on purpose, and `reader.tsx` disables the two interaction rules for its deliberate tap-triggered, non-focusable text surface (the stepper is the accessible path).
-- Component tests use Testing Library only; there is no `jest-dom` or `user-event`, so assert on `textContent`/`getAttribute` and drive the UI with `fireEvent`.
+- Component tests use Testing Library only; there is no `jest-dom` or `user-event`, so assert on `textContent`/`getAttribute` and drive the UI with `fireEvent`. happy-dom puts spaces between the inked spans of a card's accessible name ("Le v el"), so find a card with `cardLink` (`src/test/card-link.ts`).
 - `src/lib/` is framework-agnostic (no React); React hooks live in `src/hooks/` and components in `src/components/`.
 - Interactive controls are at least 44px on phones, via `max-md:min-h-11` (icon-only buttons also `max-md:min-w-11`); an inline control in a sentence needs `max-md:inline-flex max-md:items-center` as well, since `min-height` is ignored on an inline box.
 
@@ -77,7 +77,7 @@ Per-module detail lives in [`docs/architecture.md`](docs/architecture.md); read 
   the panel's states, but never a row. `ResultRow` is exported for that
   reason and tested directly; the virtualization itself is only observable
   in Playwright.
-- A first visit has mirror editing on, so an e2e test that types a whole text must call `writeFreely(page)` first (`replaceAll` does), and one that needs a finished palindrome calls `loadExample(page)`: `/` opens blank. Redo, the favorite and History sit behind the card's More button (`chooseMore`); `keepVersion` keeps a version at once through the save shortcut.
+- A first visit has mirror editing on, so an e2e test that types a whole text must call `writeFreely(page)` first (`replaceAll` does), and one that needs a finished palindrome calls `loadExample(page)`: `/` opens blank. Redo, the favorite and History sit behind the card's More button (`chooseMore`); `keepVersion` keeps a version at once through the save shortcut. In the Library, Read, New window and Delete sit behind a card's ⋯ (`openActions`, `deleteNewest`).
 - The slow keystroke pacing in `e2e/palindromaker.spec.ts` is needed for
   ProseMirror's selection sync to keep up with synthetic CDP input; it is
   relied upon, don't "optimize" it away.

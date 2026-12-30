@@ -69,6 +69,19 @@ export async function chooseMore(
   await page.getByRole("button", { name, exact: true }).click();
 }
 
+// Read, New window and Delete live behind a library card's ⋯; the newest
+// document's here
+export const openActions = (page: Page) =>
+  page
+    .getByRole("button", { name: /^Actions for “/ })
+    .first()
+    .click();
+
+export async function deleteNewest(page: Page) {
+  await openActions(page);
+  await page.getByRole("button", { name: /^Delete “/ }).click();
+}
+
 // the save shortcut writes at once and keeps the reading in the history,
 // without waiting for the idle timer
 export async function keepVersion(page: Page) {

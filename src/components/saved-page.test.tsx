@@ -14,6 +14,7 @@ import { letterCountOf, readsBothWays } from "@/lib/letters";
 import { textToDoc } from "@/lib/share-link";
 import type { Presence } from "@/lib/tab-presence";
 import { versionsKey } from "@/lib/versions";
+import { cardLink } from "@/test/card-link";
 import { fakePresence } from "@/test/presence";
 import { renderWithRouter } from "@/test/render-with-router";
 
@@ -58,6 +59,15 @@ const ReaderProbe = () => {
 const DocProbe = () => {
   const hash = useRouterState({ select: ({ location }) => location.pathname });
   return <p data-testid="doc-path">{hash}</p>;
+};
+
+// Read, New window and Delete are behind each card's ⋯
+const openActions = (title: string) =>
+  fireEvent.click(screen.getByRole("button", { name: `Actions for “${title}”` }));
+
+const deleteDocument = (title: string) => {
+  openActions(title);
+  fireEvent.click(screen.getByRole("button", { name: `Delete “${title}”` }));
 };
 
 async function renderLibrary(presence?: Presence) {
@@ -106,7 +116,7 @@ describe("the library", () => {
     // no meaningless "Back up" control before there is anything to back up,
     // but starting and restoring another library are both one click away
     expect(screen.queryByRole("button", { name: "Back up" })).toBeNull();
-    expect(screen.getByRole("button", { name: "New document" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "New palindrome" })).not.toBeNull();
     expect(screen.getByRole("button", { name: "Import" })).not.toBeNull();
   });
 
@@ -117,19 +127,20 @@ describe("the library", () => {
     expect(screen.getByText(/Everything you write is saved here automatically/)).not.toBeNull();
   });
 
-  test("keeps Import beside New document and puts the backup card after the documents", async () => {
+  test("keeps Import beside Back up, after the documents", async () => {
     seed([meta("one", "Level", { starred: true })], { one: "Level" });
     await renderLibrary();
 
-    const document = screen.getByRole("link", { name: "Level" });
+    const document = cardLink("Level")!;
     const backUp = screen.getByRole("button", { name: "Back up" });
     expect(
       document.compareDocumentPosition(backUp) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    // in a non-empty library Import lives beside New document and opens the
-    // same dialog as the empty-library button
-    const imports = screen.getAllByRole("button", { name: "Import" });
+    // it opens the same dialog as the empty library's button
+    const imports = within(screen.getByRole("region", { name: "Back up" })).getAllByRole("button", {
+      name: "Import",
+    });
     expect(imports).toHaveLength(1);
     fireEvent.click(imports[0]!);
     expect(screen.getByRole("dialog")).not.toBeNull();
@@ -143,6 +154,8 @@ describe("the library", () => {
     expect(blank.getAttribute("href")).toBe("/");
     expect(blank.getAttribute("target")).toBe("_blank");
 
+    expect(screen.queryByRole("link", { name: "Open “Level” in a new window" })).toBeNull();
+    openActions("Level");
     const row = screen.getByRole("link", { name: "Open “Level” in a new window" });
     expect(row.getAttribute("href")).toBe("/d/one");
     expect(row.getAttribute("target")).toBe("_blank");
@@ -160,12 +173,55 @@ describe("the library", () => {
 
     expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("2 documents")).not.toBeNull();
-    const first = screen.getByRole("link", { name: "spoon" });
+    const first = cardLink("spoon")!;
     const second = screen.getByRole("link", { name: "My level" });
     expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(second.getAttribute("href")).toBe("/d/one");
-    expect(screen.getByText("palindrome")).not.toBeNull();
+    // the title sits above the text, which is what the card is about
+    const card = within(second.closest("li")!);
+    expect(second.nextElementSibling?.textContent).toBe("Level");
+    expect(card.getByText("Palindrome")).not.toBeNull();
     expect(screen.getByText("2 versions")).not.toBeNull();
+  });
+
+  test("shows a palindrome in its inks and says what an unfinished text lacks", async () => {
+    const draft = "guitar ".repeat(30);
+    seed([meta("one", "Noon"), meta("two", "was it a rat"), meta("three", draft)], {
+      one: "Noon",
+      two: "was it a rat",
+      three: draft,
+    });
+    await renderLibrary();
+
+    const finished = cardLink("Noon")!;
+    expect(finished.querySelector(".letter-center-first")?.textContent).toBe("o");
+    expect(finished.querySelector(".letter-open")).toBeNull();
+    const unfinished = cardLink("was it a rat")!;
+    expect(unfinished.querySelector(".letter-open")).not.toBeNull();
+    expect(screen.getByText("4 letters left to match")).not.toBeNull();
+    // too long for the index to count what is missing
+    expect(screen.getByText("Not a palindrome yet")).not.toBeNull();
+  });
+
+  test("a palindrome too long for its card says so in words", async () => {
+    const long = `${"ab".repeat(80)}c${"ba".repeat(80)}`;
+    seed([meta("one", "Noon"), meta("two", long)], { one: "Noon", two: long });
+    await renderLibrary();
+
+    // the center block already says it when the whole text is on the card
+    const words = screen.getAllByText("Palindrome");
+    expect(words.map((word) => word.className)).toEqual(["sr-only", ""]);
+  });
+
+  test("a document with a title and no letters has nothing to read", async () => {
+    seed([meta("one", "", { title: "Only a title" })], { one: "" });
+    await renderLibrary();
+
+    expect(screen.getByRole("link", { name: "Only a title" })).not.toBeNull();
+    expect(screen.getByText("No letters yet")).not.toBeNull();
+    openActions("Only a title");
+    expect(screen.queryByRole("button", { name: /^Read “/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Delete “/ })).not.toBeNull();
   });
 
   test("filters by favorites and palindromes, and searches the current view", async () => {
@@ -177,16 +233,16 @@ describe("the library", () => {
     await renderLibrary();
 
     fireEvent.click(screen.getByRole("button", { name: "Favorites" }));
-    expect(screen.getByText("spoon")).not.toBeNull();
-    expect(screen.queryByText("Level")).toBeNull();
+    expect(cardLink("spoon")).not.toBeNull();
+    expect(cardLink("Level")).toBeNull();
 
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "spoo" } });
     expect(screen.getByText("1 match")).not.toBeNull();
 
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Palindromes" }));
-    expect(screen.getByText("Level")).not.toBeNull();
-    expect(screen.queryByText("spoon")).toBeNull();
+    expect(cardLink("Level")).not.toBeNull();
+    expect(cardLink("spoon")).toBeNull();
   });
 
   test("search reads beyond the 120-character preview", async () => {
@@ -205,8 +261,9 @@ describe("the library", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Favorites" }));
     expect(screen.getByText(/No favorites yet/)).not.toBeNull();
-    // an empty tab has nothing to search or count
-    expect(screen.queryByRole("searchbox")).toBeNull();
+    // an empty tab has nothing to count; the search stays, so the tabs under
+    // it do not move
+    expect(screen.queryByRole("searchbox")).not.toBeNull();
     expect(screen.queryByText("0 documents")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "All" }));
@@ -215,7 +272,7 @@ describe("the library", () => {
     expect(
       await screen.findByRole("button", { name: "Remove “Level” from favorites" }),
     ).not.toBeNull();
-    expect(screen.getByRole("link", { name: "Level" })).not.toBeNull();
+    expect(cardLink("Level")).not.toBeNull();
     const index = JSON.parse(localStorage.getItem(DOCS_INDEX_KEY) ?? "{}") as {
       documents: DocumentMeta[];
     };
@@ -235,7 +292,7 @@ describe("the library", () => {
     expect(await screen.findByText(/No favorites yet/)).not.toBeNull();
     expect(document.activeElement).toBe(favorites);
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    expect(screen.getByRole("link", { name: "Level" })).not.toBeNull();
+    expect(cardLink("Level")).not.toBeNull();
   });
 
   test("deleting twice keeps both documents undoable", async () => {
@@ -245,9 +302,9 @@ describe("the library", () => {
     });
     await renderLibrary();
 
-    fireEvent.click(screen.getAllByRole("button", { name: /^Delete “/ })[0]!);
+    deleteDocument("Level");
     expect(await screen.findByText("Deleted.")).not.toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: /^Delete “/ })[0]!);
+    deleteDocument("Noon");
     expect(await screen.findByText("2 deleted.")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -260,8 +317,8 @@ describe("the library", () => {
     seed([meta("one", "Level", { starred: true })], { one: "Level" });
     await renderLibrary(fakePresence(["one"]));
 
-    const deleteButton = screen.getByRole("button", { name: /^Delete “Level”$/ });
-    fireEvent.click(deleteButton);
+    const actions = screen.getByRole("button", { name: "Actions for “Level”" });
+    deleteDocument("Level");
 
     expect(await screen.findByText(/This document is open in another tab/)).not.toBeNull();
     expect(screen.getByRole("button", { name: "Delete anyway" })).toBe(document.activeElement);
@@ -270,10 +327,10 @@ describe("the library", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByText(/This document is open in another tab/)).toBeNull();
-    expect(deleteButton).toBe(document.activeElement);
+    expect(actions).toBe(document.activeElement);
     expect(localStorage.getItem(docKey("one"))).not.toBeNull();
 
-    fireEvent.click(deleteButton);
+    deleteDocument("Level");
     await screen.findByText(/This document is open in another tab/);
     fireEvent.click(screen.getByRole("button", { name: "Delete anyway" }));
     expect(await screen.findByText("Recently deleted")).not.toBeNull();
@@ -284,7 +341,7 @@ describe("the library", () => {
     seed([meta("one", "Level", { starred: true })], { one: "Level" });
     await renderLibrary(fakePresence());
 
-    fireEvent.click(screen.getByRole("button", { name: /^Delete “Level”$/ }));
+    deleteDocument("Level");
 
     expect(await screen.findByText("Recently deleted")).not.toBeNull();
     expect(screen.queryByText(/This document is open in another tab/)).toBeNull();
@@ -294,7 +351,7 @@ describe("the library", () => {
     seed([meta("one", "Level", { starred: true })], { one: "Level" });
     await renderLibrary();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Delete “/ }));
+    deleteDocument("Level");
 
     expect(await screen.findByText("Recently deleted")).not.toBeNull();
     // the content is still there; only the index entry is gone
@@ -302,7 +359,7 @@ describe("the library", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Restore “/ }));
 
-    expect(await screen.findByRole("link", { name: "Level" })).not.toBeNull();
+    await waitFor(() => expect(cardLink("Level")).not.toBeNull());
     expect(screen.queryByText("Recently deleted")).toBeNull();
   });
 
@@ -313,12 +370,12 @@ describe("the library", () => {
     });
     await renderLibrary();
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete “Noon”" }));
+    deleteDocument("Noon");
     expect(await screen.findByText("Recently deleted")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Favorites" }));
     fireEvent.click(screen.getByRole("button", { name: /^Restore “/ }));
 
-    expect(await screen.findByRole("link", { name: "Noon" })).not.toBeNull();
+    await waitFor(() => expect(cardLink("Noon")).not.toBeNull());
     expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -328,6 +385,7 @@ describe("the library", () => {
     });
     await renderLibrary();
 
+    openActions("A man, a plan, a canal: Panama");
     fireEvent.click(screen.getByRole("button", { name: /^Read “/ }));
 
     const reader = (await screen.findByTestId("reader-hash")).textContent ?? "";
@@ -338,7 +396,7 @@ describe("the library", () => {
   test("New creates a pending document and opens it", async () => {
     await renderLibrary();
 
-    fireEvent.click(screen.getByRole("button", { name: "New document" }));
+    fireEvent.click(screen.getByRole("button", { name: "New palindrome" }));
 
     expect((await screen.findByTestId("doc-path")).textContent).toMatch(/^\/d\//);
     const path = screen.getByTestId("doc-path").textContent ?? "";

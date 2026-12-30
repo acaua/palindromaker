@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { CheckIcon } from "@heroicons/react/24/solid";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
 import PageHeading from "@/components/page-heading";
 import ReaderMain from "@/components/reader-main";
-import { buttonClass, cardClass, eyebrowClass, selectClass } from "@/components/ui";
+import { buttonClass, eyebrowClass } from "@/components/ui";
 import WeeklyChallenge from "@/components/weekly-challenge";
 import { useI18n } from "@/hooks/use-i18n";
 import { useToday } from "@/hooks/use-today";
@@ -69,7 +70,6 @@ export function DailyChallengeView({
 }) {
   const { t, lang } = useI18n();
   const practice = !isToday || streakComplete;
-  const label = practice ? t("challenge.practice") : t("challenge.today");
   const startLabel = starting
     ? t("challenge.starting")
     : completedThisPrompt
@@ -81,12 +81,7 @@ export function DailyChallengeView({
   return (
     <ReaderMain>
       <div className="mx-auto w-full max-w-3xl">
-        <PageHeading>{t("challenge.title")}</PageHeading>
-        {isToday && (
-          <p aria-live="polite" className="mt-2 text-sm text-muted md:text-base">
-            {dateLabel}
-          </p>
-        )}
+        <PageHeading>{t("nav.daily")}</PageHeading>
 
         {missing && (
           <p
@@ -99,13 +94,20 @@ export function DailyChallengeView({
 
         <section
           aria-labelledby="daily-challenge-prompt"
-          className={`mt-5 p-5 md:mt-6 md:p-6 ${cardClass}`}
+          className="mt-4 rounded-sheet bg-main p-5 text-white md:p-7"
         >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className={`${eyebrowClass} text-main`}>{label}</p>
+          <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${eyebrowClass}`}>
+            {isToday && <p aria-live="polite">{dateLabel}</p>}
+            {practice && <p>{t("challenge.practice")}</p>}
             {!isToday && (
-              <p className="text-xs text-muted">
+              <p className="font-normal">
                 {t("challenge.language")}: {languageLabel(language)}
+              </p>
+            )}
+            {(completedThisPrompt || streakComplete) && (
+              <p className="inline-flex items-center gap-1 rounded-full bg-second-tint px-2.5 py-0.5 text-second">
+                <CheckIcon aria-hidden="true" className="h-4 w-4" />
+                {t(completedThisPrompt ? "challenge.completedToday" : "challenge.streakComplete")}
               </p>
             )}
           </div>
@@ -113,85 +115,70 @@ export function DailyChallengeView({
           <h2
             id="daily-challenge-prompt"
             aria-live="polite"
-            className="mt-2 text-lg font-semibold break-words text-main md:text-xl"
+            className="mt-2.5 max-w-[17em] text-[1.75rem] leading-[1.15] font-extrabold tracking-tight break-words md:text-[2.125rem]"
           >
             {challenge.title}
           </h2>
 
-          {isToday && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium">
-              {progress.current > 0 && (
-                <span className="rounded-full bg-first-tint px-2.5 py-1 text-main">
-                  {interpolate(t("challenge.streak"), {
-                    count: formatCount(lang, progress.current),
-                  })}
-                </span>
-              )}
-              {progress.longest > 0 && progress.longest !== progress.current && (
-                <span className="rounded-full bg-wash px-2.5 py-1 text-muted">
-                  {interpolate(t("challenge.longest"), {
-                    count: formatCount(lang, progress.longest),
-                  })}
-                </span>
-              )}
-              {completedThisPrompt && (
-                <span className="rounded-full bg-second-tint px-2.5 py-1 text-second">
-                  {t("challenge.completedToday")}
-                </span>
-              )}
-              {streakComplete && (
-                <span className="rounded-full bg-second-tint px-2.5 py-1 text-second">
-                  {t("challenge.streakComplete")}
-                </span>
-              )}
-            </div>
-          )}
-
           {practice && (
-            <p className="mt-3 text-sm text-muted">
+            <p className="mt-3 text-sm">
               {isToday ? t("challenge.streakCompleteNote") : t("challenge.practiceNote")}
             </p>
           )}
 
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
             <button
               type="button"
               onClick={onStart}
               disabled={starting}
-              className={buttonClass({ size: "lg" })}
+              className={buttonClass({ variant: "inverse", size: "lg" })}
             >
               {startLabel}
             </button>
             {backToToday}
-            {/* the language picker sits with the prompt it changes */}
-            {showLanguagePicker && (
-              <label className="flex items-center gap-2 text-xs font-medium text-muted sm:ml-auto">
-                {t("challenge.language")}
-                <select
-                  aria-label={t("challenge.language")}
-                  value={language}
-                  onChange={(event) => onLanguageChange(event.target.value as Language)}
-                  className={selectClass}
-                >
-                  {LANGUAGES.map(({ code, label: name }) => (
-                    <option key={code} value={code}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
           </div>
 
-          {completedThisPrompt && (
-            <p className="mt-3 text-xs text-muted">{t("challenge.todayDone")}</p>
-          )}
+          {completedThisPrompt && <p className="mt-3 text-sm">{t("challenge.todayDone")}</p>}
           {failed && (
-            <p role="alert" className="mt-3 text-sm text-red-700">
+            <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
               {t("challenge.failed")}
             </p>
           )}
         </section>
+
+        {(isToday || showLanguagePicker) && (
+          <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-6 px-1.5 text-muted">
+            {isToday && progress.current > 0 && (
+              <p>
+                {interpolate(t("challenge.streak"), {
+                  count: formatCount(lang, progress.current),
+                })}
+              </p>
+            )}
+            {isToday && progress.longest > 0 && progress.longest !== progress.current && (
+              <p>
+                {interpolate(t("challenge.longest"), {
+                  count: formatCount(lang, progress.longest),
+                })}
+              </p>
+            )}
+            {showLanguagePicker && (
+              <select
+                aria-label={t("challenge.language")}
+                title={t("challenge.language")}
+                value={language}
+                onChange={(event) => onLanguageChange(event.target.value as Language)}
+                className="ml-auto field-sizing-content min-h-11 cursor-pointer rounded-full px-1 font-semibold text-second hover:text-main"
+              >
+                {LANGUAGES.map(({ code, label: name }) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
         {children}
       </div>
     </ReaderMain>
@@ -312,7 +299,7 @@ export default function DailyChallengePage() {
         isToday ? undefined : (
           <Link
             to="/daily"
-            className="text-sm font-medium text-second underline underline-offset-2 transition hover:text-main max-md:inline-flex max-md:min-h-11 max-md:items-center"
+            className="rounded text-sm font-medium text-white underline underline-offset-2 focus-visible:outline-white max-md:inline-flex max-md:min-h-11 max-md:items-center"
           >
             {t("challenge.backToToday")}
           </Link>

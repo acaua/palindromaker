@@ -60,9 +60,9 @@ describe("DailyChallengeView", () => {
   test("shows today's prompt, date and streak", () => {
     renderView();
 
-    expect(screen.getByRole("heading", { name: "Daily challenge" })).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "Challenge" })).not.toBeNull();
     expect(screen.getByText("Tuesday, 8 December")).not.toBeNull();
-    expect(screen.getByText("Today’s challenge")).not.toBeNull();
+    expect(screen.queryByText("Practice challenge")).toBeNull();
     expect(screen.getByText(challenge.title)).not.toBeNull();
     expect(screen.getByText("Streak: 2")).not.toBeNull();
     expect(screen.getByText("Longest: 3")).not.toBeNull();
