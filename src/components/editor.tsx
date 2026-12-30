@@ -9,6 +9,7 @@ import ChallengeBanner from "@/components/challenge-banner";
 import ContinueLast from "@/components/continue-last";
 import ForkNotice from "@/components/fork-notice";
 import HistoryDrawer from "@/components/history-drawer";
+import MirrorArc from "@/components/mirror-arc";
 import MirrorSwitch from "@/components/mirror-switch";
 import { useFinishingMoment } from "@/hooks/use-finishing-moment";
 import { useI18n } from "@/hooks/use-i18n";
@@ -512,7 +513,9 @@ export default function Editor({
           finishing ? "finishing" : ""
         } ${challenge || atRisk ? "mt-3" : ""}`}
       >
-        <EditorContent editor={editor} className="col-start-1 row-start-1 grid min-w-0" />
+        <MirrorArc editor={editor} floorId={hintId} />
+        {/* positioned, so the text is painted over the arc */}
+        <EditorContent editor={editor} className="relative col-start-1 row-start-1 grid min-w-0" />
         {blank && (
           <BlankPage example={challenge === null} onExample={loadExample}>
             {freshPage && onContinue && (

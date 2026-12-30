@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { buildLetterSpace, centerHalves } from "@/lib/letter-space";
+import { normalizedUnits } from "@/lib/check-palindrome";
+import { buildLetterSpace, centerHalves, mirroredStretch } from "@/lib/letter-space";
 
 // the coordinate map a caller supplies: document positions (with holes for
 // block separators and normalization expansions) or graphemes
@@ -86,5 +87,57 @@ describe("centerHalves", () => {
 
   test("no center has no halves", () => {
     expect(centerHalves(undefined)).toBeUndefined();
+  });
+});
+
+describe("mirroredStretch", () => {
+  // the two runs as the letters they hold, for the letter at `ordinal`
+  const stretch = (source: string, ordinal: number) => {
+    const text = [...normalizedUnits(source)].flatMap(({ units }) => units).join("");
+    const space = buildLetterSpace(text, (index) => index);
+    const found = mirroredStretch(space, text, ordinal);
+    const run = ([from, to]: [number, number]) =>
+      space.letters
+        .slice(from, to + 1)
+        .map((letter) => String.fromCodePoint(text.codePointAt(letter.text)!))
+        .join("");
+    return found && [run(found.first), run(found.second)];
+  };
+
+  test("a word joins the letters that mirror it, across word boundaries", () => {
+    expect(stretch("Never odd or even", 2)).toEqual(["never", "reven"]);
+    // the same pair from the other side, whose word is "even"
+    expect(stretch("Never odd or even", 12)).toEqual(["neve", "even"]);
+  });
+
+  test("a word across the center is cut there", () => {
+    expect(stretch("Never odd or even", 6)).toEqual(["od", "do"]);
+    expect(stretch("Never odd or even", 7)).toEqual(["d", "d"]);
+    expect(stretch("abba", 0)).toEqual(["ab", "ba"]);
+    expect(stretch("level", 0)).toEqual(["le", "el"]);
+    expect(stretch("level", 4)).toEqual(["le", "el"]);
+  });
+
+  test("a lone center, or no letter at all, has none", () => {
+    expect(stretch("level", 2)).toBeNull();
+    expect(stretch("a", 0)).toBeNull();
+    expect(stretch("", 0)).toBeNull();
+  });
+
+  test("unfinished text joins only words whose every letter has a mirror", () => {
+    expect(stretch("Never odd xx or even", 0)).toEqual(["never", "reven"]);
+    expect(stretch("Never odd xx or even", 5)).toBeNull();
+    expect(stretch("hello world", 0)).toBeNull();
+  });
+
+  test("accents and astral letters count as the letters they are", () => {
+    expect(stretch("Ésope reste ici et se repose", 0)).toEqual(["esope", "epose"]);
+    expect(stretch("été", 0)).toEqual(["e", "e"]);
+    expect(stretch("𐐨𐐩 𐐩𐐨", 0)).toEqual(["𐐨𐐩", "𐐩𐐨"]);
+  });
+
+  test("anything that is not a letter ends a word", () => {
+    expect(stretch("ab'c c ba", 0)).toEqual(["ab", "ba"]);
+    expect(stretch("ab\nba", 1)).toEqual(["ab", "ba"]);
   });
 });

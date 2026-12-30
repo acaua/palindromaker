@@ -60,6 +60,10 @@ export const centerHalves = (center: [number, number] | undefined): CenterHalves
   return center[0] === center[1] ? { start: "both", end: "both" } : { start: "left", end: "right" };
 };
 
+// the text index after the code point at `index`
+export const unitEnd = (text: string, index: number): number =>
+  index + ((text.codePointAt(index) ?? 0) > 0xffff ? 2 : 1);
+
 export const buildLetterSpace = (
   normalized: string,
   coordinateAt: (textIndex: number) => number | undefined,
@@ -96,12 +100,12 @@ export const buildLetterSpace = (
 
   // punctuation goes with its half: the second starts at the second center
   // letter, or right after a lone one
-  const after = (index: number) => index + ((normalized.codePointAt(index) ?? 0) > 0xffff ? 2 : 1);
   const inksFor = (): LetterSpace["inks"] => {
-    if (result.gap) return { firstEnd: result.gap[0], secondStart: after(result.gap[1]) };
+    if (result.gap)
+      return { firstEnd: result.gap[0], secondStart: unitEnd(normalized, result.gap[1]) };
     if (!result.center) return undefined;
     const [start, end] = result.center;
-    const turn = start === end ? after(end) : end;
+    const turn = start === end ? unitEnd(normalized, end) : end;
     return { firstEnd: turn, secondStart: turn };
   };
 
@@ -115,4 +119,44 @@ export const buildLetterSpace = (
     ordinalAt,
     textAt,
   };
+};
+
+// Two runs of letters that mirror each other, as inclusive ordinals.
+export interface MirroredStretch {
+  first: [number, number];
+  second: [number, number];
+}
+
+// The word around a letter and the letters that mirror it. A word is a run of
+// letters with nothing between them; one across the center is cut there, so its
+// two parts mirror each other. Null for a lone center and for a word with a
+// letter that has no mirror.
+export const mirroredStretch = (
+  { letters }: Pick<LetterSpace, "letters">,
+  // the normalized text the letters index into
+  text: string,
+  ordinal: number,
+): MirroredStretch | null => {
+  const last = letters.length - 1;
+  const letter = letters[ordinal];
+  if (letter?.mirror === undefined || letter.mirror === ordinal) return null;
+
+  const touches = (left: number): boolean => {
+    const a = letters[left];
+    const b = letters[left + 1];
+    return a !== undefined && b !== undefined && unitEnd(text, a.text) === b.text;
+  };
+  const inFirst = ordinal < last - ordinal;
+  const sameHalf = (other: number) => (inFirst ? other < last - other : other > last - other);
+  let from = ordinal;
+  let to = ordinal;
+  while (from > 0 && sameHalf(from - 1) && touches(from - 1)) from--;
+  while (to < last && sameHalf(to + 1) && touches(to)) to++;
+  for (let index = from; index <= to; index++) {
+    if (letters[index]?.mirror === undefined) return null;
+  }
+
+  const word: [number, number] = [from, to];
+  const mirror: [number, number] = [last - to, last - from];
+  return inFirst ? { first: word, second: mirror } : { first: mirror, second: word };
 };
