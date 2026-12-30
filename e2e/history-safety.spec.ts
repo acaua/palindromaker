@@ -65,26 +65,10 @@ test("breaking a palindrome offers the kept version and restores it", async ({ p
   await page.keyboard.press("End");
   await page.keyboard.type("x", { delay: 30 });
 
-  await expect(page.getByText(/That was a palindrome/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(editor(page)).toContainText(PALINDROME);
-  await expect(page.getByText(/That was a palindrome/)).toHaveCount(0);
-});
-
-test("dismissing the palindrome restore strip keeps it hidden", async ({ page }) => {
-  await page.goto("/");
-  await replaceAll(page, PALINDROME);
-  await saved(page, PALINDROME);
-
-  await keepVersion(page);
-
-  await editor(page).click();
-  await page.keyboard.press("End");
-  await page.keyboard.type("x", { delay: 30 });
-  await expect(page.getByText(/That was a palindrome/)).toBeVisible();
-
-  await page.getByRole("button", { name: "Dismiss", exact: true }).click();
-  await expect(page.getByText(/That was a palindrome/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Restore", exact: true })).toHaveCount(0);
 });
 
 test("an old backup shows a suggestion that clears after a fresh backup", async ({ page }) => {

@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { expectNoHorizontalOverflow } from "./helpers";
+import {
+  editor,
+  expectNoHorizontalOverflow,
+  keepVersion,
+  mirrorSwitch,
+  typeText,
+  writeFreely,
+} from "./helpers";
 
 // The editor card is the rounded wrapper around the ProseMirror surface.
 const editorCard = (page: Page) =>
@@ -8,12 +15,11 @@ const editorCard = (page: Page) =>
 const panel = (page: Page) => page.locator("#word-finder-panel");
 const finderTrigger = (page: Page) => page.getByRole("button", { name: "Find words" });
 
-// At xl the finder is the editor's permanent 25rem sidebar: no closed state,
-// no placeholder, no footer toggle. The rail is always the finder.
+// At xl the finder sits beside the sheet, open until the writer closes it.
 test.describe("docked finder", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("is the permanent sidebar, aligned with the editor shell", async ({ page }) => {
+  test("sits beside the sheet, aligned with the editor shell", async ({ page }) => {
     await page.goto("/");
     await expect(panel(page)).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -37,11 +43,116 @@ test.describe("docked finder", () => {
     // the sidebar fills the rail height, not just a compact card
     expect(panelBox!.height).toBeGreaterThan(700);
 
-    // the footer toggle and the close control are for the in-flow panel only
-    await expect(finderTrigger(page)).not.toBeVisible();
-    await expect(page.getByRole("button", { name: "Close word finder" })).not.toBeVisible();
+    expect(Math.abs(panelBox!.y - card!.y)).toBeLessThanOrEqual(1);
+
+    // it covers nothing, so Escape leaves it alone
+    await expect(finderTrigger(page)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(panel(page)).toBeVisible();
+  });
+
+  test("closes to give the text the whole width, and is remembered apart from the phone's", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const before = await editorCard(page).boundingBox();
+    await page.getByRole("button", { name: "Close word finder" }).click();
+
+    await expect(panel(page)).toHaveCount(0);
+    await expect(finderTrigger(page)).toBeFocused();
+    const after = await editorCard(page).boundingBox();
+    expect(after!.width).toBeGreaterThan(before!.width + 300);
+    expect(after!.y).toBe(before!.y);
+
+    await page.reload();
+    await expect(finderTrigger(page)).toBeVisible();
+    await expect(panel(page)).toHaveCount(0);
+
+    // below the editor the finder still starts closed, whatever the rail does
+    await finderTrigger(page).click();
+    await expect(panel(page)).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await expect(panel(page)).toHaveCount(0);
+    // widening the window shows the rail again without taking the focus
+    await editor(page).focus();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(panel(page)).toBeVisible();
+    await expect(editor(page)).toBeFocused();
+  });
+});
+
+// Writing must never move the line being written.
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test(`nothing moves the text while writing at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await editor(page).click();
+    const spots = async () => {
+      const text = await editor(page).locator("p").first().boundingBox();
+      const card = await editorCard(page).boundingBox();
+      const more = await page.getByRole("button", { name: "More", exact: true }).boundingBox();
+      return [text!.y, card!.y, card!.height, more!.y].map(Math.round);
+    };
+    const blank = await spots();
+
+    // the first letter: tagline, example and hint go, the title field comes
+    await typeText(page, "ab");
+    await expect(page.getByLabel("Document title")).toBeVisible();
+    await expect(page.getByText("Each letter you type")).toHaveCount(0);
+    expect(await spots()).toEqual(blank);
+
+    // breaking it: mirroring pauses and the restore offer appears
+    await page.waitForTimeout(100);
+    await typeText(page, "a");
+    await keepVersion(page);
+    await writeFreely(page);
+    await editor(page).focus();
+    await page.keyboard.press("End");
+    await typeText(page, "x");
+    await expect(page.getByRole("button", { name: "Restore", exact: true })).toBeVisible();
+    await mirrorSwitch(page).click();
+    await expect(editor(page)).toBeFocused();
+    await expect(page.getByText("Mirroring waits")).toBeVisible();
+    expect(await spots()).toEqual(blank);
+  });
+}
+
+test("composing the first letters on a blank page keeps them and moves nothing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await editor(page).click();
+  const top = async () => (await editor(page).locator("p").first().boundingBox())!.y;
+  const before = await top();
+  const input = await page.context().newCDPSession(page);
+  for (const text of ["n", "ni", "nin"]) {
+    await input.send("Input.imeSetComposition", {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    });
+    await expect(editor(page)).toHaveText(text);
+  }
+  await expect(page.locator("[data-blank-page]")).toHaveCount(0);
+  await input.send("Input.insertText", { text: "ñin" });
+  await expect(editor(page)).toHaveText("ñin");
+  expect(await top()).toBe(before);
+});
+
+test.describe("reduced motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("finishing a palindrome moves nothing", async ({ page }) => {
+    await page.goto("/");
+    await writeFreely(page);
+    await editor(page).click();
+    await typeText(page, "abba");
+    const share = page.locator(".share-lit");
+    await expect(share).toBeVisible();
+    await expect(share).toHaveCSS("animation-name", "none");
   });
 });
 

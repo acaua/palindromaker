@@ -49,7 +49,7 @@ const makeSession = (overrides: Partial<SessionSeed> = {}): SessionSeed => ({
 
 const makeFinder = (open = false): FinderHandle => ({
   open,
-  toggle: vi.fn(),
+  show: vi.fn(),
   close: vi.fn(),
   triggerRef: { current: null } as RefObject<HTMLButtonElement | null>,
 });
@@ -155,11 +155,11 @@ describe("Editor", () => {
   test("a blank new document offers an example, and Undo clears it", async () => {
     renderEditor(makeSession({ content: textToDoc(""), text: "", indexed: false }));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Try an example" }));
+    fireEvent.click(await screen.findByRole("button", { name: "try an example" }));
 
     const textbox = screen.getByRole("textbox", { name: "Palindrome editor" });
     await waitFor(() => expect(textbox.textContent).toBe(SAMPLE_CONTENT));
-    expect(screen.queryByRole("button", { name: "Try an example" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "try an example" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(textbox.textContent).toBe(""));
@@ -199,25 +199,53 @@ describe("Editor", () => {
     expect(share.getAttribute("title")).toBe("The text isn’t a palindrome yet");
   });
 
-  test("choosing a writing mode explains it and remembers it", async () => {
-    renderEditor(makeSession());
+  test("the mirror switch is remembered, and explained only on a blank page", async () => {
+    renderEditor(makeSession({ content: textToDoc(""), text: "" }));
 
-    const mirror = await screen.findByRole("button", { name: "Mirror as I type" });
-    const free = screen.getByRole("button", { name: "Write freely" });
-    expect(free.getAttribute("aria-pressed")).toBe("true");
-    // the selected mode is not a toggle: clicking it again changes nothing
-    fireEvent.click(free);
-    expect(free.getAttribute("aria-pressed")).toBe("true");
+    const mirror = await screen.findByRole("switch", { name: "Mirror as I type" });
+    expect(mirror.getAttribute("aria-checked")).toBe("false");
+    expect(screen.queryByText(/also appears on the other side/)).toBeNull();
 
     fireEvent.click(mirror);
 
-    await waitFor(() => expect(mirror.getAttribute("aria-pressed")).toBe("true"));
-    expect(free.getAttribute("aria-pressed")).toBe("false");
+    await waitFor(() => expect(mirror.getAttribute("aria-checked")).toBe("true"));
     expect(readPrefs(localStorage).mirrorEnabled).toBe(true);
-    expect(screen.getByText(/also appears on the other side/)).not.toBeNull();
+    const hint = screen.getByText(/also appears on the other side/);
+    expect(mirror.getAttribute("aria-describedby")).toBe(hint.id);
 
-    fireEvent.click(free);
+    fireEvent.click(screen.getByRole("button", { name: "try an example" }));
+    await waitFor(() => expect(screen.queryByText(/also appears on the other side/)).toBeNull());
+
+    fireEvent.click(mirror);
     await waitFor(() => expect(readPrefs(localStorage).mirrorEnabled).toBe(false));
+  });
+
+  test("switching mirroring keeps the editor's focus", async () => {
+    renderEditor(makeSession());
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    textbox.focus();
+
+    // a prevented mousedown is what keeps the browser from moving the focus
+    expect(fireEvent.mouseDown(screen.getByRole("switch"))).toBe(false);
+  });
+
+  test("finishing a palindrome lights up Share once, but Undo does not", async () => {
+    renderEditor(makeSession({ content: textToDoc("abb"), text: "abb" }));
+    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
+    const share = screen.getByRole("button", { name: "Share" });
+    textbox.focus();
+    fireEvent.paste(textbox, { clipboardData: { getData: () => "a" } });
+    await waitFor(() => expect(textbox.textContent).toBe("abba"));
+
+    await waitFor(() => expect(share.className).toContain("share-lit"));
+    await waitFor(() => expect(share.className).not.toContain("share-lit"), { timeout: 2500 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect((share as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+    await waitFor(() => expect((share as HTMLButtonElement).disabled).toBe(false));
+    expect(share.className).not.toContain("share-lit");
   });
 
   test("mirror mode says when it is waiting for the text to match", async () => {
@@ -298,12 +326,12 @@ describe("Editor", () => {
     expect(localStorage.getItem(DOCS_INDEX_KEY)).toBeNull();
   });
 
-  test("the finder trigger asks the page to toggle the panel", async () => {
+  test("the finder trigger asks the page to show the panel", async () => {
     const finder = renderEditor(makeSession());
 
     fireEvent.click(await screen.findByRole("button", { name: "Find words" }));
 
-    expect(finder.toggle).toHaveBeenCalledTimes(1);
+    expect(finder.show).toHaveBeenCalledTimes(1);
   });
 
   test("a challenge banner reports the prompt and records today's completion once", async () => {
@@ -371,7 +399,7 @@ describe("Editor", () => {
     fireEvent.paste(textbox, { clipboardData: { getData: () => "x" } });
 
     expect(await screen.findByText(/That was a palindrome/)).not.toBeNull();
-    expect(screen.getByText(/10:42/)).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Restore" }).title).toContain("10:42");
 
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
 
@@ -379,34 +407,7 @@ describe("Editor", () => {
     expect(screen.queryByText(/That was a palindrome/)).toBeNull();
   });
 
-  test("dismissing the palindrome restore strip hides it until the next break", async () => {
-    localStorage.setItem(
-      versionsKey("test-doc"),
-      JSON.stringify({
-        version: 1,
-        entries: [
-          {
-            id: "pal",
-            text: "A b, b a",
-            at: new Date(2026, 8, 8, 10, 42).toISOString(),
-            kind: "auto",
-            palindromic: true,
-          },
-        ],
-      }),
-    );
-    renderEditor(makeSession({ content: textToDoc("A b, b a") }));
-    const textbox = await screen.findByRole("textbox", { name: "Palindrome editor" });
-    textbox.focus();
-    fireEvent.paste(textbox, { clipboardData: { getData: () => "x" } });
-
-    expect(await screen.findByText(/That was a palindrome/)).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-
-    expect(screen.queryByText(/That was a palindrome/)).toBeNull();
-  });
-
-  test("the restore strip refuses to restore when the current text cannot be kept", async () => {
+  test("the restore offer refuses to restore when the current text cannot be kept", async () => {
     localStorage.setItem(
       versionsKey("test-doc"),
       JSON.stringify({
@@ -439,13 +440,13 @@ describe("Editor", () => {
     await screen.findByText(/That was a palindrome/);
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
 
-    // the failed snapshot raises the at-risk strip, which outranks the offer;
-    // the text is not replaced without a copy
+    // the failed snapshot raises the at-risk strip, which explains it; the text
+    // is not replaced without a copy, and the offer stays
     expect(
       await screen.findByText(/The text is kept, but this version couldn’t be added to history/),
     ).not.toBeNull();
     expect(textbox.textContent).toContain("x");
-    expect(screen.queryByText(/That was a palindrome/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Restore" })).not.toBeNull();
   });
 
   test("a challenge banner names the rule still missing", async () => {
@@ -496,10 +497,9 @@ describe("Editor", () => {
     expect(await screen.findByText(/^Saved\. This version/)).not.toBeNull();
   });
 
-  test("a typed title is kept on commit and hides the tagline", async () => {
+  test("a typed title is kept on commit", async () => {
     renderEditor(makeSession());
     const input = (await screen.findByLabelText("Document title")) as HTMLInputElement;
-    expect(screen.getByText(/Write a phrase and see where its letters mirror/)).not.toBeNull();
 
     fireEvent.change(input, { target: { value: "Morning mirror" } });
     expect(input.value).toBe("Morning mirror");
@@ -514,10 +514,32 @@ describe("Editor", () => {
         "Morning mirror",
       );
     });
+  });
+
+  test("the tagline and the title field trade places when letters arrive", async () => {
+    renderEditor(makeSession({ content: textToDoc(""), text: "", indexed: false }));
+    const input = await screen.findByLabelText("Document title");
+    expect(screen.getByText(/Write a phrase and see where its letters mirror/)).not.toBeNull();
+    expect(input.className).toContain("invisible");
+
+    fireEvent.click(screen.getByRole("button", { name: "try an example" }));
+
+    await waitFor(() => expect(input.className).not.toContain("invisible"));
     expect(screen.queryByText(/Write a phrase and see where its letters mirror/)).toBeNull();
   });
 
-  test("the restore strip clears once the text reads the same both ways again", async () => {
+  test("a blank challenge offers no example", async () => {
+    renderEditor(makeSession({ content: textToDoc(""), text: "" }), {
+      challenge: { id: "test-starts", kind: "starts", title: "Starts with “a”.", word: "a" },
+      counts: false,
+      today: "2026-12-08",
+    });
+
+    expect(await screen.findByText("Start typing")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "try an example" })).toBeNull();
+  });
+
+  test("the restore offer clears once the text reads the same both ways again", async () => {
     localStorage.setItem(
       versionsKey("test-doc"),
       JSON.stringify({

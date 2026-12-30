@@ -18,7 +18,10 @@ export interface Prefs {
   langChosen?: boolean;
   uiLang?: UiLanguage;
   mirrorEnabled?: boolean;
+  // the finder below the editor on small screens, and the one beside it on
+  // wide ones: two layouts, two choices
   finderOpen?: boolean;
+  dockedFinderOpen?: boolean;
   // the document model's pointers: where Home goes, and the last document
   // created without a library entry (cleaned up on the next creation)
   lastDocId?: string;
@@ -33,10 +36,10 @@ export const DEFAULT_PREFS = {
   // a first palindrome is easiest when it is one from the first letter; a
   // switch to writing freely is remembered
   mirrorEnabled: true,
-  // The finder is an invitation, not the opening state: a first visit should
-  // land in the editor, not beside a 400px dock that is still empty. The
-  // "Find words" control is the way in.
+  // Below the editor the finder is an invitation, not the opening state: the
+  // "Find words" control is the way in. Beside it, it covers nothing.
   finderOpen: false,
+  dockedFinderOpen: true,
 } as const;
 
 export interface DefaultedPrefs extends Prefs {
@@ -44,6 +47,7 @@ export interface DefaultedPrefs extends Prefs {
   langChosen: boolean;
   mirrorEnabled: boolean;
   finderOpen: boolean;
+  dockedFinderOpen: boolean;
 }
 
 // the validated stored preferences, without defaults: what writePrefs
@@ -59,6 +63,7 @@ const decodePrefs = (storage: StorageLike | null): Prefs => {
     uiLang,
     mirrorEnabled,
     finderOpen,
+    dockedFinderOpen,
     lastDocId,
     pendingDocId,
     versionHintSeen,
@@ -68,6 +73,7 @@ const decodePrefs = (storage: StorageLike | null): Prefs => {
     uiLang?: unknown;
     mirrorEnabled?: unknown;
     finderOpen?: unknown;
+    dockedFinderOpen?: unknown;
     lastDocId?: unknown;
     pendingDocId?: unknown;
     versionHintSeen?: unknown;
@@ -90,6 +96,9 @@ const decodePrefs = (storage: StorageLike | null): Prefs => {
   }
   if (typeof finderOpen === "boolean") {
     prefs.finderOpen = finderOpen;
+  }
+  if (typeof dockedFinderOpen === "boolean") {
+    prefs.dockedFinderOpen = dockedFinderOpen;
   }
   if (typeof lastDocId === "string" && lastDocId !== "") {
     prefs.lastDocId = lastDocId;

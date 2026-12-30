@@ -25,12 +25,15 @@ export async function clearEditor(page: Page) {
   }
 }
 
+// By attribute, since the label follows the language.
+export const mirrorSwitch = (page: Page) => page.locator("[data-mirror-switch]");
+
 // A first visit mirrors what is typed; a test that types a whole text itself
-// switches that off first. By attribute, since the label follows the language.
+// switches that off first.
 export async function writeFreely(page: Page) {
-  const free = page.locator('[data-writing-mode="free"]');
-  await free.click();
-  await expect(free).toHaveAttribute("aria-pressed", "true");
+  const mirror = mirrorSwitch(page);
+  if ((await mirror.getAttribute("aria-checked")) === "true") await mirror.click();
+  await expect(mirror).toHaveAttribute("aria-checked", "false");
 }
 
 // a blank page's example, for tests that need some finished palindrome
@@ -119,3 +122,15 @@ export const scrollToEnd = (page: Page) =>
   page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 
 export type { Locator };
+
+// An accessibility audit has to measure settled colors, not a frame of a fade
+// such as Share's when it becomes available.
+export const animationsDone = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.getAnimations().filter((animation) => animation.playState === "running").length,
+      ),
+    )
+    .toBe(0);

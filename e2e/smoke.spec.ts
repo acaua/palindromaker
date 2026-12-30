@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { SAMPLE_CONTENT } from "@/lib/sample";
-import { editor, loadExample, reader, replaceAll, shareUrl } from "./helpers";
+import { editor, loadExample, mirrorSwitch, reader, replaceAll, shareUrl } from "./helpers";
 
 // A small cross-browser contract: the core editor, mirror editing, the
 // reader and the automatic accessibility audit. The full suite stays on
@@ -31,7 +31,7 @@ test("tracks a palindrome and a break", async ({ page }) => {
 
 test("mirror editing keeps the text a palindrome", async ({ page }) => {
   await replaceAll(page, "aba");
-  await page.getByRole("button", { name: /mirror as i type/i }).click();
+  await mirrorSwitch(page).click();
   await editor(page).focus();
   await page.keyboard.press("End");
   await page.keyboard.type("x", { delay: 40 });

@@ -18,7 +18,7 @@ import { SAMPLE_CONTENT, SAMPLE_CONTENT_PT } from "@/lib/sample";
 const greenStatus = (page: Page) => page.locator('span[role="status"].text-second');
 const lettersLeft = (page: Page) => page.locator("[data-letters-left]");
 
-// At xl the finder is the permanent sidebar; below it the trigger is the way in.
+// At xl the finder starts open beside the sheet; below it the trigger is the way in.
 const finderTrigger = (page: Page) => page.getByRole("button", { name: "Find words" });
 const openFinder = async (page: Page) => {
   // the document session mounts asynchronously; wait for the editor before
@@ -56,7 +56,7 @@ test("loads blank and focused, and the example is a green palindrome", async ({ 
 });
 
 test("has no automatically detectable accessibility violations", async ({ page }) => {
-  // the always-on sidebar is part of the first editor view
+  // the open sidebar is part of the first editor view
   await expect(editor(page)).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
@@ -140,10 +140,9 @@ test("handles multiple paragraphs without crashing", async ({ page }) => {
 });
 
 test("mirror editing duplicates and removes mirrored characters", async ({ page }) => {
-  // the mode switch, not the word "mirror" inside result rows
-  const mirrorToggle = page.getByRole("button", { name: "Mirror as I type" });
+  const mirrorToggle = page.getByRole("switch", { name: "Mirror as I type" });
   // mirroring is how a first visit starts
-  await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(mirrorToggle).toHaveAttribute("aria-checked", "true");
 
   await typeText(page, "abc");
 
@@ -160,7 +159,7 @@ test("mirror editing duplicates and removes mirrored characters", async ({ page 
   await writeFreely(page);
   await typeText(page, "x");
   await expect(editor(page)).toContainText("babx");
-  await expect(mirrorToggle).toHaveAttribute("aria-pressed", "false");
+  await expect(mirrorToggle).toHaveAttribute("aria-checked", "false");
 });
 
 test("persists editor content across reloads", async ({ page }) => {
@@ -174,10 +173,9 @@ test("persists editor content across reloads", async ({ page }) => {
 });
 
 test("persists the writing mode, the panel, and the language across reloads", async ({ page }) => {
-  // the panel state only exists below xl; at xl the finder is always on
+  // the finder below the editor; the rail beside it has its own choice
   await page.setViewportSize({ width: 1024, height: 900 });
-  // the mode switch, not the word "mirror" inside result rows
-  const mirrorToggle = page.getByRole("button", { name: "Mirror as I type" });
+  const mirrorToggle = page.getByRole("switch", { name: "Mirror as I type" });
   await writeFreely(page);
 
   // opening is remembered across reloads
@@ -186,34 +184,32 @@ test("persists the writing mode, the panel, and the language across reloads", as
 
   await page.reload();
 
-  await expect(mirrorToggle).toHaveAttribute("aria-pressed", "false");
-  await expect(finderTrigger(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(mirrorToggle).toHaveAttribute("aria-checked", "false");
+  await expect(finderTrigger(page)).toHaveCount(0);
   await expect(page.locator('select[aria-label="dictionary language"]')).toHaveValue("pt-br");
 
   // closing the panel is remembered too
-  await finderTrigger(page).click();
+  await page.getByRole("button", { name: "Close word finder" }).click();
   await expect(page.getByLabel("word finder")).toHaveCount(0);
 
   await page.reload();
-  await expect(finderTrigger(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(finderTrigger(page)).toBeVisible();
   await expect(page.getByLabel("word finder")).toHaveCount(0);
 
   // and so is reopening it
   await finderTrigger(page).click();
-  await expect(finderTrigger(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(finderTrigger(page)).toHaveCount(0);
   await expect(page.locator('select[aria-label="dictionary language"]')).toHaveValue("pt-br");
 });
 
 test("the panel's ✕ closes it, returns focus to the trigger, and reopening focuses the search", async ({
   page,
 }) => {
-  // at xl the finder is permanent and has no close control
   await page.setViewportSize({ width: 1024, height: 900 });
   await openFinder(page);
   await page.getByRole("button", { name: "Close word finder" }).click();
 
   await expect(page.getByLabel("word finder")).toHaveCount(0);
-  await expect(finderTrigger(page)).toHaveAttribute("aria-expanded", "false");
   // the ✕ vanished under the pointer, so focus must not be lost
   await expect(finderTrigger(page)).toBeFocused();
 
@@ -377,7 +373,9 @@ test("the footer stays tappable on a phone", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 
   // every control keeps the 44px touch target on a phone
-  for (const name of ["Undo", "More", "Share", "Find words", "Mirror as I type"]) {
+  const toggle = await page.getByRole("switch", { name: "Mirror as I type" }).boundingBox();
+  expect(toggle?.height ?? 0).toBeGreaterThanOrEqual(44);
+  for (const name of ["Undo", "More", "Share", "Find words"]) {
     const box = await page.getByRole("button", { name, exact: true }).boundingBox();
     expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
     expect(box?.width ?? 0, name).toBeGreaterThanOrEqual(44);
@@ -428,20 +426,19 @@ test("keeps working when the browser blocks site storage", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("blocks site storage");
   await expect(page.getByRole("button", { name: "Copy my text" })).toBeVisible();
 
+  // editing still works, it just is not remembered
+  await replaceAll(page, "hello world");
+  await expect(lettersLeft(page)).toBeVisible();
+
   // a title cannot be written without storage, but the typed value must stay
   const title = page.getByLabel("Document title");
   await title.fill("Still here");
   await title.press("Enter");
   await expect(title).toHaveValue("Still here");
 
-  // editing still works, it just is not remembered
-  await replaceAll(page, "hello world");
-  await expect(lettersLeft(page)).toBeVisible();
-
-  // the mode switch, not the word "mirror" inside result rows
-  const mirrorToggle = page.getByRole("button", { name: "Mirror as I type" });
+  const mirrorToggle = page.getByRole("switch", { name: "Mirror as I type" });
   await mirrorToggle.click();
-  await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(mirrorToggle).toHaveAttribute("aria-checked", "true");
 });
 
 test("word finder searches the pt-br dictionary and shows mirrors", async ({ page }) => {
@@ -551,9 +548,8 @@ test("word finder marks mirror pairs and palindromes", async ({ page }) => {
 
 test("clicking a result inserts the word, and its mirror opposite", async ({ page }) => {
   await openFinder(page);
-  // the mode switch, not the word "mirror" inside result rows
-  const mirrorToggle = page.getByRole("button", { name: "Mirror as I type" });
-  await expect(mirrorToggle).toHaveAttribute("aria-pressed", "true");
+  const mirrorToggle = page.getByRole("switch", { name: "Mirror as I type" });
+  await expect(mirrorToggle).toHaveAttribute("aria-checked", "true");
 
   const searchInput = page.locator('input[aria-label="search words"]');
   const results = page.locator('[aria-label="results"] [role="listitem"]');
@@ -620,7 +616,7 @@ test.describe("pt-BR browser locale", () => {
   test("detects the browser language: pt UI, pt example, pt document lang", async ({ page }) => {
     await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
     await expect(page.getByRole("textbox", { name: "Editor de palíndromos" })).toBeVisible();
-    await page.getByRole("button", { name: "Ver um exemplo" }).click();
+    await page.getByRole("button", { name: "veja um exemplo" }).click();
     await expect(editor(page)).toContainText(SAMPLE_CONTENT_PT);
     await expect(greenStatus(page)).toContainText("Palíndromo");
     await page.getByRole("button", { name: "Menu" }).click();

@@ -60,7 +60,7 @@ const Harness = ({
       facts={value}
       origin={origin}
       finderOpen={false}
-      onToggleFinder={() => {}}
+      onShowFinder={() => {}}
       triggerRef={triggerRef}
       onToggleFavorite={onToggleFavorite}
       favorite={favorite}

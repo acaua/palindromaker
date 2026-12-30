@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  animationsDone,
   editor,
   loadExample,
   expectNoHorizontalOverflow,
@@ -63,6 +64,7 @@ test("the share menu passes the accessibility audit", async ({ page }) => {
   await loadExample(page);
   await shareButton(page).click();
   await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await animationsDone(page);
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);

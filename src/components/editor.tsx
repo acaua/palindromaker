@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { redoDepth, undoDepth } from "@tiptap/pm/history";
 
 import { useAppEnvironment } from "@/components/app-environment-context";
+import BlankPage from "@/components/blank-page";
 import ChallengeBanner from "@/components/challenge-banner";
 import ContinueLast from "@/components/continue-last";
 import ForkNotice from "@/components/fork-notice";
 import HistoryDrawer from "@/components/history-drawer";
-import PalindromeRestoreStrip from "@/components/palindrome-restore-strip";
+import MirrorSwitch from "@/components/mirror-switch";
+import { useFinishingMoment } from "@/hooks/use-finishing-moment";
 import { useI18n } from "@/hooks/use-i18n";
 import { evaluateChallenge } from "@/lib/challenge";
 import type { AttachedChallenge } from "@/lib/challenge";
@@ -21,24 +23,23 @@ import { extensions, schema } from "@/lib/editor-schema";
 import { clearForkNotice, hasForkNotice } from "@/lib/fork-notice";
 import { countEvent } from "@/lib/goatcounter";
 import type { SessionSeed } from "@/lib/editor-session";
-import { getUiLanguage, translate } from "@/lib/i18n";
+import { getUiLanguage, interpolate, translate } from "@/lib/i18n";
 import { mirrorEnabled } from "@/lib/mirror-extension";
+import { formatClockTime } from "@/lib/relative-time";
 import { isSample, sampleContent } from "@/lib/sample";
 import { textToDoc } from "@/lib/share-link";
 import type { Version, VersionKind } from "@/lib/versions";
 import { DEFAULT_WORD_INSERT_MODE, wordInsertMode } from "@/lib/word-insert";
 import { editorDocumentAdapter, useDocumentSession } from "@/hooks/use-document-session";
-import { buttonClass, cardClass, palindromeSurfaceClass, taglineClass } from "@/components/ui";
-import ShareMenu from "@/components/share-menu";
+import { cardClass, palindromeSurfaceClass } from "@/components/ui";
 import StatusBar from "@/components/status-bar";
 import type { SaveStatus } from "@/components/status-bar";
 import WordFinder from "@/components/word-finder";
-import WritingMode from "@/components/writing-mode";
 import WorkAtRisk from "@/components/work-at-risk";
 
 export interface FinderHandle {
   open: boolean;
-  toggle: () => void;
+  show: () => void;
   close: () => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
 }
@@ -81,7 +82,9 @@ export default function Editor({
         "aria-multiline": "true",
         role: "textbox",
         spellcheck: "false",
-        class: `min-h-32 md:min-h-40 ${palindromeSurfaceClass}`,
+        // the room below the text is where the hint line goes, so the hint can
+        // come and go without moving anything
+        class: `min-h-[14.375rem] min-w-0 pb-16 md:min-h-[18.75rem] ${palindromeSurfaceClass}`,
       },
     }),
     [],
@@ -136,6 +139,8 @@ export default function Editor({
         ? evaluateChallenge(challenge.challenge, editorFacts(editor.state).raw)
         : null,
   });
+
+  const finishing = useFinishingMoment(editor, challenge?.challenge ?? null);
 
   // A day rollover is a new reading: derive the progress for the challenge's
   // own day, and keep the completion write in state so it renders at once.
@@ -251,7 +256,7 @@ export default function Editor({
     if (isPalindrome || !hasLetters) {
       const run = ++restoreLookupRef.current;
       // clearing after the commit keeps the effect free of synchronous state
-      // updates; the render condition below already hides the strip
+      // updates; the render condition below already hides the offer
       void Promise.resolve().then(() => {
         if (restoreLookupRef.current !== run) return;
         setPalindromeRestore(null);
@@ -293,7 +298,7 @@ export default function Editor({
     [doc, editor],
   );
 
-  const restoreFromStrip = () => {
+  const restorePalindrome = () => {
     if (!palindromeRestore || !doc) return;
     const text = palindromeRestore.text;
     setRestoreProblem(false);
@@ -417,17 +422,40 @@ export default function Editor({
   const [forkNotice, setForkNotice] = useState(() => hasForkNotice(session.docId));
   useEffect(() => () => clearForkNotice(session.docId), [session.docId]);
 
+  const hintId = useId();
+
   if (!editor || !doc) return null;
+  const atRisk = storage === null || risk !== null || forkNotice;
   const onShared = () => void doc.captureNow("share");
+  const { hasLetters: written, raw } = currentFacts;
+  const blank = raw === "";
   // only a document that opened blank and has never been in the library: one
   // the user just emptied is not a new start
-  const freshPage = challenge === null && !session.indexed && !currentFacts.hasLetters;
-  const showTagline = snapshot.savedTitle.trim() === "";
+  const freshPage = challenge === null && !session.indexed && !written;
+  // what the next letter will do, when that is not obvious
+  const hint =
+    insertMode === "paused"
+      ? t("mode.hintPaused")
+      : blank && currentFacts.mirrorEnabled
+        ? t("mode.hintMirror")
+        : null;
+  const restoreOffer =
+    palindromeRestore && isPalindrome === false && written
+      ? {
+          message: interpolate(t("palindromeRestore.message"), {
+            time: formatClockTime(palindromeRestore.at, lang),
+          }),
+          // the strip above the sheet already explains a copy that failed
+          failed: restoreProblem && risk === null,
+          onRestore: restorePalindrome,
+        }
+      : null;
 
   return (
     <>
-      {showTagline && <p className={taglineClass}>{t("app.tagline")}</p>}
-      <div className={showTagline ? "mt-3" : "mt-1"}>
+      {/* one row whose height never changes: the title field can appear in it
+          without moving the sheet */}
+      <div className="group/title flex min-h-[3.25rem] items-center gap-3">
         <label htmlFor="document-title" className="sr-only">
           {t("editor.titleAria")}
         </label>
@@ -445,9 +473,17 @@ export default function Editor({
           }}
           placeholder={t("editor.titlePlaceholder")}
           // the negative margin pulls the text back by its padding and border,
-          // so the title lines up with the tagline and the card edge while the
-          // hover/focus outline still has room around it
-          className="-mx-[5px] w-[calc(100%+10px)] rounded-xl border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-main outline-none transition placeholder:font-normal placeholder:text-muted hover:border-line focus:border-second focus:bg-white focus:ring-2 focus:ring-second md:text-xl max-md:min-h-11"
+          // so the title lines up with the sheet's edge while the hover/focus
+          // outline still has room around it. A title being cleared stays until
+          // the field is left.
+          className={`-ml-[5px] min-w-0 flex-1 rounded-xl border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-ellipsis text-main outline-none transition placeholder:font-normal placeholder:text-muted hover:border-line focus:border-second focus:bg-white focus:ring-2 focus:ring-second md:text-xl max-md:min-h-11 ${
+            written || title !== "" ? "" : "invisible focus:visible"
+          }`}
+        />
+        <MirrorSwitch
+          checked={currentFacts.mirrorEnabled}
+          describedBy={hint === null ? undefined : hintId}
+          onToggle={onToggleMirror}
         />
       </div>
       {challenge && challengeStatus && (
@@ -456,17 +492,6 @@ export default function Editor({
           status={challengeStatus}
           counts={challenge.counts}
           streak={challengeProgress?.current ?? 0}
-          share={
-            currentFacts.shareable ? (
-              <ShareMenu
-                facts={currentFacts}
-                origin={window.location.origin}
-                onShared={onShared}
-                label={t("share.title")}
-                variant="primary"
-              />
-            ) : null
-          }
         />
       )}
       {storage === null ? (
@@ -480,61 +505,51 @@ export default function Editor({
             setForkNotice(false);
           }}
         />
-      ) : palindromeRestore && isPalindrome === false && hasLetters === true ? (
-        <PalindromeRestoreStrip
-          at={palindromeRestore.at}
-          failed={restoreProblem}
-          onRestore={restoreFromStrip}
-          onDismiss={() => {
-            restoreLookupRef.current += 1;
-            setPalindromeRestore(null);
-            setRestoreProblem(false);
-          }}
-        />
       ) : null}
       <div
-        className={`overflow-hidden ${cardClass} ${challenge ? "mt-3 md:mt-4" : "mt-5 md:mt-8"}`}
+        data-sheet=""
+        className={`relative grid flex-1 grid-cols-[minmax(0,1fr)] has-[.ProseMirror:focus]:ring-2 has-[.ProseMirror:focus]:ring-first/25 ${cardClass} ${
+          finishing ? "finishing" : ""
+        } ${challenge || atRisk ? "mt-3" : ""}`}
       >
-        <WritingMode
-          mirror={currentFacts.mirrorEnabled}
-          insertMode={insertMode ?? DEFAULT_WORD_INSERT_MODE}
-          onChange={onToggleMirror}
-        />
-        <EditorContent editor={editor} />
-        <StatusBar
-          facts={currentFacts}
-          origin={window.location.origin}
-          finderOpen={finder.open}
-          onToggleFinder={finder.toggle}
-          triggerRef={finder.triggerRef}
-          onToggleFavorite={toggleFavorite}
-          favorite={snapshot.starred}
-          saveStatus={saveStatus}
-          favoriteDisabled={storage === null || !currentFacts.hasLetters}
-          historyOpen={historyOpen}
-          onToggleHistory={toggleHistory}
-          historyTriggerRef={historyRef}
-          onShared={onShared}
-          canUndo={canUndo ?? false}
-          canRedo={canRedo ?? false}
-          onUndo={onUndo}
-          onRedo={onRedo}
-        />
-      </div>
-
-      {/* below the card, so they can leave without moving the text */}
-      {freshPage && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {onContinue && <ContinueLast docId={session.docId} onContinue={onContinue} />}
-          <button
-            type="button"
-            onClick={loadExample}
-            className={buttonClass({ variant: "secondary" })}
+        <EditorContent editor={editor} className="col-start-1 row-start-1 grid min-w-0" />
+        {blank && (
+          <BlankPage example={challenge === null} onExample={loadExample}>
+            {freshPage && onContinue && (
+              <ContinueLast docId={session.docId} onContinue={onContinue} />
+            )}
+          </BlankPage>
+        )}
+        {hint !== null && (
+          <p
+            id={hintId}
+            className="pointer-events-none absolute inset-x-0 bottom-3 px-5 text-sm leading-5 text-muted md:bottom-4 md:px-9 md:text-base"
           >
-            {t("example.try")}
-          </button>
-        </div>
-      )}
+            {hint}
+          </p>
+        )}
+      </div>
+      <StatusBar
+        facts={currentFacts}
+        origin={window.location.origin}
+        finderOpen={finder.open}
+        onShowFinder={finder.show}
+        triggerRef={finder.triggerRef}
+        onToggleFavorite={toggleFavorite}
+        favorite={snapshot.starred}
+        saveStatus={saveStatus}
+        favoriteDisabled={storage === null || !currentFacts.hasLetters}
+        historyOpen={historyOpen}
+        onToggleHistory={toggleHistory}
+        historyTriggerRef={historyRef}
+        onShared={onShared}
+        canUndo={canUndo ?? false}
+        canRedo={canRedo ?? false}
+        onUndo={onUndo}
+        onRedo={onRedo}
+        restore={restoreOffer}
+        shareLit={finishing}
+      />
 
       {hintVisible && (
         <p

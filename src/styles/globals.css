@@ -38,6 +38,7 @@
   --color-wash: #f3f8f7; /* a quiet fill on a white sheet */
   --color-off: #c6dbd6; /* a disabled main button */
   --color-off-text: #3f5e58;
+  --color-switch-off: #8a80a3;
 
   --color-first: #4c1d95; /* ink of the first half */
   --color-second: #0b6e5f; /* ink of the second half, and links */
@@ -133,6 +134,32 @@
     text-underline-offset: 5px;
   }
 
+  /* The finishing moment: the center pops, then Share lights up. Someone who
+     asked for less motion gets the final state at once. */
+  @media (prefers-reduced-motion: no-preference) {
+    /* the ring is its own layer, under the text, or it would cover the
+       letters around the center */
+    .finishing .ProseMirror {
+      isolation: isolate;
+    }
+    .finishing .letter-center-first,
+    .finishing .letter-center-second {
+      position: relative;
+    }
+    .finishing .letter-center-first::before,
+    .finishing .letter-center-second::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: 3px;
+      animation: center-pop 0.7s;
+    }
+    .share-lit {
+      animation: share-lit 0.9s 0.45s backwards;
+    }
+  }
+
   /* High-contrast mode drops every background, so what is marked by one alone
      (a solid block, the current page, a selected option) gets an outline. */
   @media (forced-colors: active) {
@@ -144,5 +171,20 @@
       outline: 2px solid;
       outline-offset: -1px;
     }
+  }
+}
+
+@keyframes center-pop {
+  40% {
+    box-shadow: 0 0 0 9px var(--color-first-tint);
+  }
+}
+@keyframes share-lit {
+  0% {
+    background: var(--color-off);
+    color: var(--color-off-text);
+  }
+  50% {
+    box-shadow: 0 0 0 8px var(--color-second-tint);
   }
 }

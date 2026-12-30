@@ -57,24 +57,19 @@ export const fieldClassXs = `${fieldBase} text-xs`;
 
 export const selectClass = `min-h-10 cursor-pointer rounded-xl border border-line bg-white px-2 text-sm text-main ${fieldFocus}`;
 
-// The editor's 25rem rail at xl. It is anchored inside the 77rem editor shell
-// (the 48rem column + 1.5rem gap + 25rem rail + the page's 1.25rem gutters).
+// The editor's 25rem rail at xl, starting level with the sheet. It is anchored
+// inside the 77rem editor shell (the 48rem column + 1.5rem gap + 25rem rail +
+// the page's 1.25rem gutters).
 export const dockedRailClass =
-  "xl:fixed xl:top-16 xl:right-[calc(50%_-_38.5rem_+_1.25rem)] xl:w-[25rem]";
+  "xl:fixed xl:top-32 xl:right-[calc(50%_-_38.5rem_+_1.25rem)] xl:w-[25rem]";
 
 // the small label above a group (finder results, daily pick, stats)
 export const eyebrowClass = "text-sm font-semibold";
 
-// The editor's tagline sits at a fixed spot above the title field; the document
-// loading shell renders the same paragraph so the page's first paint is the
-// reading itself while the editor chunk loads.
-export const taglineClass =
-  "mt-2.5 max-w-xl text-sm leading-5 text-muted md:mt-3 md:text-base md:leading-6";
-
 // The size and spacing of a palindrome that is the page's subject: the editor
-// and the reader set it the same way.
+// and the reader set it the same way. Each adds its own height and room below.
 export const palindromeSurfaceClass =
-  "palindrome-text p-5 pb-8 text-[1.6875rem] leading-[1.75] text-main outline-none md:px-9 md:py-7 md:pb-10 md:text-[2rem]";
+  "palindrome-text px-5 pt-5 text-[1.6875rem] leading-[1.75] text-main outline-none md:px-9 md:pt-7 md:text-[2rem]";
 
 // The one segmented control. The track takes the color its background is not:
 // white on the page, the page's green on a white sheet. The caller sets the

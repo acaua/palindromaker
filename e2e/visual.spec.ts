@@ -41,7 +41,7 @@ for (const { name, width, height } of breakpoints) {
       await settle(page);
       await expect(page).toHaveScreenshot(`${name}-loaded.png`);
 
-      // the finder with results: at xl it is the permanent sidebar, below xl
+      // the finder with results: at xl it is open beside the sheet, below xl
       // it starts closed and the trigger opens it
       const trigger = page.getByRole("button", { name: "Find words" });
       if (await trigger.isVisible()) await trigger.click();
@@ -54,15 +54,11 @@ for (const { name, width, height } of breakpoints) {
       await settle(page);
       await expect(page).toHaveScreenshot(`${name}-finder.png`);
 
-      // below xl the panel closes again and the column re-centers; at xl the
-      // rail never closes
-      const close = page.getByRole("button", { name: "Close word finder" });
-      if (await close.isVisible()) {
-        await close.click();
-        await expect(panel).toHaveCount(0);
-        await settle(page);
-        await expect(page).toHaveScreenshot(`${name}-closed.png`);
-      }
+      // closed, the text has the page to itself
+      await page.getByRole("button", { name: "Close word finder" }).click();
+      await expect(panel).toHaveCount(0);
+      await settle(page);
+      await expect(page).toHaveScreenshot(`${name}-closed.png`);
     });
   });
 }

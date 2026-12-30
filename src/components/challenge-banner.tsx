@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 import { eyebrowClass } from "@/components/ui";
 import type { Challenge, ChallengeStatus } from "@/lib/challenge";
 import { formatCount, interpolate } from "@/lib/i18n";
@@ -66,15 +64,12 @@ export default function ChallengeBanner({
   status,
   counts,
   streak,
-  share,
 }: {
   challenge: Challenge;
   status: ChallengeStatus;
   // whether completing this prompt can extend today's streak
   counts: boolean;
   streak: number;
-  // the Share control, offered only once the prompt is met
-  share?: ReactNode;
 }) {
   const { t, lang } = useI18n();
   const met = status === "met";
@@ -88,7 +83,7 @@ export default function ChallengeBanner({
   return (
     <section
       aria-labelledby="challenge-banner-label"
-      className={`mt-5 rounded-sheet border px-4 py-3 ${tone}`}
+      className={`mt-1 rounded-sheet border px-4 py-3 ${tone}`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p id="challenge-banner-label" className={`${eyebrowClass} ${labelClass}`}>
@@ -105,7 +100,6 @@ export default function ChallengeBanner({
       <p role="status" aria-live="polite" className="mt-1 text-sm">
         {statusText(t, lang, challenge, status, counts, streak)}
       </p>
-      {met && share && <div className="mt-3">{share}</div>}
     </section>
   );
 }

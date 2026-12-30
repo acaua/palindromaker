@@ -179,7 +179,7 @@ export default function Reader({
           role="region"
           aria-label={title ?? t("reader.ariaLabel")}
           onClick={onSurfaceClick}
-          className={`min-h-32 break-words whitespace-pre-wrap md:min-h-40 ${palindromeSurfaceClass}`}
+          className={`min-h-32 break-words whitespace-pre-wrap md:min-h-40 pb-8 md:pb-10 ${palindromeSurfaceClass}`}
         >
           {analysis.lines.map((line) => (
             <p key={line.id}>
