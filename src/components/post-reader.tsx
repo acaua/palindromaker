@@ -139,12 +139,9 @@ export default function PostReader({
       {restricted ? (
         <NoticeBlock text={t("post.restricted")} links={links} />
       ) : extracted ? (
-        <Reader
-          text={extracted}
-          extraFooter={links}
-          hint={t("post.hint")}
-          author={post.author.handle}
-        />
+        <div className="mt-3">
+          <Reader text={extracted} extraFooter={links} author={post.author.handle} />
+        </div>
       ) : (
         <NoticeBlock text={t("post.noPalindrome")} links={links} />
       )}

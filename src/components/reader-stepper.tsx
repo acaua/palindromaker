@@ -15,7 +15,7 @@ export default function ReaderStepper({
   onStep,
 }: {
   steps: ReaderStep[];
-  active: ActiveStep | null;
+  active: ActiveStep;
   onStep: (direction: 1 | -1) => void;
 }) {
   const { lang, t } = useI18n();
@@ -25,29 +25,25 @@ export default function ReaderStepper({
   const pairsBefore = (step: number) =>
     steps.slice(0, step).filter((candidate) => !candidate.loneCenter).length;
 
-  const label = active
-    ? (() => {
-        const step = steps[active.step];
-        if (step.loneCenter) return t("reader.stepCenter");
-        if (step.center) return t("reader.centerPair");
-        return interpolate(t("reader.pairLabel"), {
+  const step = steps[active.step];
+  const label = step.loneCenter
+    ? t("reader.stepCenter")
+    : step.center
+      ? t("reader.centerPair")
+      : interpolate(t("reader.pairLabel"), {
           n: formatCount(lang, pairsBefore(active.step) + 1),
           m: formatCount(lang, steps.filter((candidate) => !candidate.loneCenter).length),
         });
-      })()
-    : t("reader.stepperIdle");
 
   const button =
     "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full px-3 text-sm font-medium text-main hover:bg-white disabled:cursor-not-allowed disabled:text-muted disabled:hover:bg-transparent";
 
   return (
-    <div className="mt-4 flex items-center justify-center gap-2">
+    <div className="ml-auto flex items-center">
       <button
         type="button"
         aria-label={t("reader.stepPrev")}
-        // with no active step yet, Prev enters at the center and Next at the
-        // outermost pair (the same rule the reader applies to a swipe)
-        disabled={active !== null && active.step === 0}
+        disabled={active.step === 0}
         onClick={() => onStep(-1)}
         className={button}
       >
@@ -56,14 +52,14 @@ export default function ReaderStepper({
       <span
         id="reader-step-label"
         aria-live="polite"
-        className="min-w-28 text-center text-sm text-muted"
+        className="min-w-20 text-center text-sm text-muted md:min-w-24"
       >
         {label}
       </span>
       <button
         type="button"
         aria-label={t("reader.stepNext")}
-        disabled={active !== null && active.step === last}
+        disabled={active.step === last}
         onClick={() => onStep(1)}
         className={button}
       >

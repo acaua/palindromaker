@@ -9,6 +9,26 @@ export const shareUrl = (text: string) => `http://localhost:5173/p#t=${encodeURI
 // (reader.tsx), the stable way to scope it and its decorations
 export const reader = (page: Page) => page.getByRole("region", { name: "Shared palindrome" });
 
+// the curve joining a word to its mirror, in the editor or the reader
+export const arc = (page: Page) => page.locator("[data-mirror-arc] [data-curve]");
+
+// long enough to put its first and last words on distant lines
+export const LONG_TEXT =
+  "Doc, note: I dissent. A fast never prevents a fatness. I diet on cod. Was it a car or a cat I saw? Doc, note: I dissent. A fast never prevents a fatness. I diet on cod.";
+
+// In the reader, an arc between distant lines is kept off the letters by
+// outlines, which must break their lines where the text does.
+export async function expectOutlinesToFit(page: Page, behindText: boolean) {
+  const [text, outlines] = await page.evaluate(() =>
+    ['[role="region"] p', "[data-mirror-arc] [data-text]"].map((selector) =>
+      [...document.querySelectorAll(selector)].map((element) =>
+        Math.round(element.getBoundingClientRect().height),
+      ),
+    ),
+  );
+  expect(outlines).toEqual(behindText ? text : []);
+}
+
 // ProseMirror needs realistic keystroke pacing for its selection sync to
 // keep up with synthetic CDP input
 export async function clearEditor(page: Page) {

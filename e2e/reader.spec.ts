@@ -2,7 +2,15 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { URI, post, replyPost, stubBluesky } from "./bluesky-stubs";
-import { expectNoHorizontalOverflow, reader, scrollToEnd, shareUrl } from "./helpers";
+import {
+  LONG_TEXT,
+  arc,
+  expectNoHorizontalOverflow,
+  expectOutlinesToFit,
+  reader,
+  scrollToEnd,
+  shareUrl,
+} from "./helpers";
 import { SAMPLE_CONTENT } from "@/lib/sample";
 
 // clipboard access has to be granted for the exact-copy test to observe what
@@ -43,9 +51,10 @@ test("the stepper walks the pairs from the ends to the center", async ({ page })
   const next = page.getByRole("button", { name: "Next pair" });
   const prev = page.getByRole("button", { name: "Previous pair" });
 
-  await next.click();
+  // it opens on pair 1, so the first step goes to the next one
   await expect(page.getByText("Pair 1 of 2")).toBeVisible();
   await expect(reader(page).locator(".letter-pivot")).toHaveCount(1);
+  await expect(prev).toBeDisabled();
 
   await next.click();
   // the innermost even pair is the centre and the end is a boundary
@@ -70,16 +79,19 @@ test("the stepper works while text is selected; the swipe does not", async ({ pa
   });
 
   await page.getByRole("button", { name: "Next pair" }).click();
-  await expect(page.getByText("Pair 1 of")).toBeVisible();
+  await expect(page.getByText("Pair 2 of")).toBeVisible();
 });
 
 test("tapping a letter lights its mirror pair", async ({ page }) => {
   await open(page, "abba");
-  const letter = reader(page).locator('[data-step="0"]').first();
+  // the last letter: the reader opens with the first one chosen
+  const letter = reader(page).locator('[data-step="0"]').last();
+  await expect(letter).toHaveClass(/letter-mirror/);
 
   if (isMobile()) await letter.tap();
   else await letter.click();
 
+  await expect(letter).toHaveClass(/letter-pivot/);
   await expect(reader(page).locator(".letter-pivot")).toHaveCount(1);
   await expect(reader(page).locator(".letter-mirror")).toHaveCount(1);
 });
@@ -88,9 +100,10 @@ test("native drag-selection still works and does not trigger a pivot", async ({ 
   test.skip(isMobile(), "mouse drag is a desktop gesture");
   await open(page, SAMPLE_CONTENT);
 
-  // start from an active pair, so a selection stealing the pivot would show
-  await reader(page).locator('[data-step="0"]').first().click();
-  await expect(reader(page).locator(".letter-pivot")).toHaveCount(1);
+  // from a pair in the middle, so a selection stealing the pivot would show
+  await reader(page).locator('[data-step="3"]').first().click();
+  const picked = reader(page).locator('[data-step="3"].letter-pivot');
+  await expect(picked).toHaveCount(1);
 
   const box = (await reader(page).locator("p").first().boundingBox())!;
   const y = box.y + box.height / 2;
@@ -102,7 +115,7 @@ test("native drag-selection still works and does not trigger a pivot", async ({ 
   const selected = await page.evaluate(() => window.getSelection()?.toString() ?? "");
   expect(selected.length).toBeGreaterThan(0);
   // the pair the user picked is still the active one
-  await expect(reader(page).locator(".letter-pivot")).toHaveCount(1);
+  await expect(picked).toHaveCount(1);
 });
 
 test("copy puts the exact raw text, line breaks included", async ({ page }) => {
@@ -136,8 +149,10 @@ test("primary actions are at least 44px on a phone", async ({ page }) => {
     const box = await page.getByRole("button", { name, exact: true }).boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
-  const edit = await page.getByRole("link", { name: "Edit this" }).boundingBox();
-  expect(edit?.height ?? 0).toBeGreaterThanOrEqual(44);
+  for (const name of ["Edit this", "Make your own"]) {
+    const box = await page.getByRole("link", { name, exact: true }).boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("the post reader's actions are at least 44px on a phone", async ({ page }) => {
@@ -199,7 +214,7 @@ test("a swipe steps the mirror pair", async ({ page }) => {
 
   await swipe(page);
 
-  await expect(reader(page).locator(".letter-pivot")).toHaveCount(1);
+  await expect(reader(page).locator('[data-step="1"].letter-pivot')).toHaveCount(1);
 });
 
 test("a swipe is ignored while text is selected", async ({ page }) => {
@@ -216,8 +231,7 @@ test("a swipe is ignored while text is selected", async ({ page }) => {
   });
   await swipe(page);
 
-  await expect(reader(page).locator(".letter-pivot")).toHaveCount(0);
-  await expect(reader(page).locator(".letter-mirror")).toHaveCount(0);
+  await expect(reader(page).locator('[data-step="0"].letter-pivot')).toHaveCount(1);
 });
 
 test("the mobile reader passes the accessibility audit", async ({ page }) => {
@@ -226,4 +240,83 @@ test("the mobile reader passes the accessibility audit", async ({ page }) => {
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
+});
+
+test("a shared link opens with the first word joined to its mirror", async ({ page }) => {
+  for (const text of ["never odd or even", LONG_TEXT, Array(11).fill(LONG_TEXT).join("\n")]) {
+    await page.goto("about:blank");
+    await open(page, text);
+    await expect(arc(page)).toHaveCount(1);
+
+    await expectOutlinesToFit(page, text.length > 40);
+
+    // it does not move the page; reader.test.tsx covers the focus
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});
+
+test("a broken text and a lone letter have no arc", async ({ page }) => {
+  for (const text of ["never odd or eleven", "a"]) {
+    await page.goto("about:blank");
+    await open(page, text);
+    await expect(page.getByRole("status")).toBeVisible();
+    await expect(page.locator("[data-mirror-arc]")).toHaveCount(0);
+  }
+});
+
+test("the arc follows the chosen letter, and a lone center has none", async ({ page }) => {
+  await open(page, "Was it a car or a cat I saw?");
+  await expect(arc(page)).toHaveCount(1);
+  const opening = (await arc(page).getAttribute("d"))!;
+
+  // "it", which "t I" mirrors
+  await reader(page).locator('[data-step="3"]').first().click();
+  await expect(arc(page)).not.toHaveAttribute("d", opening);
+
+  const next = page.getByRole("button", { name: "Next pair" });
+  while (await next.isEnabled()) await next.click();
+  await expect(page.getByText("Center", { exact: true })).toBeVisible();
+  await expect(arc(page)).toHaveCount(0);
+});
+
+test("the arc follows the wrapping, takes no tap and hides in forced colors", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await open(page, SAMPLE_CONTENT);
+  await expect(arc(page)).toHaveCount(1);
+  const wide = (await arc(page).getAttribute("d"))!;
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(arc(page)).not.toHaveAttribute("d", wide);
+
+  const drawing = page.locator("[data-mirror-arc]");
+  await expect(drawing).toHaveAttribute("aria-hidden", "true");
+  await expect(drawing).toHaveCSS("pointer-events", "none");
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(drawing).toBeHidden();
+});
+
+test.describe("on a 320px phone", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  for (const locale of ["pt-BR", "en", "es", "de", "fr", "it"]) {
+    test.describe(locale, () => {
+      test.use({ locale });
+
+      test("the controls fit and keep their size", async ({ page }) => {
+        test.skip(!isMobile(), "layout check is for the mobile project");
+        await page.goto(shareUrl("never odd or even"));
+        await expect(arc(page)).toHaveCount(1);
+        await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        await expectNoHorizontalOverflow(page);
+
+        const controls = await page.locator("main footer :is(a, button)").all();
+        expect(controls).toHaveLength(5);
+        for (const control of controls) {
+          const box = (await control.boundingBox())!;
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(320);
+        }
+      });
+    });
+  }
 });

@@ -16,6 +16,9 @@ import { readShareText } from "@/lib/share-link";
 import { readDocParam, readFromParam } from "@/lib/source-doc";
 import { trashFor } from "@/lib/trash";
 
+// as wide as the header, and as tall as the page
+const SHELL = "mx-auto flex w-full max-w-3xl flex-1 flex-col xl:max-w-[77rem] xl:px-5";
+
 // The /p route: a destination reached through shared links. Two payloads
 // live here — #t= (the text itself) and #b= (a Bluesky post to fetch and
 // embed). The fragment is read from router state, not a one-time
@@ -74,7 +77,9 @@ export default function ReaderPage() {
 
   return (
     <ReaderMain>
-      <Reader text={shared} sourceDocId={sourceDocId ?? undefined} />
+      <div className={SHELL}>
+        <Reader text={shared} sourceDocId={sourceDocId ?? undefined} />
+      </div>
     </ReaderMain>
   );
 }
@@ -128,9 +133,11 @@ function LocalDocReader({ id }: { id: string }) {
   if (text === undefined) {
     return (
       <ReaderMain mainRef={mainRef}>
-        <div className="mx-auto w-full max-w-3xl">
-          <PageHeading>{t("reader.localTitle")}</PageHeading>
-          <p role="status" className="mt-4 text-sm text-muted">
+        <div className={SHELL}>
+          <h1 tabIndex={-1} className="sr-only outline-none">
+            {t("reader.localTitle")}
+          </h1>
+          <p role="status" className="text-sm text-muted">
             {t("home.opening")}
           </p>
         </div>
@@ -158,12 +165,9 @@ function LocalDocReader({ id }: { id: string }) {
 
   return (
     <ReaderMain mainRef={mainRef}>
-      <Reader
-        text={text}
-        sourceDocId={id}
-        title={t("reader.localTitle")}
-        hint={t("reader.localHint")}
-      />
+      <div className={SHELL}>
+        <Reader text={text} sourceDocId={id} title={t("reader.localTitle")} />
+      </div>
     </ReaderMain>
   );
 }

@@ -37,10 +37,11 @@ export default function CopyButton({
   getText: () => string | Promise<string>;
   // only after the clipboard accepted the text
   onCopied?: () => void;
-  icon: ReactNode;
+  icon?: ReactNode;
   disabled?: boolean;
-  // ghost for inline copies; secondary beside other bordered actions
-  variant?: "ghost" | "secondary";
+  // ghost for inline copies; link beside links; secondary beside other
+  // bordered actions
+  variant?: "ghost" | "link" | "secondary";
   className?: string;
 }) {
   const { copied, failed, copy } = useCopyFeedback();
@@ -55,7 +56,7 @@ export default function CopyButton({
         onClick={() => {
           void Promise.resolve(getText()).then((text) => copy(text, onCopied));
         }}
-        className={`${buttonClass(variant === "ghost" ? { variant, size: "sm" } : { variant })} ${className}`}
+        className={`${buttonClass({ variant, size: variant === "secondary" ? "md" : "sm" })} ${className}`}
       >
         {icon}
         {message ?? label}

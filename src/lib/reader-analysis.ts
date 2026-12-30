@@ -1,6 +1,6 @@
 import { normalizedUnits } from "@/lib/check-palindrome";
 import { buildLetterSpace, centerHalves } from "@/lib/letter-space";
-import type { CenterHalf, Ink } from "@/lib/letter-space";
+import type { CenterHalf, Ink, LetterSpace } from "@/lib/letter-space";
 
 // the reader's one analysis: the shared raw text seen the way the editor and
 // the checker see it, but rendered as stable grapheme clusters. Segmentation
@@ -38,7 +38,7 @@ export interface ReaderLine {
 export interface ReaderStep {
   // flat grapheme indexes the step tints, in reading order
   graphemes: number[];
-  // the innermost step — always last, and the step the reader opens on Prev
+  // the innermost step, always last
   center: boolean;
   // a lone center: one letter that is its own mirror (an odd-length
   // palindrome). An even palindrome's innermost step is a center *pair*.
@@ -47,6 +47,10 @@ export interface ReaderStep {
 
 export interface ReaderAnalysis {
   lines: ReaderLine[];
+  // the reading in letter space; each letter's `at` is a flat grapheme index
+  reading: LetterSpace;
+  // the normalized text the reading indexes into
+  normalized: string;
   // ordered outermost pair -> innermost; the center is last. Empty unless
   // the text reads the same both ways
   steps: ReaderStep[];
@@ -66,23 +70,33 @@ export interface ActiveStep {
   pivot: number;
 }
 
+// The letter the active step was chosen on. Steps run from the ends inward, so
+// step n pairs the nth letter with the nth from the end.
+export const activeOrdinal = (
+  { reading: { letters } }: Pick<ReaderAnalysis, "reading">,
+  { step, pivot }: ActiveStep,
+): number => (letters[step]?.at === pivot ? step : letters.length - 1 - step);
+
 // Builds the model without touching ProseMirror: the shared text is a plain
 // string, so no document positions are needed. The verdict, Center and Gap
 // still come from the one checker, through the same letter-space module the
 // editor uses — only the coordinate differs (a grapheme here, a document
-// position there). The reader joins its lines without block separators, where
-// `doc-analysis.ts` inserts "\n" between textblocks; a newline is not a
-// letter, so the reading is identical.
+// position there). Lines are joined with "\n", as `doc-analysis.ts` joins
+// textblocks: not a letter, but it keeps the words on either side apart.
 export const analyzeReaderText = (raw: string): ReaderAnalysis => {
   const lines: ReaderLine[] = [];
   const graphemes: ReaderGrapheme[] = [];
   // normalized text, index-aligned with textGrapheme (the checker's view)
   let normalized = "";
-  // normalized text index -> flat grapheme index
-  const textGrapheme: number[] = [];
+  // normalized text index -> flat grapheme index; none for a line break
+  const textGrapheme: Array<number | undefined> = [];
 
   for (const line of raw.split("\n")) {
     const lineGraphemes: ReaderGrapheme[] = [];
+    if (lines.length > 0) {
+      normalized += "\n";
+      textGrapheme.push(undefined);
+    }
     for (const { segment } of segmenter.segment(line)) {
       const index = graphemes.length + lineGraphemes.length;
       const grapheme: ReaderGrapheme = {
@@ -124,6 +138,7 @@ export const analyzeReaderText = (raw: string): ReaderAnalysis => {
   if (reading.inks) {
     const { firstEnd, secondStart } = reading.inks;
     for (const [textIndex, index] of textGrapheme.entries()) {
+      if (index === undefined) continue;
       const { role } = graphemes[index];
       if (textIndex < firstEnd) role.ink ??= "first";
       else if (textIndex >= secondStart) role.ink ??= "second";
@@ -186,6 +201,8 @@ export const analyzeReaderText = (raw: string): ReaderAnalysis => {
 
   return {
     lines,
+    reading,
+    normalized,
     steps,
     pairCount: steps.filter((step) => !step.loneCenter).length,
     hasLetters: reading.letters.length > 0,
